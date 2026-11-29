@@ -22,19 +22,40 @@ async function calculateAvgUnitPrice(energyMonitor: EnergyMonitorCapability, sin
   return totalEnergyKwh > 0 ? totalCostPence / totalEnergyKwh : null;
 }
 
-// Only home charging is costed, so miles driven on public charging bring the figure down.
+// Priced per % of battery used rather than per kWh bought, so charge still in the battery isn't spread over the miles.
 async function calculatePencePerMile(ev: ElectricVehicleCapability, energyMonitor: EnergyMonitorCapability, since: Date): Promise<number | null> {
   const until = new Date();
-  const [odometerHistory, costHistory] = await Promise.all([
+  const [odometerHistory, chargeHistory, atHomeHistory, costHistory] = await Promise.all([
     ev.getOdometerHistory({ since, until }),
+    ev.getChargePercentageHistory({ since, until }),
+    ev.getIsAtHomeHistory({ since, until }),
     energyMonitor.getDayCostHistory({ since, until })
   ]);
 
   const odometer = filterClampAndSortHistory(odometerHistory, since, until, false);
+  const charge = filterClampAndSortHistory(chargeHistory, since, until, false);
   const miles = odometer.length > 0 ? odometer.at(-1)!.value - odometer[0].value : 0;
   const totalCostPence = costHistory.reduce((sum, event) => sum + event.value, 0);
+  const isAtHomeAt = (time: Date) => atHomeHistory.some((event) => event.value && event.start <= time && (event.end === null || event.end > time));
 
-  return miles > 0 ? totalCostPence / miles : null;
+  let percentAddedAtHome = 0;
+  let percentUsed = 0;
+
+  for (let i = 1; i < charge.length; i++) {
+    const delta = charge[i].value - charge[i - 1].value;
+
+    if (delta < 0) {
+      percentUsed -= delta;
+    } else if (isAtHomeAt(charge[i].start)) {
+      percentAddedAtHome += delta;
+    }
+  }
+
+  if (miles <= 0 || percentAddedAtHome === 0) {
+    return null;
+  }
+
+  return (totalCostPence / percentAddedAtHome) * percentUsed / miles;
 }
 
 export function mapNumericState(eventPromise: Promise<NumericEvent | null>, device: Device): Promise<NumericStateApiResponse> {
