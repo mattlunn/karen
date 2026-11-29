@@ -95,6 +95,8 @@ export type CapabilityApiResponseBase = {
   isPrecooling: BooleanStateApiResponse;
   odometer: NumericStateApiResponse;
   chargeSchedule: { targetPercentage: number; targetTime: string; startsAt: string } | null;
+  pencePerMile: number | null;
+  pencePerMileSince: string;
 } | {
   type: 'ALARM_SENSOR';
   isTriggered: BooleanStateApiResponse;

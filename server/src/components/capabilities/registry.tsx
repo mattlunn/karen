@@ -358,6 +358,12 @@ export const registry: CapabilityUIRegistry = {
         title: 'Mileage',
         value: (e) => `${Math.round(e.value).toLocaleString()} mi`,
       }),
+      createCapability(null, {
+        icon: faSterlingSign,
+        title: 'Cost per Mile',
+        value: v(cap.pencePerMile, (pence) => `${pence.toFixed(1)}p/mi`),
+        footer: `Since ${dayjs(cap.pencePerMileSince).format('D MMM')}`,
+      }),
       createCapability(cap.chargePercentage, {
         icon: (e) => {
           if (e.value === null || e.value <= 25) return faBatteryEmpty;

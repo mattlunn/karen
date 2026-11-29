@@ -1,8 +1,9 @@
 import { Device, NumericEvent, BooleanEvent, StringEvent } from '../../models';
-import { EnergyMonitorCapability, COMPUTED_EVENT_TYPES } from '../../models/capabilities';
+import { EnergyMonitorCapability, ElectricVehicleCapability, COMPUTED_EVENT_TYPES } from '../../models/capabilities';
 import { NumericStateApiResponse, BooleanStateApiResponse, EnumStateApiResponse, RestDeviceResponse, CapabilityApiResponse, CapabilityApiResponseBase } from '../../api/types';
 import dayjs from '../../dayjs';
 import { awaitPromises } from '../../helpers/promises';
+import { filterClampAndSortHistory } from '../../helpers/history';
 
 // Averaging across tariffs would blend unrelated rate structures, so per-device
 // unit prices and totals only cover the tariff the house is on now.
@@ -19,6 +20,42 @@ async function calculateAvgUnitPrice(energyMonitor: EnergyMonitorCapability, sin
   const totalCostPence = costHistory.reduce((sum, event) => sum + event.value, 0);
 
   return totalEnergyKwh > 0 ? totalCostPence / totalEnergyKwh : null;
+}
+
+// Priced per % of battery used rather than per kWh bought, so charge still in the battery isn't spread over the miles.
+async function calculatePencePerMile(ev: ElectricVehicleCapability, energyMonitor: EnergyMonitorCapability, since: Date): Promise<number | null> {
+  const until = new Date();
+  const [odometerHistory, chargeHistory, atHomeHistory, costHistory] = await Promise.all([
+    ev.getOdometerHistory({ since, until }),
+    ev.getChargePercentageHistory({ since, until }),
+    ev.getIsAtHomeHistory({ since, until }),
+    energyMonitor.getDayCostHistory({ since, until })
+  ]);
+
+  const odometer = filterClampAndSortHistory(odometerHistory, since, until, false);
+  const charge = filterClampAndSortHistory(chargeHistory, since, until, false);
+  const miles = odometer.length > 0 ? odometer.at(-1)!.value - odometer[0].value : 0;
+  const totalCostPence = costHistory.reduce((sum, event) => sum + event.value, 0);
+  const isAtHomeAt = (time: Date) => atHomeHistory.some((event) => event.value && event.start <= time && (event.end === null || event.end > time));
+
+  let percentAddedAtHome = 0;
+  let percentUsed = 0;
+
+  for (let i = 1; i < charge.length; i++) {
+    const delta = charge[i].value - charge[i - 1].value;
+
+    if (delta < 0) {
+      percentUsed -= delta;
+    } else if (isAtHomeAt(charge[i].start)) {
+      percentAddedAtHome += delta;
+    }
+  }
+
+  if (miles <= 0 || percentAddedAtHome === 0) {
+    return null;
+  }
+
+  return (totalCostPence / percentAddedAtHome) * percentUsed / miles;
 }
 
 export function mapNumericState(eventPromise: Promise<NumericEvent | null>, device: Device): Promise<NumericStateApiResponse> {
@@ -294,6 +331,11 @@ export async function getCapabilityData(device: Device, capability: string, inst
 
     case 'ELECTRIC_VEHICLE': {
       const ev = device.getElectricVehicleCapability(instanceId);
+      const pencePerMileSince = new Date(Math.max(
+        dayjs().subtract(28, 'day').startOf('day').valueOf(),
+        CURRENT_TARIFF_START.getTime(),
+        device.createdAt.getTime()
+      ));
 
       return awaitPromises({
         type: 'ELECTRIC_VEHICLE' as const,
@@ -305,6 +347,8 @@ export async function getCapabilityData(device: Device, capability: string, inst
         isPrecooling: mapBooleanState(ev.getIsPrecoolingEvent(), device),
         odometer: mapNumericState(ev.getOdometerEvent(), device),
         chargeSchedule: ev.getNextChargeSchedule(),
+        pencePerMile: calculatePencePerMile(ev, device.getEnergyMonitorCapability(), pencePerMileSince),
+        pencePerMileSince: pencePerMileSince.toISOString(),
       });
     }
 
