@@ -33,7 +33,7 @@ const WAKE_UP_COMMAND_CLASS = 132;
 
 type DeviceHandler<T extends boolean | number | string = boolean | number | string> = {
   propertyKey: string,
-  propertyMapper(device: Device, value: T, prevValue?: T): Promise<unknown>,
+  propertyMapper(device: Device, value: T): Promise<unknown>,
 };
 
 const deviceHandlers = new Map<string, DeviceHandler<any>[]>();
@@ -53,7 +53,13 @@ const batteryLevelHandler: DeviceHandler<number> = {
 };
 
 deviceHandlers.set('Fibargroup FGMS001', [
-  // Some of the sensors trigger the first event for motion, others trigger the 2nd.
+  // One motion change arrives as several frames (which ones depends on firmware), and any of them can be lost.
+  {
+    propertyKey: 'Notification.Home Security.Motion sensor status',
+    propertyMapper(device: Device, value: number) {
+      return device.getMotionSensorCapability().setHasMotionState(value !== 0);
+    }
+  },
   {
     propertyKey: 'Binary Sensor.Any',
     propertyMapper(device: Device, value: boolean) {
@@ -62,10 +68,8 @@ deviceHandlers.set('Fibargroup FGMS001', [
   },
   {
     propertyKey: 'Basic.currentValue',
-    async propertyMapper(device: Device, value: number, prevValue?: number) {
-      if (value !== prevValue) {
-        await device.getMotionSensorCapability().setHasMotionState(value !== 0);
-      }
+    propertyMapper(device: Device, value: number) {
+      return device.getMotionSensorCapability().setHasMotionState(value !== 0);
     }
   },
   {
@@ -219,10 +223,11 @@ const getClient = (function () {
               if (handlers === undefined) {
                 logger.warn(`No Z-Wave deviceHandlers registered for node type "${nodeType}" (Device Id ${deviceId})`);
               } else {
-                const eventHandler = handlers.find(x => x.propertyKey === `${data.args.commandClassName}.${data.args.property}`);
+                const { commandClassName, property, propertyKey } = data.args;
+                const eventHandler = handlers.find(x => x.propertyKey === `${commandClassName}.${property}` || x.propertyKey === `${commandClassName}.${property}.${propertyKey}`);
 
                 if (eventHandler) {
-                  eventHandler.propertyMapper(device, data.args.newValue, data.args.prevValue);
+                  eventHandler.propertyMapper(device, data.args.newValue);
                 }
               }
             }
