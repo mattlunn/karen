@@ -56,7 +56,7 @@ image:
     url: !secret panel_url
     format: PNG
     type: BINARY
-    update_interval: 30min
+    update_interval: 15min
     on_download_finished:
       - component.update: epd
 

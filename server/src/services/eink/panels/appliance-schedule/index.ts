@@ -6,13 +6,13 @@ import { createBackgroundTransaction } from '../../../../helpers/newrelic';
 import { toPriceSlots } from '../../../../helpers/prices';
 import { EnergyCostCapability } from '../../../../models/capabilities';
 import { registerPanel } from '../../registry';
-import { planAppliance } from './plan';
+import { planAppliance, priceWindows } from './plan';
 import { loadApplianceProfiles } from './profiles';
 import { renderAppliancePanel, AppliancePanelData, AppliancePanelRow, WIDTH, HEIGHT } from './render';
 
 const PANEL_ID = 'appliance-schedule';
 
-const SPARKLINE_WINDOW_HOURS = 12;
+const VIEW_HOURS = 12;
 const BASELINE_WINDOW_DAYS = 7;
 
 async function getEnergyCostCapability() {
@@ -24,8 +24,8 @@ async function getEnergyCostCapability() {
 let cachedPng: Buffer | null = null;
 let cachedJson: unknown = null;
 
-// Flat average pence/kWh over the trailing window - what this appliance
-// "normally" costs to run, against which Now and every bucket are judged.
+// Flat average pence/kWh over the trailing window: what each option's percentage
+// is judged against, and what decides which prices count as cheap or peak.
 async function getBaselinePencePerKwh(energyCost: EnergyCostCapability, now: Date): Promise<number> {
   const since = dayjs(now).subtract(BASELINE_WINDOW_DAYS, 'day').toDate();
   const events = await energyCost.getUnitRateHistory({ since, until: now });
@@ -43,24 +43,20 @@ async function render(): Promise<void> {
 
   const now = new Date();
   const profiles = loadApplianceProfiles();
-  // The panel never looks past its sparkline or its longest delay dial.
-  const horizonHours = Math.max(SPARKLINE_WINDOW_HOURS, ...profiles.map(p => p.delayMaxHours));
-  const slots = await energyCost.getForwardUnitRates(dayjs(now).add(horizonHours, 'hour').toDate());
+  // Room for a cheap window kept whole past the view, and for runs that finish inside it.
+  const slots = await energyCost.getForwardUnitRates(dayjs(now).add(1, 'day').toDate());
   const baselinePencePerKwh = await getBaselinePencePerKwh(energyCost, now);
-
+  const windows = priceWindows(slots, now, VIEW_HOURS, baselinePencePerKwh);
   const rows: AppliancePanelRow[] = profiles.map(profile => ({
     profile,
-    plan: planAppliance({
-      slots, now, profile, baselinePencePerKwh,
-      negligibleSavingPence: config.eink.appliance_schedule.negligible_saving_pence,
-    }),
+    plan: planAppliance({ slots, windows, now, profile, baselinePencePerKwh }),
   }));
-
-  const data: AppliancePanelData = { now, priceSlots: slots, sparklineWindowHours: SPARKLINE_WINDOW_HOURS, rows };
+  const data: AppliancePanelData = { now, windows, rows };
 
   cachedPng = renderAppliancePanel(data);
   cachedJson = {
     now: data.now.toISOString(),
+    windows: data.windows,
     rows: data.rows.map(row => ({
       id: row.profile.id,
       label: row.profile.label,

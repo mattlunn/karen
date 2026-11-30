@@ -13,63 +13,89 @@ export interface ApplianceProfile {
   delayMaxHours: number;
 }
 
-const BUCKET_COUNT = 3;
+const EQUALLY_CHEAP_TOLERANCE_PENCE = 1;
+const BAND_DEVIATION_FROM_BASELINE = 0.25;
 
-export interface BaselineComparison {
-  costPence: number;
-  // Signed: positive means pricier than baseline, negative means cheaper.
-  // Divides by the baseline's magnitude, not its signed value, so this stays
-  // correctly signed even when the baseline itself is a payout.
-  pctVsBaseline: number;
-  // The pence difference from baseline is negligible - renders as "Normal"
-  // rather than £££ or a saving figure.
-  isWithinNormalBand: boolean;
-  // Costed against a prior day's prices backfilled for a slot Agile hasn't published yet.
-  isEstimated: boolean;
+export type PriceBand = 'cheap' | 'standard' | 'peak';
+
+export interface PriceWindow {
+  start: Date;
+  end: Date;
+  band: PriceBand;
 }
 
-export interface DelayOption extends BaselineComparison {
+export interface DelayOption {
+  // 0 means start now, without a delay.
   dialHours: number;
+  start: Date;
+  end: Date;
+  costPence: number;
 }
 
-export interface DelayBucket {
-  // A whole-run-finishes-within-[from, to] window, not a dial range.
-  from: number;
-  to: number;
-  // Null when no dial's full run both finishes in [from, to) and is costable
-  // against `slots` - index.ts always backfills slots with the prior day's
-  // prices far enough to cover every profile's delayMaxHours plus downstream
-  // leg, so in practice this only happens when a composed profile's
-  // downstream leg pushes every candidate's finish time out of this
-  // particular bucket. Renders as £££, the same as a genuinely pricier
-  // option - not worth distinguishing "unreachable" from "not worth it".
-  option: DelayOption | null;
+export interface CheapWindowPlan {
+  window: PriceWindow;
+  equallyCheapOptions: DelayOption[];
+  pctVsBaseline: number;
+}
+
+export interface PeakWindowPlan {
+  window: PriceWindow;
+  avoidDialHours: number[];
 }
 
 export interface RowPlan {
-  now: BaselineComparison;
-  buckets: DelayBucket[];
-  // The cheapest of now/buckets, if it's a genuine saving vs baseline - the
-  // same object as `now` or a bucket's `option`, so callers can find which
-  // cell it is by reference. Null when nothing clears the normal band.
-  best: BaselineComparison | null;
+  nowPctVsBaseline: number;
+  cheap: CheapWindowPlan[];
+  peak: PeakWindowPlan[];
 }
 
-export interface PlanApplianceOptions {
-  slots: PriceSlot[];
-  now: Date;
-  profile: ApplianceProfile;
-  baselinePencePerKwh: number;
-  negligibleSavingPence: number;
+function bandOf(pence: number, baselinePencePerKwh: number): PriceBand {
+  if (pence <= baselinePencePerKwh * (1 - BAND_DEVIATION_FROM_BASELINE)) {
+    return 'cheap';
+  }
+
+  if (pence >= baselinePencePerKwh * (1 + BAND_DEVIATION_FROM_BASELINE)) {
+    return 'peak';
+  }
+
+  return 'standard';
 }
 
-interface WindowCost {
-  pence: number;
-  isEstimated: boolean;
+// A cheap window straddling the end of the view is kept whole rather than cut short.
+export function priceWindows(slots: PriceSlot[], now: Date, viewHours: number, baselinePencePerKwh: number): PriceWindow[] {
+  const viewEnd = dayjs(now).add(viewHours, 'hour').toDate();
+  const windows: PriceWindow[] = [];
+  const pool = slots
+    .filter(s => s.end > now)
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
+
+  for (const slot of pool) {
+    const band = bandOf(slot.pence, baselinePencePerKwh);
+    const last = windows.at(-1);
+
+    if (last && last.band === band && last.end.getTime() === slot.start.getTime()) {
+      last.end = slot.end;
+      continue;
+    }
+
+    if (slot.start >= viewEnd) {
+      break;
+    }
+
+    windows.push({ start: slot.start < now ? now : slot.start, end: slot.end, band });
+  }
+
+  const last = windows.at(-1);
+
+  if (last && last.band !== 'cheap' && last.end > viewEnd) {
+    last.end = viewEnd;
+  }
+
+  return windows;
 }
 
 // Sums profile.powerProfileKwh against pool from startIndex, or null if it overruns pool or hits a gap.
-function costOfWindow(pool: PriceSlot[], startIndex: number, profile: ApplianceProfile): WindowCost | null {
+function costOfWindow(pool: PriceSlot[], startIndex: number, profile: ApplianceProfile): number | null {
   const len = profile.powerProfileKwh.length;
 
   if (startIndex < 0 || startIndex + len > pool.length) {
@@ -77,7 +103,6 @@ function costOfWindow(pool: PriceSlot[], startIndex: number, profile: ApplianceP
   }
 
   let pence = 0;
-  let isEstimated = false;
 
   for (let i = 0; i < len; i++) {
     const slot = pool[startIndex + i];
@@ -87,91 +112,102 @@ function costOfWindow(pool: PriceSlot[], startIndex: number, profile: ApplianceP
     }
 
     pence += profile.powerProfileKwh[i] * slot.pence;
-    isEstimated = isEstimated || slot.isEstimated === true;
   }
 
-  return { pence, isEstimated };
+  return pence;
 }
 
-function indexOfSlotStarting(pool: PriceSlot[], start: Date): number {
-  return pool.findIndex(s => s.start.getTime() === start.getTime());
+interface CostedOption extends DelayOption {
+  slots: PriceSlot[];
 }
 
-function compareToBaseline(cost: WindowCost, baselineCostPence: number, negligibleSavingPence: number): BaselineComparison {
-  const penceDifference = cost.pence - baselineCostPence;
-  const pctVsBaseline = Math.round(penceDifference / Math.abs(baselineCostPence) * 100);
-  const isWithinNormalBand = Math.abs(penceDifference) < negligibleSavingPence;
-
-  return { costPence: cost.pence, pctVsBaseline, isWithinNormalBand, isEstimated: cost.isEstimated };
+function pctVsBaseline(costPence: number, baselineCostPence: number): number {
+  return Math.round((costPence - baselineCostPence) / Math.abs(baselineCostPence) * 100);
 }
 
-function isGenuineSaving(comparison: BaselineComparison): boolean {
-  return !comparison.isWithinNormalBand && comparison.pctVsBaseline < 0;
+export interface PlanApplianceOptions {
+  slots: PriceSlot[];
+  windows: PriceWindow[];
+  now: Date;
+  profile: ApplianceProfile;
+  baselinePencePerKwh: number;
 }
 
 /**
- * Plans one appliance against the published price forecast. Returns null when
- * the cycle can't even be costed starting immediately - the "no price data"
- * case, where the row has nothing to show rather than a guess.
+ * Plans one appliance against the price windows. Returns null when the cycle
+ * can't even be costed starting immediately - the "no price data" case, where
+ * the row has nothing to show rather than a guess.
  */
 export function planAppliance(options: PlanApplianceOptions): RowPlan | null {
-  const { slots, now, profile, baselinePencePerKwh, negligibleSavingPence } = options;
+  const { slots, windows, now, profile, baselinePencePerKwh } = options;
   const pool = slots
     .filter(s => s.end > now)
     .sort((a, b) => a.start.getTime() - b.start.getTime());
-
   const costNow = costOfWindow(pool, 0, profile);
 
   if (costNow === null) {
     return null;
   }
 
-  const totalKwh = profile.powerProfileKwh.reduce((sum, kwh) => sum + kwh, 0);
-  const baselineCostPence = totalKwh * baselinePencePerKwh;
-  const nowComparison = compareToBaseline(costNow, baselineCostPence, negligibleSavingPence);
-
-  const dialCycleHours = profile.dialCycleMinutes / 60;
-  // Zero for a standalone appliance, the dryer's own duration for wash-then-dry.
-  const downstreamHours = profile.fullElapsedDuration / 60 - dialCycleHours;
-  const span = profile.delayMaxHours - profile.delayMinHours;
-  const buckets: DelayBucket[] = Array.from({ length: BUCKET_COUNT }, (_, i) => ({
-    from: Math.round(profile.delayMinHours + (span / BUCKET_COUNT) * i),
-    to: Math.round(profile.delayMinHours + (span / BUCKET_COUNT) * (i + 1)),
-    option: null,
-  }));
+  const viewEnd = windows.at(-1)?.end ?? now;
+  const baselineCostPence = profile.powerProfileKwh.reduce((sum, kwh) => sum + kwh, 0) * baselinePencePerKwh;
+  // An option belongs to the cheap window its heaviest slot falls in.
+  const heaviestSlotIndex = profile.powerProfileKwh.indexOf(Math.max(...profile.powerProfileKwh));
+  const dials = [0];
 
   for (let dial = profile.delayMinHours; dial <= profile.delayMaxHours; dial++) {
-    const start = startOfSlot(dayjs(now).add(dial, 'hour').subtract(dialCycleHours, 'hour').toDate());
-    const cost = costOfWindow(pool, indexOfSlotStarting(pool, start), profile);
+    dials.push(dial);
+  }
 
-    if (cost === null) {
+  const costed: CostedOption[] = [];
+
+  for (const dialHours of dials) {
+    const start = dialHours === 0 ? now : dayjs(now).add(dialHours, 'hour').subtract(profile.dialCycleMinutes, 'minute').toDate();
+    const end = dayjs(start).add(profile.fullElapsedDuration, 'minute').toDate();
+    const startIndex = dialHours === 0 ? 0 : pool.findIndex(s => s.start.getTime() === startOfSlot(start).getTime());
+    const costPence = costOfWindow(pool, startIndex, profile);
+
+    if (start < now || end > viewEnd || costPence === null) {
       continue;
     }
 
-    const wholeRunFinishesIn = dial + downstreamHours;
+    costed.push({ dialHours, start, end, costPence, slots: pool.slice(startIndex, startIndex + profile.powerProfileKwh.length) });
+  }
 
-    // Finishing outside the promised window isn't a genuine option.
-    if (wholeRunFinishesIn > profile.delayMaxHours) {
+  const cheap: CheapWindowPlan[] = [];
+
+  for (const window of windows.filter(w => w.band === 'cheap')) {
+    const windowStart = startOfSlot(window.start);
+    const candidates = costed.filter(o => o.slots[heaviestSlotIndex].start >= windowStart && o.slots[heaviestSlotIndex].start < window.end);
+
+    if (candidates.length === 0) {
       continue;
     }
 
-    const bucket = buckets[Math.min(BUCKET_COUNT - 1, Math.floor((wholeRunFinishesIn - profile.delayMinHours) / (span / BUCKET_COUNT)))];
-    const option: DelayOption = {
-      dialHours: dial,
-      ...compareToBaseline(cost, baselineCostPence, negligibleSavingPence),
-    };
+    const cheapestPence = Math.min(...candidates.map(o => o.costPence));
+    const equallyCheap = candidates
+      .filter(o => o.costPence <= cheapestPence + EQUALLY_CHEAP_TOLERANCE_PENCE)
+      .map(o => ({ dialHours: o.dialHours, start: o.start, end: o.end, costPence: o.costPence }));
 
-    if (bucket.option === null || option.costPence < bucket.option.costPence) {
-      bucket.option = option;
+    cheap.push({ window, equallyCheapOptions: equallyCheap, pctVsBaseline: pctVsBaseline(cheapestPence, baselineCostPence) });
+  }
+
+  const recommendedDials = new Set(cheap.flatMap(c => c.equallyCheapOptions.map(o => o.dialHours)));
+  const peak: PeakWindowPlan[] = [];
+
+  for (const window of windows.filter(w => w.band === 'peak')) {
+    const windowStart = startOfSlot(window.start);
+    const avoidDialHours = costed
+      .filter(o => !recommendedDials.has(o.dialHours))
+      .filter(o => o.slots.some((s, i) => profile.powerProfileKwh[i] > 0 && s.start >= windowStart && s.start < window.end))
+      .map(o => o.dialHours);
+
+    if (avoidDialHours.length > 0) {
+      peak.push({ window, avoidDialHours });
     }
   }
 
-  const candidates: BaselineComparison[] = [nowComparison, ...buckets.flatMap(b => (b.option ? [b.option] : []))];
-  const best = candidates.reduce<BaselineComparison | null>((min, candidate) => (
-    isGenuineSaving(candidate) && (min === null || candidate.costPence < min.costPence) ? candidate : min
-  ), null);
-
-  return { now: nowComparison, buckets, best };
+  return { nowPctVsBaseline: pctVsBaseline(costNow, baselineCostPence), cheap, peak };
 }
 
 /**
