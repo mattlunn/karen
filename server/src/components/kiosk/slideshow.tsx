@@ -63,7 +63,7 @@ function Slide({ slide, now }: { slide: LoadedSlide; now: Dayjs }) {
               <div className={styles.panelInfo}>
                 <div className={styles.panelHeadline}>{headline}</div>
                 {people !== null && <div className={styles.panelDetail}>{date}</div>}
-                {photo.city !== null && <div className={styles.panelPlace}><PinIcon /><span>{photo.city}</span></div>}
+                {photo.place !== null && <div className={styles.panelPlace}><PinIcon /><span>{photo.place}</span></div>}
               </div>
               <div className={styles.panelFooter}>{footer}</div>
             </div>
@@ -80,7 +80,7 @@ function Slide({ slide, now }: { slide: LoadedSlide; now: Dayjs }) {
       <div className={styles.caption}>
         <div className={styles.captionAlbum}>{photo.albumName}</div>
         <div className={styles.captionHeadline}>{headline}</div>
-        <div className={styles.captionDetail}>{[people !== null ? date : null, photo.city].filter(Boolean).join('  ·  ')}</div>
+        <div className={styles.captionDetail}>{[people !== null ? date : null, photo.place].filter(Boolean).join('  ·  ')}</div>
       </div>
       <div className={styles.captionFooter}>{footer}</div>
     </div>
