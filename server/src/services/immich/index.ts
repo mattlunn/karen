@@ -6,6 +6,8 @@ export interface ImmichAsset {
   people?: { name: string }[];
   exifInfo?: {
     city: string | null;
+    state: string | null;
+    country: string | null;
     description: string | null;
   } | null;
 }

@@ -580,7 +580,7 @@ export interface KioskPhoto {
   id: string;
   takenAtLocal: string;
   people: string[];
-  city: string | null;
+  place: string | null;
   description: string | null;
   albumName: string;
 }

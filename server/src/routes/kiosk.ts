@@ -18,6 +18,14 @@ interface PhotoPools {
 
 let albumCache: { fetchedAt: Dayjs; photos: Promise<PhotoPools> } | null = null;
 
+function formatPlace(exifInfo: ImmichAsset['exifInfo']): string | null {
+  const parts = [exifInfo?.city, exifInfo?.state, exifInfo?.country]
+    .filter((part): part is string => !!part)
+    .filter((part, i, all) => part !== all[i - 1]);
+
+  return parts.length === 0 ? null : parts.join(', ');
+}
+
 export function toKioskPhoto(asset: ImmichAsset, albumName: string, hiddenPeople: readonly string[]): KioskPhoto {
   const firstNames = (asset.people ?? [])
     .filter((person) => person.name !== '' && !hiddenPeople.includes(person.name))
@@ -29,7 +37,7 @@ export function toKioskPhoto(asset: ImmichAsset, albumName: string, hiddenPeople
     // Immich encodes the wall-clock time where the photo was taken with a misleading Z suffix.
     takenAtLocal: asset.localDateTime.replace(/(\.\d+)?Z$/, ''),
     people: [...new Set(firstNames)],
-    city: asset.exifInfo?.city ?? null,
+    place: formatPlace(asset.exifInfo),
     description: asset.exifInfo?.description || null,
     albumName
   };

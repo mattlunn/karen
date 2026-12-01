@@ -40,17 +40,32 @@ describe('toKioskPhoto', () => {
     const photo = toKioskPhoto({
       id: 'a',
       localDateTime: '2026-04-04T08:52:10.000Z',
-      exifInfo: { city: 'Springfield', description: '' }
+      exifInfo: { city: 'Springfield', state: null, country: null, description: '' }
     }, 'Holiday', []);
 
     expect(photo.description).toBeNull();
-    expect(photo.city).toBe('Springfield');
+  });
+
+  it.each([
+    ['Springfield', 'Exampleshire', 'Examplestan', 'Springfield, Exampleshire, Examplestan'],
+    ['Springfield', 'Springfield', 'Examplestan', 'Springfield, Examplestan'],
+    ['Springfield', null, 'Springfield', 'Springfield'],
+    [null, null, 'Examplestan', 'Examplestan'],
+    [null, null, null, null]
+  ])('describes %s / %s / %s as %s', (city, state, country, place) => {
+    const photo = toKioskPhoto({
+      id: 'a',
+      localDateTime: '2026-04-04T08:52:10.000Z',
+      exifInfo: { city, state, country, description: null }
+    }, 'Holiday', []);
+
+    expect(photo.place).toBe(place);
   });
 
   it('copes with an asset that has no people or EXIF data', () => {
     const photo = toKioskPhoto({ id: 'a', localDateTime: '2026-04-04T08:52:10.000Z', exifInfo: null }, 'Holiday', []);
 
-    expect(photo).toEqual({ id: 'a', takenAtLocal: '2026-04-04T08:52:10', people: [], city: null, description: null, albumName: 'Holiday' });
+    expect(photo).toEqual({ id: 'a', takenAtLocal: '2026-04-04T08:52:10', people: [], place: null, description: null, albumName: 'Holiday' });
   });
 });
 
@@ -66,7 +81,7 @@ describe('hasNamedPerson', () => {
 });
 
 describe('pickRandomPhoto', () => {
-  const photo = (id: string) => ({ id, takenAtLocal: '2026-04-04T08:52:10', people: [], city: null, description: null, albumName: 'Holiday' });
+  const photo = (id: string) => ({ id, takenAtLocal: '2026-04-04T08:52:10', people: [], place: null, description: null, albumName: 'Holiday' });
   const pools = { withPeople: [photo('person-1'), photo('person-2')], withoutPeople: [photo('scenery-1'), photo('scenery-2')] };
   const sequence = (...values: number[]) => () => values.shift()!;
 
