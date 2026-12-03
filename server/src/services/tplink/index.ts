@@ -16,7 +16,7 @@ interface TpLinkPlug {
 
 const client = new Client();
 
-async function connectLegacy(device: Device): Promise<TpLinkPlug> {
+async function connectKasa(device: Device): Promise<TpLinkPlug> {
   const plug = await client.getDevice({ host: device.providerId }) as Plug;
 
   return {
@@ -29,8 +29,8 @@ async function connectLegacy(device: Device): Promise<TpLinkPlug> {
   };
 }
 
-async function connectKlap(device: Device): Promise<TpLinkPlug> {
-  const plug = await loginDeviceByIp(config.tplink.klap_email, config.tplink.klap_password, device.providerId);
+async function connectTapo(device: Device): Promise<TpLinkPlug> {
+  const plug = await loginDeviceByIp(config.tplink.tapo_email, config.tplink.tapo_password, device.providerId);
   const info = await plug.getDeviceInfo();
 
   return {
@@ -47,9 +47,20 @@ async function connectKlap(device: Device): Promise<TpLinkPlug> {
   };
 }
 
+async function connectByType(device: Device): Promise<TpLinkPlug> {
+  switch (device.meta.type) {
+    case 'kasa':
+      return connectKasa(device);
+    case 'tapo':
+      return connectTapo(device);
+    default:
+      throw new Error(`TPLink device ${device.id} has unknown meta.type ${JSON.stringify(device.meta.type)}`);
+  }
+}
+
 function connect(device: Device): Promise<TpLinkPlug | null> {
   return Promise.race([
-    device.meta.protocol === 'klap' ? connectKlap(device) : connectLegacy(device),
+    connectByType(device),
     sleep(Math.max(config.tplink.connect_timeout_milliseconds, 1)).then(() => null)
   ]).catch(e => {
     // A powered-off plug has no route on the network; the caller already
