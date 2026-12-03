@@ -34,8 +34,8 @@ interface RateResult {
   valid_to: string | null;
 }
 
-const BASE_URL = 'https://api.octopus.energy';
-const GRAPHQL_URL = 'https://api.octopus.energy/v1/graphql/';
+const BASE_URL = 'https://api.oegb-kraken.energy';
+const GRAPHQL_URL = 'https://api.oegb-kraken.energy/v1/graphql/';
 
 function authHeader(): string {
   return `Basic ${Buffer.from(`${config.octopus.api_key}:`).toString('base64')}`;
