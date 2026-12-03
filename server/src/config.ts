@@ -92,6 +92,8 @@ export interface AppConfig {
   tplink: {
     sync_cron: string;
     connect_timeout_milliseconds: number;
+    klap_email: string;
+    klap_password: string;
   };
   tuya: {
     devices: {
