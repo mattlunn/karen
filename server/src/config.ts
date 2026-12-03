@@ -67,7 +67,6 @@ export interface AppConfig {
   };
   tado: {
     home_id: number;
-    secret: string;
     sync_cron: string;
     passive_zone_names: string[];
   };
@@ -146,7 +145,6 @@ export interface AppConfig {
   homeconnect: {
     client_id: string;
     client_secret: string;
-    secret: string;
     dishwasher_power_profile_kwh: number[];
     dishwasher_run_minutes: number;
   };

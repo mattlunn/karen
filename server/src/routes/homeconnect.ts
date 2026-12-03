@@ -1,25 +1,38 @@
 import express from 'express';
+import { randomBytes } from 'crypto';
 import config from '../config';
+import auth from '../middleware/auth';
 import { exchangeAuthorizationCode } from '../services/homeconnect/lib/auth';
 
 const router = express.Router();
 
-router.use((req, res, next) => {
-  if (req.query.secret !== config.homeconnect.secret) {
-    return res.sendStatus(401).end();
-  } else {
-    next();
-  }
+let pendingState: string | null = null;
+
+router.get('/authorize', auth, (req, res) => {
+  pendingState = randomBytes(32).toString('hex');
+
+  const params = new URLSearchParams({
+    response_type: 'code',
+    client_id: config.homeconnect.client_id,
+    state: pendingState
+  });
+
+  res.redirect(`https://api.home-connect.com/security/oauth/authorize?${params}`);
 });
 
-router.get('/authorize', async (req, res) => {
-  if (typeof req.query.code === 'string') {
-    await exchangeAuthorizationCode(req.query.code);
+// The login cookie is SameSite=Strict, so it isn't sent on Home Connect's redirect back here; the state check stands in for it.
+router.get('/callback', async (req, res) => {
+  if (pendingState === null || req.query.state !== pendingState || typeof req.query.code !== 'string') {
+    res.sendStatus(400);
 
-    res.send('Home Connect authorised. You can close this tab.');
-  } else {
-    res.redirect(`https://api.home-connect.com/security/oauth/authorize?response_type=code&client_id=${config.homeconnect.client_id}`);
+    return;
   }
+
+  pendingState = null;
+
+  await exchangeAuthorizationCode(req.query.code);
+
+  res.send('Home Connect authorised. You can close this tab.');
 });
 
 export default router;
