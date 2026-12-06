@@ -1,10 +1,10 @@
 import { askClaude } from './claude';
 
-const create = jest.fn();
+const mockCreate = jest.fn();
 
 jest.mock('@anthropic-ai/sdk', () => ({
   __esModule: true,
-  default: jest.fn().mockImplementation(() => ({ beta: { messages: { create } } })),
+  default: jest.fn().mockImplementation(() => ({ beta: { messages: { create: mockCreate } } })),
 }));
 
 jest.mock('../../config', () => ({
@@ -21,12 +21,12 @@ jest.mock('../../config', () => ({
 }));
 
 beforeEach(() => {
-  create.mockReset();
+  mockCreate.mockReset();
 });
 
 describe('askClaude', () => {
   it('searches near home, with the household context, and returns the spoken text', async () => {
-    create.mockResolvedValue({
+    mockCreate.mockResolvedValue({
       stop_reason: 'end_turn',
       content: [
         { type: 'server_tool_use', id: 'search-1', name: 'web_search', input: {} },
@@ -37,7 +37,7 @@ describe('askClaude', () => {
 
     expect(await askClaude("What's the weather tomorrow?")).toBe('Light rain tomorrow, with a high of 9.');
 
-    const [request] = create.mock.calls[0];
+    const [request] = mockCreate.mock.calls[0];
 
     expect(request.system).toContain('The household lives in Exampleton.');
     expect(request.tools[0].user_location).toEqual({
@@ -53,19 +53,19 @@ describe('askClaude', () => {
   it('resumes a paused search turn', async () => {
     const paused = [{ type: 'server_tool_use', id: 'search-1', name: 'web_search', input: {} }];
 
-    create
+    mockCreate
       .mockResolvedValueOnce({ stop_reason: 'pause_turn', content: paused })
       .mockResolvedValueOnce({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Paris.' }] });
 
     expect(await askClaude('What is the capital of France?')).toBe('Paris.');
-    expect(create.mock.calls[1][0].messages).toEqual([
+    expect(mockCreate.mock.calls[1][0].messages).toEqual([
       { role: 'user', content: 'What is the capital of France?' },
       { role: 'assistant', content: paused },
     ]);
   });
 
   it('declines politely when Claude refuses', async () => {
-    create.mockResolvedValue({ stop_reason: 'refusal', content: [] });
+    mockCreate.mockResolvedValue({ stop_reason: 'refusal', content: [] });
 
     expect(await askClaude('Something it refuses')).toBe("Sorry, I can't help with that.");
   });
