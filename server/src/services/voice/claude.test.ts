@@ -53,7 +53,7 @@ describe('askClaude', () => {
       content: [{ type: 'text', text: 'Light rain tomorrow, ' }, { type: 'text', text: 'with a high of 9.' }],
     });
 
-    expect(await askClaude("What's the weather tomorrow?", satellite)).toBe('Light rain tomorrow, with a high of 9.');
+    expect((await askClaude("What's the weather tomorrow?", satellite)).speech).toBe('Light rain tomorrow, with a high of 9.');
 
     const [request] = mockCreate.mock.calls[0];
     const tools = request.tools as { name: string; strict?: boolean; input_schema?: object; user_location?: object }[];
@@ -84,7 +84,12 @@ describe('askClaude', () => {
     });
     jest.mocked(carClimate).mockResolvedValue('Warming up the car.');
 
-    expect(await askClaude('Turn off the lamp and the playroom lights, and warm the car', satellite)).toBe('OK. Warming up the car.');
+    expect(await askClaude('Turn off the lamp and the playroom lights, and warm the car', satellite)).toEqual({
+      speech: 'OK. Warming up the car.',
+      tools: ['set_lights', 'car_climate'],
+      spokenDirectly: true,
+      outcome: 'answered',
+    });
     expect(setLights).toHaveBeenCalledWith(satellite, false, ['Lamp', 'Playroom']);
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
@@ -95,7 +100,7 @@ describe('askClaude', () => {
       .mockResolvedValueOnce({ stop_reason: 'tool_use', content: [toolUse('call-1', 'get_forecast', {})] })
       .mockResolvedValueOnce({ stop_reason: 'end_turn', content: [{ type: 'text', text: "It's 7 degrees." }] });
 
-    expect(await askClaude('How cold is it?', satellite)).toBe("It's 7 degrees.");
+    expect((await askClaude('How cold is it?', satellite)).speech).toBe("It's 7 degrees.");
     expect(fetchForecast).toHaveBeenCalledWith(51.8, -0.2);
     expect(mockCreate.mock.calls[1][0].messages[2].content[0].content).toBe('{"now":{"temperature":7}}');
   });
@@ -115,7 +120,7 @@ describe('askClaude', () => {
   it('apologises rather than resuming a paused search', async () => {
     mockCreate.mockResolvedValueOnce({ stop_reason: 'pause_turn', content: [] });
 
-    expect(await askClaude('Who won the match last night?', satellite)).toBe("Sorry, I couldn't find that out quickly enough.");
+    expect((await askClaude('Who won the match last night?', satellite)).speech).toBe("Sorry, I couldn't find that out quickly enough.");
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
@@ -130,7 +135,7 @@ describe('askClaude', () => {
 
     await jest.advanceTimersByTimeAsync(10_000);
 
-    expect(await answer).toBe("Sorry, I couldn't find that out quickly enough.");
+    expect(await answer).toMatchObject({ speech: "Sorry, I couldn't find that out quickly enough.", outcome: 'too_slow' });
     jest.useRealTimers();
   });
 
@@ -143,6 +148,6 @@ describe('askClaude', () => {
   it('declines politely when Claude refuses', async () => {
     mockCreate.mockResolvedValue({ stop_reason: 'refusal', content: [] });
 
-    expect(await askClaude('Something it refuses', satellite)).toBe("Sorry, I can't help with that.");
+    expect((await askClaude('Something it refuses', satellite)).speech).toBe("Sorry, I can't help with that.");
   });
 });

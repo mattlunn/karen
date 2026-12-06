@@ -118,15 +118,24 @@ async function runTool(satellite: Device, block: Anthropic.Beta.Messages.BetaToo
   return { result: { type: 'tool_result', tool_use_id: block.id, content }, spoken: tool.resultIsSpokenReply ? content : null };
 }
 
-export async function askClaude(question: string, satellite: Device): Promise<string> {
+export interface ClaudeAnswer {
+  speech: string;
+  tools: string[];
+  spokenDirectly: boolean;
+  outcome: 'answered' | 'too_slow' | 'refused';
+}
+
+export async function askClaude(question: string, satellite: Device): Promise<ClaudeAnswer> {
   client ??= new Anthropic({ apiKey: config.voice.claude.api_key, maxRetries: 0 });
 
   const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [{ role: 'user', content: question }];
   // Built once, as the thinking blocks sent back with a tool result are only valid behind the same prompt.
   const system = await systemPrompt(satellite);
-  const tools = toolDefinitions();
+  const toolDefinitionsForRequest = toolDefinitions();
   const deadline = new AbortController();
   const timer = setTimeout(() => deadline.abort(), DEADLINE_MS);
+  const tools: string[] = [];
+  const tooSlow = (): ClaudeAnswer => ({ speech: TOO_SLOW, tools, spokenDirectly: false, outcome: 'too_slow' });
 
   try {
     for (let request = 0; request < MAX_REQUESTS; request++) {
@@ -135,13 +144,15 @@ export async function askClaude(question: string, satellite: Device): Promise<st
         max_tokens: 16000,
         output_config: { effort: 'low' },
         system,
-        tools,
+        tools: toolDefinitionsForRequest,
         messages,
       }, { signal: deadline.signal });
 
+      tools.push(...response.content.filter((block) => block.type === 'tool_use' || block.type === 'server_tool_use').map((block) => block.name));
+
       // The server pauses a web search that's running long; better to say so than keep the speaker waiting.
       if (response.stop_reason === 'pause_turn') {
-        return TOO_SLOW;
+        return tooSlow();
       }
 
       if (response.stop_reason === 'tool_use') {
@@ -149,11 +160,11 @@ export async function askClaude(question: string, satellite: Device): Promise<st
         const outcomes = await Promise.all(calls.map((call) => runTool(satellite, call)));
 
         if (outcomes.every((outcome) => outcome.spoken !== null)) {
-          return outcomes.map((outcome) => outcome.spoken).join(' ');
+          return { speech: outcomes.map((outcome) => outcome.spoken).join(' '), tools, spokenDirectly: true, outcome: 'answered' };
         }
 
         if (deadline.signal.aborted) {
-          return TOO_SLOW;
+          return tooSlow();
         }
 
         messages.push({ role: 'assistant', content: response.content });
@@ -162,20 +173,22 @@ export async function askClaude(question: string, satellite: Device): Promise<st
       }
 
       if (response.stop_reason === 'refusal') {
-        return "Sorry, I can't help with that.";
+        return { speech: "Sorry, I can't help with that.", tools, spokenDirectly: false, outcome: 'refused' };
       }
 
-      return response.content
+      const speech = response.content
         .filter((block): block is Anthropic.Beta.Messages.BetaTextBlock => block.type === 'text')
         .map((block) => block.text)
         .join('')
         .trim();
+
+      return { speech, tools, spokenDirectly: false, outcome: 'answered' };
     }
 
-    return TOO_SLOW;
+    return tooSlow();
   } catch (error) {
     if (deadline.signal.aborted) {
-      return TOO_SLOW;
+      return tooSlow();
     }
 
     throw error;
