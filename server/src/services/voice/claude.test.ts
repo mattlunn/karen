@@ -1,4 +1,5 @@
 import { askClaude } from './claude';
+import { fetchForecast } from './weather';
 
 const mockCreate = jest.fn();
 
@@ -7,9 +8,12 @@ jest.mock('@anthropic-ai/sdk', () => ({
   default: jest.fn().mockImplementation(() => ({ beta: { messages: { create: mockCreate } } })),
 }));
 
+jest.mock('./weather', () => ({ fetchForecast: jest.fn() }));
+
 jest.mock('../../config', () => ({
   __esModule: true,
   default: {
+    location: { latitude: 51.8, longitude: -0.2 },
     voice: {
       claude: {
         api_key: 'key',
@@ -40,7 +44,7 @@ describe('askClaude', () => {
     const [request] = mockCreate.mock.calls[0];
 
     expect(request.system).toContain('The household lives in Exampleton.');
-    expect(request.tools[0].user_location).toEqual({
+    expect(request.tools[1].user_location).toEqual({
       type: 'approximate',
       city: 'Exampleton',
       region: 'England',
@@ -61,6 +65,22 @@ describe('askClaude', () => {
     expect(mockCreate.mock.calls[1][0].messages).toEqual([
       { role: 'user', content: 'What is the capital of France?' },
       { role: 'assistant', content: paused },
+    ]);
+  });
+
+  it('answers the forecast tool from Open-Meteo', async () => {
+    const toolUse = { type: 'tool_use', id: 'forecast-1', name: 'get_forecast', input: {} };
+
+    jest.mocked(fetchForecast).mockResolvedValue({ now: { temperature: 7 } } as Awaited<ReturnType<typeof fetchForecast>>);
+    mockCreate
+      .mockResolvedValueOnce({ stop_reason: 'tool_use', content: [toolUse] })
+      .mockResolvedValueOnce({ stop_reason: 'end_turn', content: [{ type: 'text', text: "It's 7 degrees." }] });
+
+    expect(await askClaude('How cold is it?')).toBe("It's 7 degrees.");
+    expect(fetchForecast).toHaveBeenCalledWith(51.8, -0.2);
+    expect(mockCreate.mock.calls[1][0].messages.slice(1)).toEqual([
+      { role: 'assistant', content: [toolUse] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'forecast-1', content: '{"now":{"temperature":7}}' }] },
     ]);
   });
 
