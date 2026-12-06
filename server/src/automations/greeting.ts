@@ -17,6 +17,9 @@ const greetings: ((name: string) => Announcement[])[] = [
   (name) => [{ text: `Γειά σου ${name}`, voice: 'el_GR-joy-medium' }, { text: "That's hello, in Greek!" }],
   (name) => [{ text: `नमस्ते ${name}`, voice: 'hi_IN-pratham-medium' }, { text: "That's namaste, hello in Hindi!" }],
   (name) => [{ text: `Jambo ${name}`, voice: 'sw_CD-lanfrica-medium' }, { text: "That's hello, in Swahili!" }],
+  (name) => [{ text: `안녕하세요 ${name}`, voice: 'ko_KR-kss-medium' }, { text: "That's hello, in Korean!" }],
+  (name) => [{ text: `Merhaba ${name}`, voice: 'tr_TR-dfki-medium' }, { text: "That's how the Turks say hello!" }],
+  (name) => [{ text: `Cześć ${name}`, voice: 'pl_PL-darkman-medium' }, { text: "That's hi, in Polish!" }],
   (name) => [{ text: `Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch ${name}`, voice: 'cy_GB-gwryw_gogleddol-medium' }, { text: "That's G, saying hello!" }],
 ];
 
