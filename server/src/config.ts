@@ -189,7 +189,6 @@ export interface AppConfig {
     appliance_schedule: {
       render_cron: string;
       transfer_gap_minutes: number;
-      negligible_saving_pence: number;
       appliances: {
         id: string;
         label: string;

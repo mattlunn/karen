@@ -1,28 +1,23 @@
 import { SKRSContext2D } from '@napi-rs/canvas';
 import dayjs from '../../../../dayjs';
-import { PriceSlot } from '../../../../helpers/prices';
 import { createPanelCanvas, ditherFill, hairline } from '../../render/canvas';
-import { ApplianceProfile, RowPlan, BaselineComparison } from './plan';
-import { scaleSparkline, SparklineData } from './sparkline';
+import { ApplianceProfile, PriceWindow, RowPlan } from './plan';
 
 export const WIDTH = 792;
 export const HEIGHT = 272;
 
 const MARGIN = 24;
-const LABEL_END_X = 214;
-const NOW_END_X = 334;
-const OPTIONS_END_X = WIDTH - MARGIN;
-const BUCKET_COUNT = 3;
-const BUCKET_WIDTH = (OPTIONS_END_X - NOW_END_X) / BUCKET_COUNT;
-const ROW_HEIGHT = 68;
+const TIMELINE_START_X = 196;
+const TIMELINE_END_X = WIDTH - MARGIN;
+const STRIP_Y = 12;
+const STRIP_HEIGHT = 24;
 const HEADER_HEIGHT = 64;
-
-// Matches the delay buckets, so the sparkline always covers what they plan against.
-const SPARKLINE_X = 560;
-const SPARKLINE_Y = 8;
-const SPARKLINE_WIDTH = OPTIONS_END_X - SPARKLINE_X;
-// Leaves clearance above the clock-time header labels below it.
-const SPARKLINE_HEIGHT = 28;
+const ROW_HEIGHT = 68;
+const BOX_OFFSET_Y = 14;
+const BOX_HEIGHT = 44;
+const MIN_AVOID_MINUTES = 30;
+const BOLD = '"DejaVu Sans Bold"';
+const REGULAR = '"DejaVu Sans"';
 
 export interface AppliancePanelRow {
   profile: ApplianceProfile;
@@ -31,213 +26,199 @@ export interface AppliancePanelRow {
 
 export interface AppliancePanelData {
   now: Date;
-  priceSlots: PriceSlot[];
-  sparklineWindowHours: number;
+  windows: PriceWindow[];
   rows: AppliancePanelRow[];
 }
 
-function formatDuration(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-
-  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`;
+interface Span {
+  start: Date;
+  end: Date;
 }
 
-function formatKwh(kwh: number): string {
-  return `${kwh.toFixed(1)} kWh`;
-}
-
-function drawCentered(ctx: SKRSContext2D, text: string, x: number, baselineY: number, font: string) {
+function drawText(ctx: SKRSContext2D, text: string, x: number, baselineY: number, font: string, align: CanvasTextAlign = 'left', colour = 'black') {
   ctx.font = font;
-  ctx.textAlign = 'center';
+  ctx.textAlign = align;
   ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = colour;
   ctx.fillText(text, x, baselineY);
+  ctx.fillStyle = 'black';
 }
 
-function drawLeft(ctx: SKRSContext2D, text: string, x: number, baselineY: number, font: string) {
-  ctx.font = font;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(text, x, baselineY);
-}
+function fittedFont(ctx: SKRSContext2D, text: string, width: number, size: number, minSize: number, family: string): string {
+  ctx.font = `${size}px ${family}`;
 
-function nowColumnX(): number {
-  return (LABEL_END_X + NOW_END_X) / 2;
-}
-
-function bucketColumnX(index: number): number {
-  return NOW_END_X + index * BUCKET_WIDTH + BUCKET_WIDTH / 2;
-}
-
-function drawSparkline(ctx: SKRSContext2D, x: number, y: number, w: number, h: number, data: SparklineData) {
-  if (data.points.length === 0) {
-    return;
+  while (size > minSize && ctx.measureText(text).width > width) {
+    size--;
+    ctx.font = `${size}px ${family}`;
   }
 
-  ctx.strokeStyle = 'black';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  data.points.forEach((p, i) => {
-    if (i === 0) {
-      ctx.moveTo(x + p.x, y + p.y);
+  return ctx.font;
+}
+
+function formatPct(pct: number): string {
+  return pct < 0 ? `▼${-pct}%` : `▲${pct}%`;
+}
+
+// Now and the minimum delay are adjacent on the dial, so Now, 3h, 4h reads "Now–4h".
+function formatDials(dials: number[], delayMinHours: number): string {
+  const label = (dial: number) => (dial === 0 ? 'Now' : `${dial}`);
+  const runs: number[][] = [];
+
+  for (const dial of dials) {
+    const run = runs.at(-1);
+    const previous = run?.at(-1);
+
+    if (run && previous !== undefined && (dial === previous + 1 || (previous === 0 && dial === delayMinHours))) {
+      run.push(dial);
     } else {
-      ctx.lineTo(x + p.x, y + p.y);
+      runs.push([dial]);
     }
-  });
-  ctx.stroke();
-
-  if (data.zeroY !== null) {
-    ctx.setLineDash([2, 2]);
-    ctx.lineWidth = 0.75;
-    ctx.beginPath();
-    ctx.moveTo(x, y + data.zeroY);
-    ctx.lineTo(x + w, y + data.zeroY);
-    ctx.stroke();
-    ctx.setLineDash([]);
   }
 
-  const nowPoint = data.points[0];
-
-  ctx.beginPath();
-  ctx.arc(x + nowPoint.x, y + nowPoint.y, 2.5, 0, 2 * Math.PI);
-  ctx.fill();
+  return runs
+    .map(run => (run.length === 1 ? (run[0] === 0 ? 'Now' : `${run[0]}h`) : `${label(run[0])}–${run.at(-1)}h`))
+    .join(', ');
 }
 
-// A manual chevron - safer to render on an eInk font than relying on a
-// Unicode arrow glyph being present in DejaVu Sans at small sizes.
-function drawArrowDown(ctx: SKRSContext2D, cx: number, cy: number, size: number) {
-  ctx.beginPath();
-  ctx.moveTo(cx - size, cy - size * 0.55);
-  ctx.lineTo(cx + size, cy - size * 0.55);
-  ctx.lineTo(cx, cy + size * 0.7);
-  ctx.closePath();
-  ctx.fill();
-}
+function drawPriceStrip(ctx: SKRSContext2D, windows: PriceWindow[], xOf: (date: Date) => number) {
+  for (const window of windows) {
+    const x = xOf(window.start);
+    const width = xOf(window.end) - x;
 
-// Renders one cell of the grid - shared by the Now column (no dialHours) and
-// each bucket column. £££ covers both "pricier than normal" and "nothing
-// feasible in this window" (bucket.option === null), same as running now
-// being a bad idea either way - no separate treatment needed.
-const VALUE_FONT = '22px "DejaVu Sans Bold"';
-
-// A bucket cell stacks a delay line above the value; a Now/uncostable cell is
-// just the value alone. Each case is centered as its own block within the
-// row, rather than the value sitting at a fixed offset regardless of what's
-// above it.
-function centeredValueY(top: number, hasDialLine: boolean): number {
-  const rowCenterY = top + ROW_HEIGHT / 2;
-
-  return hasDialLine ? rowCenterY + 19 : rowCenterY + 8;
-}
-
-function drawCell(ctx: SKRSContext2D, cx: number, top: number, cell: BaselineComparison, dialHours?: number) {
-  const prefix = cell.isEstimated ? '~' : '';
-  const valueY = centeredValueY(top, dialHours !== undefined);
-
-  if (dialHours !== undefined) {
-    drawCentered(ctx, `${dialHours}h`, cx, top + ROW_HEIGHT / 2 - 7, '20px "DejaVu Sans"');
-  }
-
-  if (cell.isWithinNormalBand) {
-    drawCentered(ctx, `${prefix}Normal`, cx, valueY, VALUE_FONT);
-
-    return;
-  }
-
-  if (cell.pctVsBaseline > 0) {
-    drawCentered(ctx, `${prefix}£££`, cx, valueY, VALUE_FONT);
-
-    return;
-  }
-
-  ctx.font = VALUE_FONT;
-
-  const numText = `${prefix}${Math.abs(cell.pctVsBaseline)}%`;
-  const numWidth = ctx.measureText(numText).width;
-  const arrowGap = 6;
-  const arrowSize = 6;
-  const totalWidth = numWidth + arrowGap + arrowSize * 2;
-  const startX = cx - totalWidth / 2;
-
-  drawArrowDown(ctx, startX + arrowSize, valueY - 8, arrowSize);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(numText, startX + arrowSize * 2 + arrowGap, valueY);
-}
-
-// bucket.option is null when a composed profile's downstream leg pushes
-// every candidate dial's finish time out of this window (index.ts already
-// backfills slots far enough that a short forecast isn't the cause) - shown
-// as £££, same as a genuinely pricier option.
-function drawUncostableBucketCell(ctx: SKRSContext2D, cx: number, top: number) {
-  drawCentered(ctx, '£££', cx, centeredValueY(top, false), VALUE_FONT);
-}
-
-function drawRow(ctx: SKRSContext2D, top: number, row: AppliancePanelRow) {
-  const totalKwh = row.profile.powerProfileKwh.reduce((sum, v) => sum + v, 0);
-
-  drawLeft(ctx, row.profile.label, MARGIN, top + 28, '18px "DejaVu Sans Bold"');
-  drawLeft(ctx, `${formatDuration(row.profile.fullElapsedDuration)} · ${formatKwh(totalKwh)}`, MARGIN, top + 52, '18px "DejaVu Sans"');
-
-  if (row.plan === null) {
-    drawCentered(ctx, 'No price data for this cycle', (LABEL_END_X + OPTIONS_END_X) / 2, top + 40, '20px "DejaVu Sans"');
-
-    return;
-  }
-
-  const { plan } = row;
-  const bestIsNow = plan.best !== null && plan.best === plan.now;
-  const bestBucketIndex = plan.best === null ? -1 : plan.buckets.findIndex(b => b.option === plan.best);
-
-  if (bestIsNow) {
-    ditherFill(ctx, LABEL_END_X, top, NOW_END_X - LABEL_END_X, ROW_HEIGHT);
-  } else if (bestBucketIndex !== -1) {
-    ditherFill(ctx, NOW_END_X + bestBucketIndex * BUCKET_WIDTH, top, BUCKET_WIDTH, ROW_HEIGHT);
-  }
-
-  drawCell(ctx, nowColumnX(), top, plan.now);
-
-  plan.buckets.forEach((bucket, i) => {
-    const cx = bucketColumnX(i);
-
-    if (bucket.option === null) {
-      drawUncostableBucketCell(ctx, cx, top);
-    } else {
-      drawCell(ctx, cx, top, bucket.option, bucket.option.dialHours);
+    if (window.band === 'peak') {
+      ctx.fillRect(x, STRIP_Y, width, STRIP_HEIGHT);
+    } else if (window.band === 'standard') {
+      ditherFill(ctx, x, STRIP_Y, width, STRIP_HEIGHT, 3);
     }
-  });
+  }
+
+  ctx.lineWidth = 1;
+  ctx.strokeRect(TIMELINE_START_X + 0.5, STRIP_Y + 0.5, TIMELINE_END_X - TIMELINE_START_X, STRIP_HEIGHT);
+}
+
+function drawHourTicks(ctx: SKRSContext2D, now: Date, end: Date, xOf: (date: Date) => number) {
+  for (let hour = dayjs(now).add(1, 'hour').startOf('hour'); !hour.isAfter(end); hour = hour.add(1, 'hour')) {
+    if (hour.hour() % 2 !== 0) {
+      continue;
+    }
+
+    const x = xOf(hour.toDate());
+
+    ctx.fillRect(x, STRIP_Y + STRIP_HEIGHT, 1, 5);
+    drawText(ctx, hour.format('HH:mm'), x, 56, `13px ${REGULAR}`, 'center');
+  }
+}
+
+function drawBoxText(ctx: SKRSContext2D, x: number, width: number, boxY: number, line1: string, line2: string, colour: string) {
+  const room = width - 10;
+  const font1 = fittedFont(ctx, line1, room, 17, 12, BOLD);
+  const fitsLine1 = ctx.measureText(line1).width <= room;
+  const font2 = fittedFont(ctx, line2, room, 13, 11, REGULAR);
+  const fitsLine2 = ctx.measureText(line2).width <= room;
+
+  if (fitsLine1 && fitsLine2) {
+    drawText(ctx, line1, x + width / 2, boxY + 21, font1, 'center', colour);
+    drawText(ctx, line2, x + width / 2, boxY + 38, font2, 'center', colour);
+
+    return;
+  }
+
+  if (x + width + 140 < WIDTH) {
+    drawText(ctx, line1, x + width + 6, boxY + 21, `17px ${BOLD}`);
+    drawText(ctx, line2, x + width + 6, boxY + 38, `13px ${REGULAR}`);
+  } else {
+    drawText(ctx, line1, x - 6, boxY + 21, `17px ${BOLD}`, 'right');
+    drawText(ctx, line2, x - 6, boxY + 38, `13px ${REGULAR}`, 'right');
+  }
+}
+
+function trimmedSpan(window: Span, spans: Span[]): Span {
+  let { start, end } = window;
+
+  for (const span of spans) {
+    if (span.start <= start && span.end > start) {
+      start = span.end < end ? span.end : end;
+    }
+
+    if (span.start < end && span.end >= end) {
+      end = span.start > start ? span.start : start;
+    }
+  }
+
+  return { start, end };
+}
+
+function drawRow(ctx: SKRSContext2D, y0: number, row: AppliancePanelRow, xOf: (date: Date) => number) {
+  const { profile, plan } = row;
+
+  drawText(ctx, profile.label, MARGIN, y0 + 28, `17px ${BOLD}`);
+
+  if (plan === null) {
+    drawText(ctx, 'No price data', (TIMELINE_START_X + TIMELINE_END_X) / 2, y0 + 40, `17px ${REGULAR}`, 'center');
+
+    return;
+  }
+
+  drawText(ctx, `now ${formatPct(plan.nowPctVsBaseline)}`, MARGIN, y0 + 50, `15px ${REGULAR}`);
+
+  const boxY = y0 + BOX_OFFSET_Y;
+  const isComposed = profile.fullElapsedDuration !== profile.dialCycleMinutes;
+  const recommended = plan.cheap.map(cheap => ({
+    cheap,
+    start: cheap.equallyCheapOptions[0].start,
+    end: cheap.equallyCheapOptions.reduce((latest, o) => (o.end > latest ? o.end : latest), cheap.equallyCheapOptions[0].end),
+  }));
+
+  for (const peak of plan.peak) {
+    const span = trimmedSpan(peak.window, recommended);
+
+    if (dayjs(span.end).diff(span.start, 'minute') < MIN_AVOID_MINUTES) {
+      continue;
+    }
+
+    const x = xOf(span.start) + 1;
+    const width = xOf(span.end) - 1 - x;
+    const dials = formatDials(peak.avoidDialHours, profile.delayMinHours);
+
+    ctx.fillRect(x, boxY, width, BOX_HEIGHT);
+    drawText(ctx, dials, x + width / 2, boxY + 21, fittedFont(ctx, dials, width - 8, 17, 11, BOLD), 'center', 'white');
+    drawText(ctx, 'avoid', x + width / 2, boxY + 38, `13px ${REGULAR}`, 'center', 'white');
+  }
+
+  for (const { cheap, start, end } of recommended) {
+    const x = Math.max(xOf(start), TIMELINE_START_X) + 1;
+    const width = Math.min(xOf(end), TIMELINE_END_X) - 1 - x;
+    const pct = formatPct(cheap.pctVsBaseline);
+    const latestBack = dayjs(cheap.equallyCheapOptions.at(-1)!.start).add(profile.dialCycleMinutes, 'minute');
+
+    ctx.fillStyle = 'white';
+    ctx.fillRect(x, boxY, width, BOX_HEIGHT);
+    ctx.fillStyle = 'black';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, boxY + 1, width - 2, BOX_HEIGHT - 2);
+    ctx.lineWidth = 1;
+    drawBoxText(ctx, x, width, boxY, formatDials(cheap.equallyCheapOptions.map(o => o.dialHours), profile.delayMinHours), isComposed ? `${pct} · back ~${latestBack.format('HH:mm')}` : pct, 'black');
+  }
 }
 
 export function renderAppliancePanel(data: AppliancePanelData): Buffer {
   const { ctx, toPng } = createPanelCanvas(WIDTH, HEIGHT);
+  const viewEnd = data.windows.at(-1)?.end ?? dayjs(data.now).add(12, 'hour').toDate();
+  const xOf = (date: Date) => TIMELINE_START_X + (date.getTime() - data.now.getTime()) / (viewEnd.getTime() - data.now.getTime()) * (TIMELINE_END_X - TIMELINE_START_X);
 
-  drawLeft(ctx, 'Cheapest times to run', MARGIN, 34, '30px "DejaVu Sans Bold"');
-  drawLeft(ctx, 'Finishing at', MARGIN, 56, '18px "DejaVu Sans"');
-
-  const sparkline = scaleSparkline(data.priceSlots, data.now, data.sparklineWindowHours, SPARKLINE_WIDTH, SPARKLINE_HEIGHT);
-
-  drawSparkline(ctx, SPARKLINE_X, SPARKLINE_Y, SPARKLINE_WIDTH, SPARKLINE_HEIGHT, sparkline);
+  drawText(ctx, 'Next 12 hours', MARGIN, 31, `19px ${BOLD}`);
+  drawText(ctx, `as of ${dayjs(data.now).format('HH:mm')}`, MARGIN, 54, `13px ${REGULAR}`);
+  drawPriceStrip(ctx, data.windows, xOf);
+  drawHourTicks(ctx, data.now, viewEnd, xOf);
   hairline(ctx, MARGIN, HEADER_HEIGHT, WIDTH - MARGIN);
 
-  drawCentered(ctx, 'Now', nowColumnX(), 54, '16px "DejaVu Sans"');
-
-  // Bucket ranges are identical across rows in practice, so label once.
-  const headerBuckets = data.rows.find(r => r.plan !== null)?.plan?.buckets;
-
-  headerBuckets?.forEach((bucket, i) => {
-    const from = dayjs(data.now).add(bucket.from, 'hour').format('HH:mm');
-    const to = dayjs(data.now).add(bucket.to, 'hour').format('HH:mm');
-
-    drawCentered(ctx, `${from}-${to}`, bucketColumnX(i), 54, '16px "DejaVu Sans"');
-  });
-
   data.rows.forEach((row, i) => {
-    const top = HEADER_HEIGHT + i * ROW_HEIGHT;
+    const y0 = HEADER_HEIGHT + i * ROW_HEIGHT;
 
-    drawRow(ctx, top, row);
+    drawRow(ctx, y0, row, xOf);
 
     if (i < data.rows.length - 1) {
-      hairline(ctx, MARGIN, top + ROW_HEIGHT, WIDTH - MARGIN);
+      hairline(ctx, MARGIN, y0 + ROW_HEIGHT, WIDTH - MARGIN);
     }
   });
 
