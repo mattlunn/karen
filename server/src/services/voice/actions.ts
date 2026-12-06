@@ -10,8 +10,8 @@ export async function findLights(satellite: Device, targets: string[]): Promise<
   const chosen = new Set<Device>();
   const missing: string[] = [];
 
-  if (targets.length === 0) {
-    lights.filter((light) => light.roomId !== null && light.roomId === satellite.roomId).forEach((light) => chosen.add(light));
+  if (targets.length === 0 && satellite.roomId !== null) {
+    lights.filter((light) => light.roomId === satellite.roomId).forEach((light) => chosen.add(light));
   }
 
   for (const target of targets) {
