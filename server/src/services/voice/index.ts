@@ -12,7 +12,7 @@ async function play(device: Device, announcements: Announcement[]): Promise<void
     if ('text' in announcement) {
       await announce(device.providerId, announcement);
     } else {
-      await announce(device.providerId, { media_url: `${config.voice.public_url}/voice/sounds/${announcement.sound}.wav` });
+      await announce(device.providerId, { media_url: `${config.voice.sounds_url}/${announcement.sound}.wav` });
     }
   }
 }
