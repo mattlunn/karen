@@ -37,9 +37,9 @@ describe('playMedia', () => {
 });
 
 describe('searchMusic', () => {
-  it('searches one account for one kind of result, and returns the first', async () => {
+  it('searches Spotify for one kind of result, and returns the first, to play on the given account', async () => {
     fetchMock.mockResolvedValue(Response.json({
-      tracks: [{ name: 'Hot Potato', uri: 'spotify--house://track/abc', artists: [{ name: 'The Wiggles' }] }],
+      tracks: [{ name: 'Hot Potato', uri: 'spotify--other://track/abc', artists: [{ name: 'The Wiggles' }] }],
     }));
 
     expect(await searchMusic('spotify--house', 'hot potato', 'track')).toEqual({
@@ -51,7 +51,7 @@ describe('searchMusic', () => {
       search_query: 'hot potato',
       media_types: ['track'],
       limit: 5,
-      providers: ['spotify--house'],
+      providers: ['spotify'],
     });
   });
 

@@ -42,7 +42,7 @@ export async function searchMusic(provider: string, query: string, type: MusicTy
     media_types: [type],
     // Spotify leaves gaps in playlist results, which come back as fewer items than asked for, so a limit of 1 can find nothing.
     limit: 5,
-    providers: [provider],
+    providers: ['spotify'],
   }, signal);
   const [first] = results[`${type}s`] ?? [];
 
@@ -50,7 +50,10 @@ export async function searchMusic(provider: string, query: string, type: MusicTy
     return null;
   }
 
-  return { name: first.name, artists: (first.artists ?? []).map((artist) => artist.name), uri: first.uri };
+  // Music Assistant searches only one Spotify account, as they share a catalogue; the account in the URI is the one that plays it.
+  const uri = first.uri.replace(/^[^:]+/, provider);
+
+  return { name: first.name, artists: (first.artists ?? []).map((artist) => artist.name), uri };
 }
 
 export async function controlQueue(playerId: string, action: 'pause' | 'resume' | 'stop' | 'next'): Promise<void> {
