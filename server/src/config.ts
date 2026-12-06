@@ -231,6 +231,7 @@ export interface AppConfig {
     }[];
   };
   voice: {
+    public_url: string;
     proxy_url: string;
     proxy_api_token: string;
     webhook_token: string;

@@ -33,8 +33,8 @@ export function listSatellites(): Promise<ProxySatellite[]> {
   return request('/satellites');
 }
 
-export async function announce(satelliteId: string, text: string): Promise<void> {
-  await request(`/satellites/${satelliteId}/announce`, 'POST', { text });
+export async function announce(satelliteId: string, announcement: { text: string } | { media_url: string }): Promise<void> {
+  await request(`/satellites/${satelliteId}/announce`, 'POST', announcement);
 }
 
 export async function sendTimerEvent(

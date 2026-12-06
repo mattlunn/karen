@@ -1,5 +1,11 @@
+import type { SoundName } from './sounds';
+
+export type ClockTime = { hour: number; minute: number; meridiem: 'am' | 'pm' | null };
+
 export type Intent =
   | { type: 'lights'; isOn: boolean; target: string | null }
+  | { type: 'going_out'; backIn: number | null; backAt: ClockTime | null }
+  | { type: 'car_climate'; action: 'preheat' | 'precool' | 'stop' }
   | { type: 'set_timer'; seconds: number | null; name: string | null }
   | { type: 'cancel_timers' }
   | { type: 'timers_remaining' }
@@ -127,6 +133,53 @@ function parseTimer(text: string): Intent | null {
   };
 }
 
+function parseClockTime(text: string): ClockTime | null {
+  const time = text.match(/\b(\d{1,2})(?::(\d{2}))? ?(am|pm)?$/);
+
+  if (!time) {
+    return null;
+  }
+
+  return { hour: Number(time[1]), minute: Number(time[2] ?? 0), meridiem: (time[3] as 'am' | 'pm' | undefined) ?? null };
+}
+
+function parseGoingOut(text: string): Intent | null {
+  const goingOut = text.match(/^(?:i'm|i am|we're|we are) (?:going out|heading out|off out)\b ?(.*)$/);
+
+  if (!goingOut) {
+    return null;
+  }
+
+  const [, rest] = goingOut;
+  const until = rest.match(/(?:until|till|back (?:at|by)|home (?:at|by)) (.*)$/);
+
+  return {
+    type: 'going_out',
+    backIn: until ? null : parseDuration(rest),
+    backAt: until ? parseClockTime(until[1]) : null,
+  };
+}
+
+function parseCarClimate(text: string): Intent | null {
+  if (!/\bcar\b/.test(text)) {
+    return null;
+  }
+
+  if (/\b(?:stop|turn off|switch off|cancel)\b|\boff$/.test(text)) {
+    return { type: 'car_climate', action: 'stop' };
+  }
+
+  if (/\b(?:preheat|pre-heat|warm|heat|defrost)/.test(text)) {
+    return { type: 'car_climate', action: 'preheat' };
+  }
+
+  if (/\b(?:precool|pre-cool|cool)/.test(text)) {
+    return { type: 'car_climate', action: 'precool' };
+  }
+
+  return null;
+}
+
 export function parseIntent(spoken: string): Intent | null {
   const text = normalise(spoken);
 
@@ -142,15 +195,42 @@ export function parseIntent(spoken: string): Intent | null {
     return { type: 'date' };
   }
 
-  return parseTimer(text) ?? parseLights(text);
+  return parseCarClimate(text) ?? parseGoingOut(text) ?? parseTimer(text) ?? parseLights(text);
 }
 
-export function toSpeech(sound: string | string[]): string {
-  const segments = Array.isArray(sound) ? sound : [sound];
+export type Announcement = { text: string } | { sound: SoundName };
 
-  return segments
-    .join(' ')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+// Alexa SSML from the automations: its soundbank sounds map onto ours, and any other tag is dropped.
+function soundFor(segment: string): SoundName | null {
+  const src = segment.match(/<audio src="([^"]*)"/)?.[1];
+
+  if (src === undefined) {
+    return null;
+  }
+
+  if (src.includes('car_alarm')) {
+    return 'siren';
+  }
+
+  return src.includes('beeps') ? 'beeps' : null;
+}
+
+export function toAnnouncements(sound: string | string[]): Announcement[] {
+  const announcements: Announcement[] = [];
+
+  for (const segment of Array.isArray(sound) ? sound : [sound]) {
+    const soundName = soundFor(segment);
+    const text = segment.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    const previous = announcements.at(-1);
+
+    if (soundName !== null) {
+      announcements.push({ sound: soundName });
+    } else if (text !== '' && previous !== undefined && 'text' in previous) {
+      previous.text = `${previous.text} ${text}`;
+    } else if (text !== '') {
+      announcements.push({ text });
+    }
+  }
+
+  return announcements;
 }

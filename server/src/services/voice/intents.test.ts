@@ -1,4 +1,4 @@
-import { formatDuration, parseDuration, parseIntent, toSpeech } from './intents';
+import { formatDuration, parseDuration, parseIntent, toAnnouncements } from './intents';
 
 describe('parseIntent', () => {
   it.each([
@@ -25,6 +25,15 @@ describe('parseIntent', () => {
     ['What time is it', { type: 'time' }],
     ['What day is it today?', { type: 'date' }],
     ["What's the date", { type: 'date' }],
+    ["I'm going out", { type: 'going_out', backIn: null, backAt: null }],
+    ["We're going out for 2 hours", { type: 'going_out', backIn: 7200, backAt: null }],
+    ["I'm going out until 5 pm", { type: 'going_out', backIn: null, backAt: { hour: 5, minute: 0, meridiem: 'pm' } }],
+    ["I'm heading out, back at 6:30", { type: 'going_out', backIn: null, backAt: { hour: 6, minute: 30, meridiem: null } }],
+    ['Preheat the car', { type: 'car_climate', action: 'preheat' }],
+    ['Warm up the car please', { type: 'car_climate', action: 'preheat' }],
+    ['Cool down the car', { type: 'car_climate', action: 'precool' }],
+    ["Turn the car's heating off", { type: 'car_climate', action: 'stop' }],
+    ['Stop the car climate', { type: 'car_climate', action: 'stop' }],
   ])('%s', (text, intent) => {
     expect(parseIntent(text)).toEqual(intent);
   });
@@ -61,12 +70,23 @@ describe('formatDuration', () => {
   });
 });
 
-describe('toSpeech', () => {
-  it('drops SSML tags and joins segments', () => {
-    expect(toSpeech(['<audio src="soundbank://beeps"/>', 'The alarm is on.', 'Leave now'])).toBe('The alarm is on. Leave now');
+describe('toAnnouncements', () => {
+  it('turns Alexa soundbank sounds into ours and keeps the text in order', () => {
+    expect(toAnnouncements([
+      '<audio src="soundbank://soundlibrary/alarms/back_up_beeps/back_up_beeps_09"/>',
+      'The alarm is on.',
+      'You must identify yourself',
+      '<audio src="soundbank://soundlibrary/alarms/car_alarms/car_alarms_02"/>',
+    ])).toEqual([
+      { sound: 'beeps' },
+      { text: 'The alarm is on. You must identify yourself' },
+      { sound: 'siren' },
+    ]);
   });
 
-  it('returns nothing for audio-only sounds', () => {
-    expect(toSpeech('<audio src="soundbank://beeps"/>')).toBe('');
+  it('drops sounds it has no equivalent for, and other tags', () => {
+    expect(toAnnouncements(['<audio src="soundbank://soundlibrary/animals/dog"/>', 'Hello <break time="1s"/> there'])).toEqual([
+      { text: 'Hello there' },
+    ]);
   });
 });
