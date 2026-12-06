@@ -9,17 +9,6 @@
 6. Run `npm run migrate` to initialize the database, or use MySQL Workbench to export & import a version of the database from live.
 7. Run `npm run dev` to setup `babel` to watch the src directory and build-as-you-save.
 8. In a separate terminal window, run `npm run start:dev` to setup `nodemon` to auto-restart the server when changes to `dist` (published by babel) are made. 
-9. For Alexa;
-    1. Sign in to https://developer.amazon.com/alexa/console/ask/ as your dev user.
-    2. Click into the dev skill, and go to Account Linking
-    3. Add an element to the "authentication.clients" section of app.json, whose "client_id" and "client_secret" matches that in the Alexa Console.
-    4. Set the access_token to a secret value
-    5. Go to "Permissions" in the Alexa Console.
-    6. Copy the "Client Id" and "Client Secret" into "client_id" and "client_secret" values under `config.alexa`.
-    5. Start Karen locally
-    6. On your phone, sign into the Alexa app as the dev user.
-    7. Go to More, Skills & Games, Your Skills, Dev, (the skill)
-    8. Click "Enable to use".
 
 ## Config
 
@@ -50,12 +39,3 @@ Deploys should be automated upon push to master, because of the webhook in the G
 2. `cd ~/docker/george`
 3. `docker compose pull karen`
 4. `docker compose up --detach karen`
-
-### Alexa skill
-
-The skill's manifest and interaction model live in `alexa/skill-package/`; never edit them in the Alexa developer console, as the next deploy overwrites it. `skill.json`'s `${...}` placeholders are filled per environment by `alexa/deploy.mjs`.
-
-- **Production** deploys on push to master, after the application deploy is verified.
-- **Development** deploys from the "Deploy Alexa Skill (Development)" workflow, run manually against any branch.
-
-Both use `ASK_REFRESH_TOKEN_*`, `ASK_VENDOR_ID_*`, `ALEXA_SKILL_ID_*`, `ALEXA_CUSTOM_ENDPOINT_URI_*` and `ALEXA_SMART_HOME_LAMBDA_ARN_*` repository secrets (`_DEVELOPMENT` / `_PRODUCTION`). The refresh token is the one `ask configure` stores in `~/.ask/cli_config` for that environment's developer account.

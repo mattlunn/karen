@@ -2,7 +2,6 @@ import 'newrelic';
 
 import logger from './logger';
 import express from 'express';
-import alexaRoutes from './routes/alexa';
 import apiRoutes from './routes/api';
 import locationRoutes from './routes/location';
 import authenticationRoutes from './routes/authentication';
@@ -30,7 +29,6 @@ require('./services/unifi');
 require('./services/tplink');
 require('./services/tuya');
 require('./services/tado');
-require('./services/alexa');
 require('./services/zwave');
 require('./services/pushover');
 require('./services/twilio');
@@ -59,7 +57,6 @@ app.use(express.text());
 app.use(cookieParser());
 app.use(buildVersion);
 
-app.use('/alexa', alexaRoutes);
 app.use('/api', auth, apiRoutes);
 app.use('/authentication', authenticationRoutes);
 app.use('/location', locationRoutes);

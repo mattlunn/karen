@@ -6,7 +6,7 @@ import { createBackgroundTransaction } from '../../helpers/newrelic';
 import BraviaClient from './client';
 
 export type SonySource =
-  | { label: string; kind: 'channel'; number: number; aliases: string[] }
+  | { label: string; kind: 'channel'; number: number }
   | { label: string; kind: 'guide' };
 
 function configFor(device: Device) {
@@ -24,7 +24,6 @@ export function sourcesFor(device: Device): SonySource[] {
     label: c.label,
     kind: 'channel' as const,
     number: c.number,
-    aliases: c.aliases ?? [],
   }));
 
   return [{ label: 'TV Guide', kind: 'guide' }, ...channels];
@@ -40,13 +39,6 @@ function clientFor(device: Device): BraviaClient {
   return new BraviaClient(entry.host, entry.psk, config.sony_bravia.connect_timeout_milliseconds);
 }
 
-// Alexa resolves what the user said against its own idea of our channel
-// lineup before sending us channelMetadata.name/number, so the value it sends
-// often doesn't match our config's canonical channel label (e.g. "BBC 1"
-// instead of "BBC ONE"). There's no general algorithm for this — it's a fixed
-// set of per-deployment quirks discovered by testing real voice commands — so
-// known variants are enumerated per-channel via config's `aliases`. Add
-// a new alias whenever testing turns up another phrasing Alexa uses.
 function findSource(device: Device, label: string): SonySource | undefined {
   const target = label.toLowerCase();
 
@@ -55,7 +47,7 @@ function findSource(device: Device, label: string): SonySource | undefined {
       return source;
     }
 
-    if (source.kind === 'channel' && (String(source.number) === label || source.aliases.some(a => a.toLowerCase() === target))) {
+    if (source.kind === 'channel' && String(source.number) === label) {
       return source;
     }
   }

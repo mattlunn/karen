@@ -2,8 +2,6 @@ import { Token, User } from '../models';
 import auth from '../middleware/auth';
 import { Router } from 'express';
 import dayjs from '../dayjs';
-import config from '../config';
-import logger from '../logger';
 
 const router = Router();
 
@@ -38,31 +36,6 @@ router.post('/logout', auth, async (req, res) => {
   } else {
     res.sendStatus(500);
   }
-});
-
-router.get('/authorize', async (req, res) => {
-  const client = config.authentication.clients.find(x => x.client_id === req.query.client_id);
-
-  if (!client) {
-    res.sendStatus(400);
-  } else {
-    res.redirect(`${req.query.redirect_uri}?state=${req.query.state}&code=${Date.now()}`);
-  }
-});
-
-router.post('/token', async (req, res) => {
-  const client = config.authentication.clients.find(x => x.client_id === req.body.client_id && x.client_secret === req.body.client_secret);
-
-  if (!client) {
-    return res.sendStatus(400);
-  }
-
-  res.json({
-    access_token: client.access_token,
-    token_type: 'bearer',
-    expires_in: dayjs.duration(1, 'y').asSeconds(),
-    refresh_token: 'invalid'
-  });
 });
 
 export default router;
