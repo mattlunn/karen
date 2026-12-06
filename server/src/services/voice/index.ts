@@ -1,12 +1,11 @@
 import config from '../../config';
 import { Device } from '../../models';
-import { DeviceCapabilityEvents } from '../../models/capabilities';
+import { Announcement, DeviceCapabilityEvents } from '../../models/capabilities';
 import logger from '../../logger';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 import type { VoiceCommandResponse, VoiceWebhookRequest } from '../../api/types';
 import { announce, listSatellites } from './client';
 import { respondTo } from './commands';
-import { Announcement, toAnnouncements } from './intents';
 
 async function play(device: Device, announcements: Announcement[]): Promise<void> {
   for (const announcement of announcements) {
@@ -25,8 +24,8 @@ Device.registerProvider('voice', {
 
   provideSpeakerCapability() {
     return {
-      emitSound(device: Device, sound: string | string[]) {
-        return play(device, toAnnouncements(sound));
+      emitSound(device: Device, announcements: Announcement[]) {
+        return play(device, announcements);
       }
     };
   },

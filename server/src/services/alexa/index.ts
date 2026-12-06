@@ -1,6 +1,6 @@
 import config from '../../config';
 import { Device } from '../../models';
-import { DeviceCapabilityEvents } from '../../models/capabilities';
+import { Announcement, DeviceCapabilityEvents, SpeakerSound } from '../../models/capabilities';
 import { sendDoorbellPress, sendSimpleEventSource, syncDiscovery } from './smarthome';
 import logger from '../../logger';
 import nowAndSetCron from '../../helpers/now-and-set-cron';
@@ -17,6 +17,18 @@ export const messages = new Map();
  *  3. The user's Routine fires (triggered by the SimpleEventSource event)
  *  4. The Routine calls the WhatsTheMessage Intent, which retrieves and reads the message
  */
+
+// The doorbell plays Alexa's own chime through sendDoorbellPress, so it has no entry.
+const SOUNDBANK: Partial<Record<SpeakerSound, string>> = {
+  beeps: '<audio src="soundbank://soundlibrary/alarms/back_up_beeps/back_up_beeps_09"/>',
+  siren: '<audio src="soundbank://soundlibrary/alarms/car_alarms/car_alarms_02"/>',
+};
+
+function toSsml(announcements: Announcement[]): string[] {
+  return announcements
+    .map((announcement) => ('sound' in announcement ? SOUNDBANK[announcement.sound] : announcement.text))
+    .filter((segment): segment is string => segment !== undefined);
+}
 
 Device.registerProvider('alexa', {
   getCapabilities(device: Device) {
@@ -35,8 +47,11 @@ Device.registerProvider('alexa', {
        * However, there is often substantial latency (10+ seconds) waiting for Alexa to pick up the message,
        * so this promise will often take a long time to resolve; be aware of awaiting it!
        */
-      async emitSound(device: Device, message: string | string[], ttlInSeconds = 30): Promise<void> {
-        if (Array.isArray(message) && message.length > 5) {
+      async emitSound(device: Device, announcements: Announcement[]): Promise<void> {
+        const message = toSsml(announcements);
+        const ttlInSeconds = 30;
+
+        if (message.length > 5) {
           throw new Error('Amazon only allow a maximum of 5 speech segments');
         }
 
@@ -70,7 +85,7 @@ Device.registerProvider('alexa', {
             }
 
             resolve();
-            return Array.isArray(message) ? message.join('') : message;
+            return message.join('');
           },
 
           markMessageAsReplaced() {

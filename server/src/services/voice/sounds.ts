@@ -1,6 +1,6 @@
-export const SOUND_NAMES = ['beeps', 'siren', 'doorbell'] as const;
+import type { SpeakerSound } from '../../models/capabilities';
 
-export type SoundName = typeof SOUND_NAMES[number];
+export const SOUND_NAMES: readonly SpeakerSound[] = ['beeps', 'siren', 'doorbell'];
 
 const SAMPLE_RATE = 22050;
 
@@ -27,7 +27,7 @@ function chime(frequency: number, seconds: number): number[] {
   return note(seconds, () => frequency, (t) => 0.6 * Math.exp(-4 * t));
 }
 
-function generate(name: SoundName): number[] {
+function generate(name: SpeakerSound): number[] {
   switch (name) {
     case 'beeps':
       return Array.from({ length: 4 }, () => [...note(0.18, () => 1000, () => 0.5), ...silence(0.14)]).flat();
@@ -62,10 +62,10 @@ function toWav(samples: number[]): Buffer {
   return Buffer.concat([header, data]);
 }
 
-export function soundWav(name: SoundName): Buffer {
+export function soundWav(name: SpeakerSound): Buffer {
   return toWav(generate(name));
 }
 
-export function isSoundName(name: string): name is SoundName {
+export function isSoundName(name: string): name is SpeakerSound {
   return (SOUND_NAMES as readonly string[]).includes(name);
 }

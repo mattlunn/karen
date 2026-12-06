@@ -4,7 +4,7 @@ import dayjs from '../dayjs';
 import sleep from '../helpers/sleep';
 import { createBackgroundTransaction } from '../helpers/newrelic';
 import { ArmingMode } from '../models/arming';
-import { DeviceCapabilityEvents } from '../models/capabilities';
+import { Announcement, DeviceCapabilityEvents } from '../models/capabilities';
 import { findActiveSilencingWindow, getSilencingWindowEndsAt, SilencingWindow } from '../helpers/silencing-window';
 import { timeString } from './schema';
 
@@ -43,10 +43,7 @@ async function turnOnAllTheLights() {
 
 async function notifyNightModeAlexa(name: string, message: string) {
   const alexa = await Device.findByNameOrError(name);
-  const audio = [
-    '<audio src="soundbank://soundlibrary/alarms/back_up_beeps/back_up_beeps_09"/>',
-    message
-  ];
+  const audio: Announcement[] = [{ sound: 'beeps' }, { text: message }];
 
   for (let i=0;i<3;i++) {
     if (await successAsBoolean(alexa.getSpeakerCapability().emitSound([...audio, ...audio]))) {
@@ -64,15 +61,15 @@ async function soundTheAlarm(alarmAlexa: string, activation: AlarmActivation) {
     activation.getArming()
   ]);
 
-  const sounds = (function*() {
+  const sounds = (function*(): Generator<Announcement, never> {
     for (let i=0;i<15;i++) {
       yield i % 2 === 0
-        ? '<audio src="soundbank://soundlibrary/alarms/car_alarms/car_alarms_02"/>'
-        : 'The alarm is on. You must identify yourself';
+        ? { sound: 'siren' }
+        : { text: 'The alarm is on. You must identify yourself' };
     }
 
     while (true) {
-      yield '<audio src="soundbank://soundlibrary/alarms/car_alarms/car_alarm_04"/>';
+      yield { sound: 'siren' };
     }
   }());
 
