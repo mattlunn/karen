@@ -9,7 +9,7 @@ Karen is a full-stack TypeScript/Node.js smart home automation platform with:
 - **Frontend**: React 19 SPA
 - **Database**: MySQL with Sequelize ORM
 - **Real-time**: SSE (Server-Sent Events) for live device updates
-- **Integrations**: Alexa, Z-Wave, Tado, Shelly, TP-Link, UniFi, Synology, HomeConnect, eBUSd, Vehicle (Kia Connect, via [kia-connect-bridge](https://github.com/mattlunn/kia-connect-bridge))
+- **Integrations**: Alexa, Z-Wave, Tado, Shelly, TP-Link, UniFi, Synology, HomeConnect, eBUSd, Vehicle (Kia Connect, via [kia-connect-bridge](https://github.com/mattlunn/kia-connect-bridge)), Voice (ESPHome voice satellites, via [esphome-voice-http-proxy](https://github.com/mattlunn/esphome-voice-http-proxy))
 
 ## Development Commands
 

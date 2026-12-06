@@ -12,6 +12,7 @@ import tadoRoutes from './routes/tado';
 import versionRoutes from './routes/version';
 import einkRoutes from './routes/eink';
 import kioskRoutes from './routes/kiosk';
+import voiceRoutes from './routes/voice';
 import auth from './middleware/auth';
 import buildVersion from './middleware/build-version';
 import setCron from './helpers/set-cron';
@@ -42,6 +43,7 @@ require('./services/bins');
 require('./services/octopus');
 require('./services/energy');
 require('./services/eink');
+require('./services/voice');
 
 require('./automations');
 
@@ -67,6 +69,7 @@ app.use('/tado', tadoRoutes);
 app.use('/version', versionRoutes);
 app.use('/eink', einkRoutes);
 app.use('/kiosk/api', kioskRoutes);
+app.use('/voice', voiceRoutes);
 app.use('/', express.static(__dirname + '/static'));
 
 app.use((req, res) => {

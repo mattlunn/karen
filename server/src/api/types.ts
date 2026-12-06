@@ -597,3 +597,13 @@ export type KioskEvent =
   | { type: 'connected'; buildVersion: string }
   | { type: 'doorbell_ring'; eventId: number; at: string }
   | { type: 'screen'; isOn: boolean };
+
+export type VoiceWebhookRequest =
+  | { event: 'connected' | 'disconnected'; satellite: string }
+  | { event: 'wake'; satellite: string; wake_word: string }
+  | { event: 'command'; satellite: string; text: string; conversation_id: string; wake_word: string | null };
+
+export interface VoiceCommandResponse {
+  speech: string;
+  continue_conversation: boolean;
+}

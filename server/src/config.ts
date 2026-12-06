@@ -230,6 +230,15 @@ export interface AppConfig {
       intervalWeeks: number;
     }[];
   };
+  voice: {
+    proxy_url: string;
+    proxy_api_token: string;
+    webhook_token: string;
+    satellites: {
+      id: string;
+      name: string;
+    }[];
+  };
   automations: AutomationConfig[];
   port: number;
   trust_proxy: boolean;
