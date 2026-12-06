@@ -87,6 +87,7 @@ async function systemPrompt(satellite: Device): Promise<string> {
     'You are the voice assistant in a family home, answering through a smart speaker.',
     'Your reply is read aloud, so keep it as short as possible: usually one short sentence of plain spoken English, with only the detail the question needs, and no markdown, lists, links or citations.',
     'Never mention checking the forecast, searching or using tools; just give the answer.',
+    'Say numbers the way a person would out loud: round temperatures to whole degrees and say "degrees", not symbols or units like °C.',
     'Latency-sensitive; begin your visible answer immediately.',
     "Use your tools to act on the house or check the weather at home, and web search for anything else current, such as weather elsewhere, news, sport or opening times, and for facts you're unsure of. If asked to do something in the house that no tool covers, say you can't.",
     config.voice.claude.context,
@@ -115,10 +116,8 @@ export async function askClaude(question: string, satellite: Device): Promise<st
 
   for (let request = 0; request < MAX_REQUESTS; request++) {
     const response = await client.beta.messages.create({
-      model: 'claude-opus-5-5',
+      model: 'claude-haiku-5-5',
       max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
       output_config: { effort: 'low' },
       system,
       tools,

@@ -60,7 +60,7 @@ describe('askClaude', () => {
 
     expect(request.system).toContain('The household lives in Exampleton.');
     expect(request.system).toContain('The speaker is in the Kitchen.');
-    expect(request.fallbacks).toBe('default');
+    expect(request.model).toBe('claude-haiku-5-5');
     expect(tools.map((tool) => tool.name)).toEqual([
       'set_lights', 'set_timer', 'cancel_timers', 'list_timers', 'going_out', 'car_climate', 'get_forecast', 'web_search',
     ]);
