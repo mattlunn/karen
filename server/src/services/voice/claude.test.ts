@@ -20,6 +20,8 @@ jest.mock('./actions', () => ({
   describeTimers: jest.fn(),
   goingOut: jest.fn(),
   carClimate: jest.fn(),
+  playMusic: jest.fn(),
+  controlMusic: jest.fn(),
 }));
 
 jest.mock('../../config', () => ({
@@ -62,14 +64,14 @@ describe('askClaude', () => {
     expect(request.system).toContain('The speaker is in the Kitchen.');
     expect(request.model).toBe('claude-haiku-5-5');
     expect(tools.map((tool) => tool.name)).toEqual([
-      'set_lights', 'set_timer', 'cancel_timers', 'list_timers', 'going_out', 'car_climate', 'get_forecast', 'web_search',
+      'set_lights', 'set_timer', 'cancel_timers', 'list_timers', 'going_out', 'car_climate', 'play_music', 'control_music', 'get_forecast', 'web_search',
     ]);
     expect(tools[0]).toMatchObject({
       strict: true,
       input_schema: { type: 'object', required: ['targets', 'on'], additionalProperties: false },
     });
     expect(tools[0].input_schema).not.toHaveProperty('$schema');
-    expect(tools[7].user_location).toEqual({
+    expect(tools[9].user_location).toEqual({
       type: 'approximate', city: 'Exampleton', region: 'England', country: 'GB', timezone: 'Europe/London',
     });
   });

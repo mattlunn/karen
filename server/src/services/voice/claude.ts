@@ -3,7 +3,7 @@ import { z } from 'zod';
 import config from '../../config';
 import dayjs from '../../dayjs';
 import type { Device } from '../../models';
-import { carClimate, cancelAllTimers, describeHome, describeTimers, goingOut, setLights, setTimer } from './actions';
+import { carClimate, cancelAllTimers, controlMusic, describeHome, describeTimers, goingOut, playMusic, setLights, setTimer } from './actions';
 import { fetchForecast } from './weather';
 
 const MAX_REQUESTS = 3;
@@ -16,7 +16,7 @@ interface HouseTool<T extends z.ZodObject> {
   description: string;
   input: T;
   resultIsSpokenReply: boolean;
-  run(satellite: Device, input: z.infer<T>): Promise<string>;
+  run(satellite: Device, input: z.infer<T>, signal: AbortSignal): Promise<string>;
 }
 
 function houseTool<T extends z.ZodObject>(tool: HouseTool<T>): HouseTool<z.ZodObject> {
@@ -68,6 +68,26 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
     input: z.object({ action: z.enum(['preheat', 'precool', 'stop']) }),
     run: (_, { action }) => carClimate(action),
   }),
+  play_music: houseTool({
+    description: 'Play music from Spotify.',
+    resultIsSpokenReply: true,
+    input: z.object({
+      query: z.string().describe('What to search Spotify for, e.g. "hot potato the wiggles" or "relaxing jazz".'),
+      type: z.enum(['track', 'artist', 'album', 'playlist']),
+      account: z.string().nullable().describe('Whose Spotify, as listed, only if someone asked for theirs; otherwise null for the default.'),
+      room: z.string().nullable().describe('A room music can play in, as listed, or null for the room the speaker is in.'),
+    }),
+    run: (satellite, { query, type, account, room }, signal) => playMusic(satellite, query, type, account, room, signal),
+  }),
+  control_music: houseTool({
+    description: 'Pause, resume, stop or skip the music.',
+    resultIsSpokenReply: true,
+    input: z.object({
+      action: z.enum(['pause', 'resume', 'stop', 'next']),
+      room: z.string().nullable().describe('A room music can play in, as listed, or null for the room the speaker is in.'),
+    }),
+    run: (satellite, { action, room }) => controlMusic(satellite, action, room),
+  }),
   get_forecast: houseTool({
     description: 'The forecast for home: current conditions, the next 24 hours by hour, and the next 7 days.',
     resultIsSpokenReply: false,
@@ -108,7 +128,7 @@ async function systemPrompt(satellite: Device): Promise<string> {
   ].join('\n\n');
 }
 
-async function runTool(satellite: Device, block: Anthropic.Beta.Messages.BetaToolUseBlock): Promise<{ result: Anthropic.Beta.Messages.BetaToolResultBlockParam; spoken: string | null }> {
+async function runTool(satellite: Device, block: Anthropic.Beta.Messages.BetaToolUseBlock, signal: AbortSignal): Promise<{ result: Anthropic.Beta.Messages.BetaToolResultBlockParam; spoken: string | null }> {
   const tool = TOOLS[block.name];
   const input = tool?.input.safeParse(block.input);
 
@@ -116,7 +136,7 @@ async function runTool(satellite: Device, block: Anthropic.Beta.Messages.BetaToo
     return { result: { type: 'tool_result', tool_use_id: block.id, content: `Invalid call to ${block.name}`, is_error: true }, spoken: null };
   }
 
-  const content = await tool.run(satellite, input.data);
+  const content = await tool.run(satellite, input.data, signal);
 
   return { result: { type: 'tool_result', tool_use_id: block.id, content }, spoken: tool.resultIsSpokenReply ? content : null };
 }
@@ -160,7 +180,7 @@ export async function askClaude(question: string, satellite: Device): Promise<Cl
 
       if (response.stop_reason === 'tool_use') {
         const calls = response.content.filter((block): block is Anthropic.Beta.Messages.BetaToolUseBlock => block.type === 'tool_use');
-        const outcomes = await Promise.all(calls.map((call) => runTool(satellite, call)));
+        const outcomes = await Promise.all(calls.map((call) => runTool(satellite, call, deadline.signal)));
 
         if (outcomes.every((outcome) => outcome.spoken !== null)) {
           return { speech: outcomes.map((outcome) => outcome.spoken).join(' '), tools, spokenDirectly: true, outcome: 'answered' };

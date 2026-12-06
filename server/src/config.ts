@@ -233,6 +233,15 @@ export interface AppConfig {
   music_assistant: {
     url: string;
     api_token: string;
+    // The first is used when nobody's account is asked for.
+    spotify_accounts: {
+      name: string;
+      provider: string;
+    }[];
+    players: {
+      room: string;
+      player_id: string;
+    }[];
   };
   voice: {
     sounds_url: string;
