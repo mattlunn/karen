@@ -1,6 +1,6 @@
 import dayjs from '../../dayjs';
 import logger from '../../logger';
-import type { Device } from '../../models';
+import { Device, Log } from '../../models';
 import { cancelAllTimers, describeTimers, findLights, setLights, setTimer } from './actions';
 import { askClaude } from './claude';
 import { Intent, parseIntent } from './intents';
@@ -64,11 +64,17 @@ export async function respondTo(satellite: Device, text: string): Promise<string
     const { speech, ...details } = await answer(satellite, text, intent);
 
     logger.info({ ...context, ...details, durationMs: dayjs().diff(startedAt) }, 'voice command');
+    addToTimeline(satellite, `"${text}" → "${speech}"`);
 
     return speech;
   } catch (error) {
     logger.info({ ...context, outcome: 'error', durationMs: dayjs().diff(startedAt) }, 'voice command');
+    addToTimeline(satellite, `"${text}" → failed`);
 
     throw error;
   }
+}
+
+function addToTimeline(satellite: Device, message: string): void {
+  Log.notify({ severity: 'info', message, devices: [satellite] }).catch((error) => logger.error(error));
 }

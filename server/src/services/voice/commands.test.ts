@@ -1,10 +1,11 @@
-import type { Device } from '../../models';
+import { Device, Log } from '../../models';
 import logger from '../../logger';
 import { findLights, setLights } from './actions';
 import { askClaude } from './claude';
 import { respondTo } from './commands';
 
-jest.mock('../../logger', () => ({ __esModule: true, default: { info: jest.fn() } }));
+jest.mock('../../logger', () => ({ __esModule: true, default: { info: jest.fn(), error: jest.fn() } }));
+jest.mock('../../models', () => ({ Log: { notify: jest.fn().mockResolvedValue(undefined) } }));
 jest.mock('./claude', () => ({ askClaude: jest.fn() }));
 jest.mock('./actions', () => ({
   findLights: jest.fn(),
@@ -18,6 +19,7 @@ const satellite = { providerId: 'kitchen' } as Device;
 
 beforeEach(() => {
   jest.mocked(logger.info).mockClear();
+  jest.mocked(Log.notify).mockClear();
 });
 
 describe('respondTo', () => {
@@ -34,6 +36,14 @@ describe('respondTo', () => {
       outcome: 'answered',
       durationMs: expect.any(Number),
     }), 'voice command');
+  });
+
+  it("adds each command and its reply to the speaker's timeline, without notifying anyone", async () => {
+    jest.mocked(findLights).mockResolvedValue({ lights: [], missing: [] });
+
+    await respondTo(satellite, 'Turn the lights on');
+
+    expect(Log.notify).toHaveBeenCalledWith({ severity: 'info', message: '"Turn the lights on" → "OK."', devices: [satellite] });
   });
 
   it('logs a lights command that fell through to Claude, with what Claude did', async () => {
@@ -55,5 +65,6 @@ describe('respondTo', () => {
 
     await expect(respondTo(satellite, 'Who wrote Pride and Prejudice?')).rejects.toThrow('connection refused');
     expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ localIntent: null, outcome: 'error' }), 'voice command');
+    expect(Log.notify).toHaveBeenCalledWith(expect.objectContaining({ message: '"Who wrote Pride and Prejudice?" → failed' }));
   });
 });
