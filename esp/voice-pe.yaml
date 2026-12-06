@@ -1,0 +1,25 @@
+packages:
+  voice_pe: github://esphome/home-assistant-voice-pe/home-assistant-voice.yaml@26.9.0
+
+esphome:
+  name: voice-pe
+  friendly_name: Voice PE
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret voice_pe_api_key
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+    id: ota_esphome
+    password: !secret ota_password
+
+micro_wake_word:
+  models:
+    - model: alexa
+      id: alexa

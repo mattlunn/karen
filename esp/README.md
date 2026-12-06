@@ -122,3 +122,37 @@ after 15 minutes with no client connected. Either adopt it in HA, or set
   block rather than changing karen's renderer.
 - Build warnings from the `crowpanel_epaper` external component (`%u` vs
   `%lu` format strings) are cosmetic and can be ignored.
+# voice-pe
+
+ESPHome firmware for the Home Assistant Voice Preview Edition. It's the
+official firmware, pulled in at a pinned release, plus the `alexa` wake word
+model and this house's Wi-Fi, API key and OTA password. The same firmware
+goes on every unit: `name_add_mac_suffix` (from the official config) gives
+each one its own hostname, `voice-pe-<last 6 of MAC>.local`.
+
+Add to `secrets.yaml` (`wifi_ssid`, `wifi_password` and `ota_password` are
+shared with the panel):
+
+```yaml
+voice_pe_api_key: "..."   # openssl rand -base64 32
+```
+
+The voice sidecar connects with the same key.
+
+## Flashing
+
+The first flash is over USB-C, with a data cable:
+
+```bash
+esphome run voice-pe.yaml --device /dev/cu.usbmodem*
+```
+
+After that it's on Wi-Fi, so drop `--device`.
+
+## Updating
+
+Bump the `@26.9.0` tag in `packages` to a newer
+[release](https://github.com/esphome/home-assistant-voice-pe/releases) and
+flash again. The `alexa` model has no entry in the official config's
+sensitivity script, so it keeps the cutoff from its own model manifest
+whatever the device's "Wake word sensitivity" is set to.
