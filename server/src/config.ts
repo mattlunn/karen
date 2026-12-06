@@ -230,6 +230,10 @@ export interface AppConfig {
       intervalWeeks: number;
     }[];
   };
+  music_assistant: {
+    url: string;
+    api_token: string;
+  };
   voice: {
     sounds_url: string;
     proxy_url: string;
