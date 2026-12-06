@@ -18,9 +18,6 @@ describe('parseIntent', () => {
     ['Cancel the timer', { type: 'cancel_timers' }],
     ['Stop all the timers', { type: 'cancel_timers' }],
     ['How long is left on the timer?', { type: 'timers_remaining' }],
-    ["What's the weather like tomorrow?", { type: 'weather', day: 'tomorrow' }],
-    ['What is the weather', { type: 'weather', day: 'today' }],
-    ['Is it going to rain?', { type: 'weather', day: 'today' }],
     ["What's the time?", { type: 'time' }],
     ['What time is it', { type: 'time' }],
     ['What day is it today?', { type: 'date' }],
@@ -40,6 +37,7 @@ describe('parseIntent', () => {
 
   it.each([
     'Tell me a joke',
+    "What's the weather like tomorrow?",
     'Play some relaxing jazz in the dining room',
   ])('%s is not understood', (text) => {
     expect(parseIntent(text)).toBeNull();

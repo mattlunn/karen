@@ -1,11 +1,10 @@
-import config from '../../config';
 import dayjs, { Dayjs } from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log, Room, Stay } from '../../models';
 import { ElectricVehicleCapability } from '../../models/capabilities';
 import { ClockTime, formatDuration, normalise, parseIntent } from './intents';
 import { cancelTimers, runningTimers, startTimer } from './timers';
-import { describeForecast, fetchForecast } from './weather';
+import { askClaude } from './claude';
 
 async function findLights(satellite: Device, target: string | null): Promise<Device[]> {
   const lights = await Device.findByCapability('LIGHT');
@@ -155,9 +154,6 @@ export async function respondTo(satellite: Device, text: string): Promise<string
     case 'timers_remaining':
       return describeTimers(satellite.providerId);
 
-    case 'weather':
-      return describeForecast(await fetchForecast(config.location.latitude, config.location.longitude), intent.day);
-
     case 'time':
       return `It's ${dayjs().format('h:mm a')}.`;
 
@@ -165,6 +161,6 @@ export async function respondTo(satellite: Device, text: string): Promise<string
       return `It's ${dayjs().format('dddd D MMMM')}.`;
 
     default:
-      return "Sorry, I didn't catch that.";
+      return askClaude(text);
   }
 }

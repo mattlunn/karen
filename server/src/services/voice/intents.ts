@@ -9,7 +9,6 @@ export type Intent =
   | { type: 'set_timer'; seconds: number | null; name: string | null }
   | { type: 'cancel_timers' }
   | { type: 'timers_remaining' }
-  | { type: 'weather'; day: 'today' | 'tomorrow' }
   | { type: 'time' }
   | { type: 'date' };
 
@@ -182,10 +181,6 @@ function parseCarClimate(text: string): Intent | null {
 
 export function parseIntent(spoken: string): Intent | null {
   const text = normalise(spoken);
-
-  if (/\b(?:weather|forecast)\b|\b(?:is it|will it)(?: going to| gonna)? rain\b/.test(text)) {
-    return { type: 'weather', day: /\btomorrow\b/.test(text) ? 'tomorrow' : 'today' };
-  }
 
   if (/^what(?:'s| is) the time$|^what time is it$/.test(text)) {
     return { type: 'time' };

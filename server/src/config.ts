@@ -235,6 +235,15 @@ export interface AppConfig {
     proxy_url: string;
     proxy_api_token: string;
     webhook_token: string;
+    claude: {
+      api_key: string;
+      context: string;
+      location: {
+        city: string;
+        region: string;
+        country: string;
+      };
+    };
     satellites: {
       id: string;
       name: string;
