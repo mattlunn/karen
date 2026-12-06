@@ -137,7 +137,7 @@ shared with the panel):
 voice_pe_api_key: "..."   # openssl rand -base64 32
 ```
 
-The voice sidecar connects with the same key.
+[esphome-voice-http-proxy](https://github.com/mattlunn/esphome-voice-http-proxy) connects with the same key, as its `ENCRYPTION_KEY`.
 
 ## Flashing
 
