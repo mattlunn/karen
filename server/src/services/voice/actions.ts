@@ -81,7 +81,7 @@ async function changeCarClimate(change: (ev: ElectricVehicleCapability) => Promi
   const [car] = await Device.findByCapability('ELECTRIC_VEHICLE');
 
   if (car === undefined) {
-    return "I couldn't find the car.";
+    throw new Error('No electric vehicle device found');
   }
 
   // Not awaited: the car takes ~35s to act, longer than the proxy waits for a reply.
