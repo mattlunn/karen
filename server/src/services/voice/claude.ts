@@ -6,13 +6,16 @@ import type { Device } from '../../models';
 import { carClimate, cancelAllTimers, describeHome, describeTimers, goingOut, setLights, setTimer } from './actions';
 import { fetchForecast } from './weather';
 
-const MAX_REQUESTS = 5;
+const MAX_REQUESTS = 3;
+const DEADLINE_MS = 10_000;
+const TOO_SLOW = "Sorry, I couldn't find that out quickly enough.";
 
 let client: Anthropic | undefined;
 
 interface HouseTool<T extends z.ZodObject> {
   description: string;
   input: T;
+  resultIsSpokenReply: boolean;
   run(satellite: Device, input: z.infer<T>): Promise<string>;
 }
 
@@ -23,6 +26,7 @@ function houseTool<T extends z.ZodObject>(tool: HouseTool<T>): HouseTool<z.ZodOb
 const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
   set_lights: houseTool({
     description: 'Turn lights on or off.',
+    resultIsSpokenReply: true,
     input: z.object({
       targets: z.array(z.string()).describe('Light or room names, exactly as listed. Empty for the room the speaker is in.'),
       on: z.boolean(),
@@ -31,21 +35,25 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
   }),
   set_timer: houseTool({
     description: 'Start a timer on the speaker.',
+    resultIsSpokenReply: true,
     input: z.object({ seconds: z.number(), name: z.string().nullable() }),
     run: async (satellite, { seconds, name }) => (seconds >= 1 ? setTimer(satellite, Math.round(seconds), name) : 'A timer needs to be at least a second.'),
   }),
   cancel_timers: houseTool({
     description: 'Cancel every timer on the speaker.',
+    resultIsSpokenReply: true,
     input: z.object({}),
     run: (satellite) => cancelAllTimers(satellite),
   }),
   list_timers: houseTool({
     description: 'How long is left on each timer on the speaker.',
+    resultIsSpokenReply: true,
     input: z.object({}),
     run: async (satellite) => describeTimers(satellite),
   }),
   going_out: houseTool({
     description: "Record that someone is going out, and when they'll be back, so the house knows when to expect them.",
+    resultIsSpokenReply: true,
     input: z.object({
       back_at: z.string().nullable().describe("Local date and time they'll be back, as YYYY-MM-DDTHH:mm, or null if they didn't say."),
     }),
@@ -53,11 +61,13 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
   }),
   car_climate: houseTool({
     description: 'Warm up or cool down the car before a journey, or turn its climate control off.',
+    resultIsSpokenReply: true,
     input: z.object({ action: z.enum(['preheat', 'precool', 'stop']) }),
     run: (_, { action }) => carClimate(action),
   }),
   get_forecast: houseTool({
     description: 'The forecast for home: current conditions, the next 24 hours by hour, and the next 7 days.',
+    resultIsSpokenReply: false,
     input: z.object({}),
     run: async () => JSON.stringify(await fetchForecast(config.location.latitude, config.location.longitude)),
   }),
@@ -95,59 +105,81 @@ async function systemPrompt(satellite: Device): Promise<string> {
   ].join('\n\n');
 }
 
-async function runTool(satellite: Device, block: Anthropic.Beta.Messages.BetaToolUseBlock): Promise<Anthropic.Beta.Messages.BetaToolResultBlockParam> {
+async function runTool(satellite: Device, block: Anthropic.Beta.Messages.BetaToolUseBlock): Promise<{ result: Anthropic.Beta.Messages.BetaToolResultBlockParam; spoken: string | null }> {
   const tool = TOOLS[block.name];
   const input = tool?.input.safeParse(block.input);
 
   if (tool === undefined || !input?.success) {
-    return { type: 'tool_result', tool_use_id: block.id, content: `Invalid call to ${block.name}`, is_error: true };
+    return { result: { type: 'tool_result', tool_use_id: block.id, content: `Invalid call to ${block.name}`, is_error: true }, spoken: null };
   }
 
-  return { type: 'tool_result', tool_use_id: block.id, content: await tool.run(satellite, input.data) };
+  const content = await tool.run(satellite, input.data);
+
+  return { result: { type: 'tool_result', tool_use_id: block.id, content }, spoken: tool.resultIsSpokenReply ? content : null };
 }
 
 export async function askClaude(question: string, satellite: Device): Promise<string> {
-  client ??= new Anthropic({ apiKey: config.voice.claude.api_key, timeout: 25_000, maxRetries: 1 });
+  client ??= new Anthropic({ apiKey: config.voice.claude.api_key, maxRetries: 0 });
 
   const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [{ role: 'user', content: question }];
   // Built once, as the thinking blocks sent back with a tool result are only valid behind the same prompt.
   const system = await systemPrompt(satellite);
   const tools = toolDefinitions();
+  const deadline = new AbortController();
+  const timer = setTimeout(() => deadline.abort(), DEADLINE_MS);
 
-  for (let request = 0; request < MAX_REQUESTS; request++) {
-    const response = await client.beta.messages.create({
-      model: 'claude-haiku-5-5',
-      max_tokens: 16000,
-      output_config: { effort: 'low' },
-      system,
-      tools,
-      messages,
-    });
+  try {
+    for (let request = 0; request < MAX_REQUESTS; request++) {
+      const response = await client.beta.messages.create({
+        model: 'claude-haiku-5-5',
+        max_tokens: 16000,
+        output_config: { effort: 'low' },
+        system,
+        tools,
+        messages,
+      }, { signal: deadline.signal });
 
-    // A long web search can pause the server's turn; sending it back unchanged resumes it.
-    if (response.stop_reason === 'pause_turn') {
-      messages.push({ role: 'assistant', content: response.content });
-      continue;
+      // The server pauses a web search that's running long; better to say so than keep the speaker waiting.
+      if (response.stop_reason === 'pause_turn') {
+        return TOO_SLOW;
+      }
+
+      if (response.stop_reason === 'tool_use') {
+        const calls = response.content.filter((block): block is Anthropic.Beta.Messages.BetaToolUseBlock => block.type === 'tool_use');
+        const outcomes = await Promise.all(calls.map((call) => runTool(satellite, call)));
+
+        if (outcomes.every((outcome) => outcome.spoken !== null)) {
+          return outcomes.map((outcome) => outcome.spoken).join(' ');
+        }
+
+        if (deadline.signal.aborted) {
+          return TOO_SLOW;
+        }
+
+        messages.push({ role: 'assistant', content: response.content });
+        messages.push({ role: 'user', content: outcomes.map((outcome) => outcome.result) });
+        continue;
+      }
+
+      if (response.stop_reason === 'refusal') {
+        return "Sorry, I can't help with that.";
+      }
+
+      return response.content
+        .filter((block): block is Anthropic.Beta.Messages.BetaTextBlock => block.type === 'text')
+        .map((block) => block.text)
+        .join('')
+        .trim();
     }
 
-    if (response.stop_reason === 'tool_use') {
-      const calls = response.content.filter((block): block is Anthropic.Beta.Messages.BetaToolUseBlock => block.type === 'tool_use');
-
-      messages.push({ role: 'assistant', content: response.content });
-      messages.push({ role: 'user', content: await Promise.all(calls.map((call) => runTool(satellite, call))) });
-      continue;
+    return TOO_SLOW;
+  } catch (error) {
+    if (deadline.signal.aborted) {
+      return TOO_SLOW;
     }
 
-    if (response.stop_reason === 'refusal') {
-      return "Sorry, I can't help with that.";
-    }
-
-    return response.content
-      .filter((block): block is Anthropic.Beta.Messages.BetaTextBlock => block.type === 'text')
-      .map((block) => block.text)
-      .join('')
-      .trim();
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
-
-  throw new Error(`Claude hadn't answered after ${MAX_REQUESTS} requests`);
 }

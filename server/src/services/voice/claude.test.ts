@@ -1,5 +1,5 @@
 import type { Device } from '../../models';
-import { setLights } from './actions';
+import { carClimate, setLights } from './actions';
 import { askClaude } from './claude';
 import { fetchForecast } from './weather';
 
@@ -74,22 +74,22 @@ describe('askClaude', () => {
     });
   });
 
-  it('runs the house tools Claude calls, and sends back their results', async () => {
-    const call = toolUse('call-1', 'set_lights', { targets: ['Lamp', 'Playroom'], on: false });
+  it('says the results of house actions directly, without a second request', async () => {
+    mockCreate.mockResolvedValueOnce({
+      stop_reason: 'tool_use',
+      content: [
+        toolUse('call-1', 'set_lights', { targets: ['Lamp', 'Playroom'], on: false }),
+        toolUse('call-2', 'car_climate', { action: 'preheat' }),
+      ],
+    });
+    jest.mocked(carClimate).mockResolvedValue('Warming up the car.');
 
-    mockCreate
-      .mockResolvedValueOnce({ stop_reason: 'tool_use', content: [call] })
-      .mockResolvedValueOnce({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Done.' }] });
-
-    expect(await askClaude('Turn off the lamp and the playroom lights', satellite)).toBe('Done.');
+    expect(await askClaude('Turn off the lamp and the playroom lights, and warm the car', satellite)).toBe('OK. Warming up the car.');
     expect(setLights).toHaveBeenCalledWith(satellite, false, ['Lamp', 'Playroom']);
-    expect(mockCreate.mock.calls[1][0].messages.slice(1)).toEqual([
-      { role: 'assistant', content: [call] },
-      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call-1', content: 'OK.' }] },
-    ]);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
-  it('answers the forecast tool from Open-Meteo', async () => {
+  it('asks Claude to word the forecast', async () => {
     jest.mocked(fetchForecast).mockResolvedValue({ now: { temperature: 7 } } as Awaited<ReturnType<typeof fetchForecast>>);
     mockCreate
       .mockResolvedValueOnce({ stop_reason: 'tool_use', content: [toolUse('call-1', 'get_forecast', {})] })
@@ -112,18 +112,32 @@ describe('askClaude', () => {
     expect(mockCreate.mock.calls[1][0].messages[2].content[0]).toMatchObject({ tool_use_id: 'call-1', is_error: true });
   });
 
-  it('resumes a paused search turn', async () => {
-    const paused = [{ type: 'server_tool_use', id: 'search-1', name: 'web_search', input: {} }];
+  it('apologises rather than resuming a paused search', async () => {
+    mockCreate.mockResolvedValueOnce({ stop_reason: 'pause_turn', content: [] });
 
-    mockCreate
-      .mockResolvedValueOnce({ stop_reason: 'pause_turn', content: paused })
-      .mockResolvedValueOnce({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Paris.' }] });
+    expect(await askClaude('Who won the match last night?', satellite)).toBe("Sorry, I couldn't find that out quickly enough.");
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
 
-    expect(await askClaude('What is the capital of France?', satellite)).toBe('Paris.');
-    expect(mockCreate.mock.calls[1][0].messages).toEqual([
-      { role: 'user', content: 'What is the capital of France?' },
-      { role: 'assistant', content: paused },
-    ]);
+  it('apologises when the whole question takes longer than 10 seconds', async () => {
+    jest.useFakeTimers();
+
+    mockCreate.mockImplementationOnce((_params, { signal }) => new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(new Error('aborted')));
+    }));
+
+    const answer = askClaude('Something slow', satellite);
+
+    await jest.advanceTimersByTimeAsync(10_000);
+
+    expect(await answer).toBe("Sorry, I couldn't find that out quickly enough.");
+    jest.useRealTimers();
+  });
+
+  it('still fails loudly on other errors', async () => {
+    mockCreate.mockRejectedValueOnce(new Error('connection refused'));
+
+    await expect(askClaude('Who wrote Pride and Prejudice?', satellite)).rejects.toThrow('connection refused');
   });
 
   it('declines politely when Claude refuses', async () => {
