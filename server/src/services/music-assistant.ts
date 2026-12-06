@@ -40,7 +40,8 @@ export async function searchMusic(provider: string, query: string, type: MusicTy
   const results = await command<Record<string, MusicAssistantItem[] | undefined>>('music/search', {
     search_query: query,
     media_types: [type],
-    limit: 1,
+    // Spotify leaves gaps in playlist results, which come back as fewer items than asked for, so a limit of 1 can find nothing.
+    limit: 5,
     providers: [provider],
   }, signal);
   const [first] = results[`${type}s`] ?? [];

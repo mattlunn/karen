@@ -50,7 +50,7 @@ describe('searchMusic', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).args).toEqual({
       search_query: 'hot potato',
       media_types: ['track'],
-      limit: 1,
+      limit: 5,
       providers: ['spotify--house'],
     });
   });
