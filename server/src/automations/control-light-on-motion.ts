@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import dayjs from '../dayjs';
 import { timeRange } from './schema';
 import { BooleanEvent, Device } from '../models';
 import { isWithinTime } from '../helpers/time';
@@ -7,6 +8,9 @@ import { createBackgroundTransaction } from '../helpers/newrelic';
 import logger from '../logger';
 
 const offDelays = new Map();
+
+// Lights this automation turns on report on within ~1.2s of the motion that triggered them.
+const MAXIMUM_SECONDS_FROM_MOTION_TO_AUTOMATED_LIGHT_ON = 2;
 
 // Two sensors in the same group can each fire a motion-changed event around the same time
 // (e.g. one motion-end and one motion-start). Every read leading up to the decision is
@@ -51,6 +55,22 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
     return states.some(Boolean);
   }
 
+  async function wasTurnedOnByMotion(light: Device): Promise<boolean> {
+    const isOnEvent = await light.getLightCapability().getIsOnEvent();
+
+    if (!isOnEvent) {
+      return false;
+    }
+
+    const since = dayjs(isOnEvent.start).subtract(MAXIMUM_SECONDS_FROM_MOTION_TO_AUTOMATED_LIGHT_ON, 'second').toDate();
+    const motionHistories = await Promise.all(sensors.map(async ({ name, zone = null }) => {
+      const device = await Device.findByNameOrError(name);
+      return device.getMotionSensorCapability(zone).getHasMotionHistory({ since, until: isOnEvent.start });
+    }));
+
+    return motionHistories.flat().some((motion) => motion.start >= since);
+  }
+
   async function scheduleOffIfUnoccupied() {
     const myInvocation = Symbol();
     latestInvocationForLight.set(lightName, myInvocation);
@@ -58,7 +78,8 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
     const light = await Device.findByNameOrError(lightName);
     const shouldTurnOff = between.some(({ start, end }) => isWithinTime(start, end))
       && await light.getLightCapability().getIsOn()
-      && !await isAnySensorOccupied();
+      && !await isAnySensorOccupied()
+      && await wasTurnedOnByMotion(light);
 
     if (shouldTurnOff && latestInvocationForLight.get(lightName) === myInvocation) {
       clearTimeout(offDelays.get(lightName));
@@ -68,11 +89,6 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
       }, offDelaySeconds * 1000));
     }
   }
-
-  DeviceCapabilityEvents.onLightIsOnStart(
-    device => device.name === lightName,
-    createBackgroundTransaction('automations:control-light-on-motion:light-turned-on', scheduleOffIfUnoccupied)
-  );
 
   // Off-timers don't survive a restart.
   scheduleOffIfUnoccupied().catch((e) => {
@@ -98,6 +114,7 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
             const lightIsOn = await light.getLightCapability().getIsOn();
             const belowIlluminanceThreshold = lightIsOn || illuminance === null || await sensor.getLightSensorCapability().getIlluminance() < illuminance;
             const lightDesiredOn = await isAnySensorOccupied() && belowIlluminanceThreshold;
+            const shouldTurnOff = !lightDesiredOn && lightIsOn && await wasTurnedOnByMotion(light);
 
             if (latestInvocationForLight.get(lightName) !== myInvocation) {
               // A newer event for this light arrived while we were reading - defer to it.
@@ -108,7 +125,7 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
 
             if (lightDesiredOn && !lightIsOn) {
               light.getLightCapability().setBrightness(brightness);
-            } else if (!lightDesiredOn && lightIsOn) {
+            } else if (shouldTurnOff) {
               offDelays.set(lightName, setTimeout(() => {
                 light.getLightCapability().setIsOn(false);
               }, offDelaySeconds * 1000));
