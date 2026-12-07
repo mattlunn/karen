@@ -19,6 +19,7 @@
 }
 
 .event {
+  display: flow-root;
   border: 1px solid #ececec;
   border-bottom-width: 0;
   padding: 10px;
