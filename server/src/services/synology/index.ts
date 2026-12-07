@@ -69,33 +69,6 @@ function trimRangeExportPadding(video: Buffer): Buffer {
   return video.subarray(0, end);
 }
 
-async function exportRecording(cameraId: string, start: Dayjs, end: Dayjs, fileName: string): Promise<Buffer> {
-  const { dlid } = await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'RangeExport', {
-    camId: cameraId,
-    fromTime: start.unix(),
-    toTime: end.unix(),
-    fileName
-  });
-
-  let attemptsRemaining = 60;
-
-  while ((await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'GetRangeExportProgress', { dlid })).progress < 100) {
-    if (--attemptsRemaining === 0) {
-      throw new Error(`Synology export ${dlid} of camera ${cameraId} did not finish`);
-    }
-
-    await sleep(1000);
-  }
-
-  const video = trimRangeExportPadding(await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'OnRangeExportDone', { dlid, fileName }, false));
-
-  if (video.length === 0) {
-    throw new Error(`Synology export ${dlid} of camera ${cameraId} returned no video`);
-  }
-
-  return video;
-}
-
 async function captureRecording(event: BooleanEvent, providerId: string, startOfRecording: Dayjs, endOfRecording: Dayjs) {
   const recordingToSave = await Recording.findByEventId(event.id) || Recording.build({
     eventId: event.id,
@@ -106,7 +79,31 @@ async function captureRecording(event: BooleanEvent, providerId: string, startOf
   // Give Surveillance Station time to write the end of the footage.
   await sleep(endOfRecording.add(2, 's').toDate());
 
-  const video = await exportRecording(providerId, dayjs(recordingToSave.start), endOfRecording, recordingToSave.recording);
+  const { dlid } = await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'RangeExport', {
+    camId: providerId,
+    fromTime: dayjs(recordingToSave.start).unix(),
+    toTime: endOfRecording.unix(),
+    fileName: recordingToSave.recording
+  });
+
+  let attemptsRemaining = 60;
+
+  while ((await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'GetRangeExportProgress', { dlid })).progress < 100) {
+    if (--attemptsRemaining === 0) {
+      throw new Error(`Synology export ${dlid} of camera ${providerId} did not finish`);
+    }
+
+    await sleep(1000);
+  }
+
+  const video = trimRangeExportPadding(await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'OnRangeExportDone', {
+    dlid,
+    fileName: recordingToSave.recording
+  }, false));
+
+  if (video.length === 0) {
+    throw new Error(`Synology export ${dlid} of camera ${providerId} returned no video`);
+  }
 
   await s3.store(recordingToSave.recording, video, 'video/mp4');
 
