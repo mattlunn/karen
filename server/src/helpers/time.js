@@ -55,7 +55,7 @@ export function isWithinTime(start, end, date = new Date()) {
   let normalizedStart = normalizeTime(start, date);
   let normalizedEnd = normalizeTime(end, date);
 
-  if (normalizedStart.isAfter(date) && normalizedEnd.date() - normalizedStart.date() === 1) {
+  if (normalizedStart.isAfter(date) && normalizedEnd.format('YYYY-MM-DD') > normalizedStart.format('YYYY-MM-DD')) {
     normalizedStart = normalizedStart.subtract(1, 'd');
     normalizedEnd = normalizedEnd.subtract(1, 'd');
   }
