@@ -93,12 +93,17 @@ async function soundTheAlarm(alarmAlexa: string, activation: AlarmActivation) {
   }
 }
 
-function isExcludedDevice(mode: ArmingMode, deviceName: string, excludedDevices: string[], nightExcludedDevices: string[]): boolean {
-  if (excludedDevices.includes(deviceName)) {
+function isExcludedDevice(mode: ArmingMode, device: Device, excludedDevices: string[], nightExcludedDevices: string[]): boolean {
+  // Camera motion detection fires on passers-by and wildlife; dedicated motion sensors cover indoors.
+  if (device.getCapabilities().includes('CAMERA')) {
     return true;
   }
 
-  if (mode === ArmingMode.NIGHT && nightExcludedDevices.includes(deviceName)) {
+  if (excludedDevices.includes(device.name)) {
+    return true;
+  }
+
+  if (mode === ArmingMode.NIGHT && nightExcludedDevices.includes(device.name)) {
     return true;
   }
 
@@ -122,7 +127,7 @@ export default async function ({
       event.getDevice()
     ]);
 
-    if (arming && !isExcludedDevice(arming.mode, device.name, excludedDevices, nightExcludedDevices)) {
+    if (arming && !isExcludedDevice(arming.mode, device, excludedDevices, nightExcludedDevices)) {
       const mostRecentActivation = await arming.getMostRecentActivation();
 
       // The most recent alert is still suppressing further ones (the alarm cooldown, or an
