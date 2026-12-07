@@ -1,12 +1,25 @@
 type Handler = (event: { instanceId: string | null, hasEnded: () => boolean, getDevice: () => Promise<unknown> }) => Promise<void>;
 type Filter = (device: { name: string }) => boolean;
 
-const mockHandlers: { filter: Filter, handler: Handler }[] = [];
-const mockLights: Record<string, { isOn: boolean, onSince: Date | null }> = {};
-const mockSensors: Record<string, { hasMotion: boolean, motionStarts: Date[] }> = {};
+const mockHandlers: Record<string, { filter: Filter, handler: Handler }[]> = { motion: [], lightOff: [] };
+const mockLights: Record<string, { isOn: boolean }> = {};
+const mockSensors: Record<string, { hasMotion: boolean }> = {};
 
-function mockSetLight(name: string, isOn: boolean) {
-  mockLights[name] = { isOn, onSince: isOn ? new Date() : null };
+async function mockEmit(type: string, deviceName: string, hasEnded: boolean) {
+  for (const { filter, handler } of mockHandlers[type]) {
+    if (filter({ name: deviceName })) {
+      await handler({ instanceId: null, hasEnded: () => hasEnded, getDevice: async () => mockDevice(deviceName) });
+    }
+  }
+}
+
+// Stands in for both a person at the switch and the light reporting its new state back.
+async function mockSetLight(name: string, isOn: boolean) {
+  mockLights[name] = { isOn };
+
+  if (!isOn) {
+    await mockEmit('lightOff', name, true);
+  }
 }
 
 function mockDevice(name: string) {
@@ -14,15 +27,11 @@ function mockDevice(name: string) {
     name,
     getLightCapability: () => ({
       getIsOn: async () => mockLights[name].isOn,
-      getIsOnEvent: async () => (mockLights[name].onSince ? { start: mockLights[name].onSince } : null),
-      setIsOn: async (isOn: boolean) => mockSetLight(name, isOn),
-      setBrightness: async () => mockSetLight(name, true)
+      setIsOn: (isOn: boolean) => mockSetLight(name, isOn),
+      setBrightness: () => mockSetLight(name, true)
     }),
     getMotionSensorCapability: () => ({
-      getHasMotion: async () => mockSensors[name].hasMotion,
-      getHasMotionHistory: async ({ since, until }: { since: Date, until: Date }) => mockSensors[name].motionStarts
-        .filter((start) => start >= since && start <= until)
-        .map((start) => ({ start }))
+      getHasMotion: async () => mockSensors[name].hasMotion
     }),
     getLightSensorCapability: () => ({
       getIlluminance: async () => 0
@@ -40,7 +49,10 @@ jest.mock('../models', () => ({
 jest.mock('../models/capabilities', () => ({
   DeviceCapabilityEvents: {
     onMotionSensorHasMotionChanged: (filter: Filter, handler: Handler) => {
-      mockHandlers.push({ filter, handler });
+      mockHandlers.motion.push({ filter, handler });
+    },
+    onLightIsOnEnd: (filter: Filter, handler: Handler) => {
+      mockHandlers.lightOff.push({ filter, handler });
     }
   }
 }));
@@ -50,13 +62,12 @@ import controlLightOnMotion from './control-light-on-motion';
 let nextId = 0;
 
 // Each test gets its own light and sensor, since the automation keeps module-level state per light name.
-async function setUp(setUpDevices: (lightName: string, sensorName: string) => void = () => {}) {
+async function setUp({ lightIsOn = false, hasMotion = false } = {}) {
   const lightName = `Light ${++nextId}`;
   const sensorName = `Sensor ${nextId}`;
 
-  mockSetLight(lightName, false);
-  mockSensors[sensorName] = { hasMotion: false, motionStarts: [] };
-  setUpDevices(lightName, sensorName);
+  mockLights[lightName] = { isOn: lightIsOn };
+  mockSensors[sensorName] = { hasMotion };
 
   controlLightOnMotion({
     sensors: [{ name: sensorName }],
@@ -72,21 +83,12 @@ async function setUp(setUpDevices: (lightName: string, sensorName: string) => vo
 
 async function startMotion(sensorName: string) {
   mockSensors[sensorName].hasMotion = true;
-  mockSensors[sensorName].motionStarts.push(new Date());
-  await emitMotion(sensorName, false);
+  await mockEmit('motion', sensorName, false);
 }
 
 async function endMotion(sensorName: string) {
   mockSensors[sensorName].hasMotion = false;
-  await emitMotion(sensorName, true);
-}
-
-async function emitMotion(sensorName: string, hasEnded: boolean) {
-  for (const { filter, handler } of mockHandlers) {
-    if (filter({ name: sensorName })) {
-      await handler({ instanceId: null, hasEnded: () => hasEnded, getDevice: async () => mockDevice(sensorName) });
-    }
-  }
+  await mockEmit('motion', sensorName, true);
 }
 
 async function advanceSeconds(seconds: number) {
@@ -108,7 +110,6 @@ describe('control-light-on-motion', () => {
     await startMotion(sensorName);
     expect(mockLights[lightName].isOn).toBe(true);
 
-    await advanceSeconds(30);
     await endMotion(sensorName);
 
     await advanceSeconds(599);
@@ -118,28 +119,10 @@ describe('control-light-on-motion', () => {
     expect(mockLights[lightName].isOn).toBe(false);
   });
 
-  it('leaves a light that was switched on by hand on, even after motion comes and goes', async () => {
+  it('leaves a light switched on by hand on, even after motion comes and goes', async () => {
     const { lightName, sensorName } = await setUp();
 
-    mockSetLight(lightName, true);
-    await advanceSeconds(30);
-
-    await startMotion(sensorName);
-    await advanceSeconds(30);
-    await endMotion(sensorName);
-
-    await advanceSeconds(3600);
-    expect(mockLights[lightName].isOn).toBe(true);
-  });
-
-  it('treats a light that came on more than a couple of seconds after motion started as switched on by hand', async () => {
-    const { lightName, sensorName } = await setUp((light, sensor) => {
-      mockSensors[sensor].motionStarts.push(new Date());
-      jest.advanceTimersByTime(3000);
-      mockSetLight(light, true);
-    });
-
-    await advanceSeconds(30);
+    await mockSetLight(lightName, true);
     await startMotion(sensorName);
     await endMotion(sensorName);
 
@@ -147,12 +130,20 @@ describe('control-light-on-motion', () => {
     expect(mockLights[lightName].isOn).toBe(true);
   });
 
-  it('turns off a light it turned on, that was still on when the automation started', async () => {
-    const { lightName } = await setUp((light, sensor) => {
-      mockSensors[sensor].motionStarts.push(new Date());
-      jest.advanceTimersByTime(500);
-      mockSetLight(light, true);
-    });
+  it('leaves a light switched back on by hand after it turned it on', async () => {
+    const { lightName, sensorName } = await setUp();
+
+    await startMotion(sensorName);
+    await mockSetLight(lightName, false);
+    await mockSetLight(lightName, true);
+    await endMotion(sensorName);
+
+    await advanceSeconds(3600);
+    expect(mockLights[lightName].isOn).toBe(true);
+  });
+
+  it('turns off a light left on over a restart, after the delay, when nobody is seen', async () => {
+    const { lightName } = await setUp({ lightIsOn: true });
 
     await advanceSeconds(599);
     expect(mockLights[lightName].isOn).toBe(true);
@@ -161,21 +152,15 @@ describe('control-light-on-motion', () => {
     expect(mockLights[lightName].isOn).toBe(false);
   });
 
-  it('leaves a light switched on by hand that was on when the automation started', async () => {
-    const { lightName } = await setUp((light) => mockSetLight(light, true));
+  it('turns off a light left on over a restart once someone who was seen leaves', async () => {
+    const { lightName, sensorName } = await setUp({ lightIsOn: true, hasMotion: true });
 
     await advanceSeconds(3600);
     expect(mockLights[lightName].isOn).toBe(true);
-  });
 
-  it('leaves a light it turned on while someone is still seen when the automation started', async () => {
-    const { lightName } = await setUp((light, sensor) => {
-      mockSensors[sensor].motionStarts.push(new Date());
-      mockSensors[sensor].hasMotion = true;
-      mockSetLight(light, true);
-    });
+    await endMotion(sensorName);
 
-    await advanceSeconds(3600);
-    expect(mockLights[lightName].isOn).toBe(true);
+    await advanceSeconds(600);
+    expect(mockLights[lightName].isOn).toBe(false);
   });
 });
