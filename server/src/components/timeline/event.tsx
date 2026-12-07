@@ -49,7 +49,7 @@ export default function Event({ renderControls, timestamp, icon, title, panels, 
       <span className={styles.eventTimestamp}>{dayjs(timestamp).format('HH:mm:ss')}</span>
       <span className={styles.eventIcon}><FontAwesomeIcon icon={icon} color={iconColor} /></span>
 
-      {title}
+      <span>{title}</span>
 
       {controlsRender()}
 
