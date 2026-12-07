@@ -27,7 +27,7 @@ export default function ({ lightName, start, end, motionSensorNames, exits, offD
     }), dayjs.duration(offDelayMinutes, 'minute').asMilliseconds());
   }
 
-  async function onActivity(canTurnOn: boolean) {
+  async function setDesiredLightState(canTurnOn: boolean) {
     const light = await Device.findByNameOrError(lightName);
 
     if (await light.getLightCapability().getIsOn()) {
@@ -51,7 +51,7 @@ export default function ({ lightName, start, end, motionSensorNames, exits, offD
   DeviceCapabilityEvents.onMotionSensorHasMotionChanged(
     device => motionSensorNames.includes(device.name),
     createBackgroundTransaction('automations:outdoor-light:motion-changed', async (event: BooleanEvent) => {
-      await onActivity(!event.hasEnded());
+      await setDesiredLightState(!event.hasEnded());
     })
   );
 
@@ -63,7 +63,7 @@ export default function ({ lightName, start, end, motionSensorNames, exits, offD
 
         // Motion inside as the door opens means someone is heading out, rather than coming in.
         if (await insideMotionSensor.getMotionSensorCapability().getHasMotion()) {
-          await onActivity(true);
+          await setDesiredLightState(true);
         }
       })
     );
