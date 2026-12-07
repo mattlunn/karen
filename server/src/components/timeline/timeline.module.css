@@ -19,7 +19,10 @@
 }
 
 .event {
-  display: flow-root;
+  display: grid;
+  grid-template-columns: 8ch 18px 1fr auto;
+  column-gap: 20px;
+  align-items: baseline;
   border: 1px solid #ececec;
   border-bottom-width: 0;
   padding: 10px;
@@ -37,14 +40,11 @@
 }
 
 .eventTimestamp {
-  display: inline-block;
-  width: 8ch;
-  margin-right: 20px;
   font-variant-numeric: tabular-nums;
 }
 
 .eventButtons {
-  float: right;
+  white-space: nowrap;
 }
 
 .eventButtons a {
@@ -52,26 +52,37 @@
 }
 
 .eventPanel {
+  grid-column: 1 / -1;
   margin-top: 15px;
 }
 
 .eventIcon {
-  display: inline-block;
-  width: 18px;
-  margin-right: 20px;
   text-align: center;
+}
+
+@media (max-width: 36em) {
+  .event {
+    grid-template-columns: 8ch 18px 1fr;
+  }
+
+  .eventButtons {
+    grid-column: 3;
+    font-size: 0.875em;
+  }
 }
 
 @media (max-width: 375px) {
   .event {
     font-size: 0.9em;
+    grid-template-columns: 8ch 1fr;
+    column-gap: 15px;
   }
 
   .eventIcon {
     display: none;
   }
 
-  .eventTimestamp {
-    margin-right: 15px;
+  .eventButtons {
+    grid-column: 2;
   }
 }
