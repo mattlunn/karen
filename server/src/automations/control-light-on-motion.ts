@@ -4,6 +4,7 @@ import { BooleanEvent, Device } from '../models';
 import { isWithinTime } from '../helpers/time';
 import { DeviceCapabilityEvents } from '../models/capabilities';
 import { createBackgroundTransaction } from '../helpers/newrelic';
+import logger from '../logger';
 
 const offDelays = new Map();
 
@@ -49,6 +50,34 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
 
     return states.some(Boolean);
   }
+
+  async function scheduleOffIfUnoccupied() {
+    const myInvocation = Symbol();
+    latestInvocationForLight.set(lightName, myInvocation);
+
+    const light = await Device.findByNameOrError(lightName);
+    const shouldTurnOff = between.some(({ start, end }) => isWithinTime(start, end))
+      && await light.getLightCapability().getIsOn()
+      && !await isAnySensorOccupied();
+
+    if (shouldTurnOff && latestInvocationForLight.get(lightName) === myInvocation) {
+      clearTimeout(offDelays.get(lightName));
+
+      offDelays.set(lightName, setTimeout(() => {
+        light.getLightCapability().setIsOn(false);
+      }, offDelaySeconds * 1000));
+    }
+  }
+
+  DeviceCapabilityEvents.onLightIsOnStart(
+    device => device.name === lightName,
+    createBackgroundTransaction('automations:control-light-on-motion:light-turned-on', scheduleOffIfUnoccupied)
+  );
+
+  // Off-timers don't survive a restart.
+  scheduleOffIfUnoccupied().catch((e) => {
+    logger.error(e, `control-light-on-motion: failed to check ${lightName} on startup`);
+  });
 
   for (const { name, zone = null } of sensors) {
     DeviceCapabilityEvents.onMotionSensorHasMotionChanged(
