@@ -4,8 +4,10 @@ import { BooleanEvent, Device } from '../models';
 import { isWithinTime } from '../helpers/time';
 import { DeviceCapabilityEvents } from '../models/capabilities';
 import { createBackgroundTransaction } from '../helpers/newrelic';
+import logger from '../logger';
 
 const offDelays = new Map();
+const lightsTurnedOnByMotion = new Set<string>();
 
 // Two sensors in the same group can each fire a motion-changed event around the same time
 // (e.g. one motion-end and one motion-start). Every read leading up to the decision is
@@ -50,6 +52,41 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
     return states.some(Boolean);
   }
 
+  async function adoptLightLeftOnOverRestart() {
+    const myInvocation = Symbol();
+    latestInvocationForLight.set(lightName, myInvocation);
+
+    const light = await Device.findByNameOrError(lightName);
+
+    if (!await light.getLightCapability().getIsOn()) {
+      return;
+    }
+
+    lightsTurnedOnByMotion.add(lightName);
+
+    const shouldTurnOff = between.some(({ start, end }) => isWithinTime(start, end)) && !await isAnySensorOccupied();
+
+    if (shouldTurnOff && latestInvocationForLight.get(lightName) === myInvocation) {
+      clearTimeout(offDelays.get(lightName));
+
+      offDelays.set(lightName, setTimeout(() => {
+        light.getLightCapability().setIsOn(false);
+      }, offDelaySeconds * 1000));
+    }
+  }
+
+  DeviceCapabilityEvents.onLightIsOnEnd(
+    device => device.name === lightName,
+    createBackgroundTransaction('automations:control-light-on-motion:light-turned-off', async () => {
+      lightsTurnedOnByMotion.delete(lightName);
+    })
+  );
+
+  // Who turned a light on doesn't survive a restart, so treat any light left on as turned on by motion.
+  adoptLightLeftOnOverRestart().catch((e) => {
+    logger.error(e, `control-light-on-motion: failed to check ${lightName} on startup`);
+  });
+
   for (const { name, zone = null } of sensors) {
     DeviceCapabilityEvents.onMotionSensorHasMotionChanged(
       device => device.name === name,
@@ -78,8 +115,9 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
             clearTimeout(offDelays.get(lightName));
 
             if (lightDesiredOn && !lightIsOn) {
+              lightsTurnedOnByMotion.add(lightName);
               light.getLightCapability().setBrightness(brightness);
-            } else if (!lightDesiredOn && lightIsOn) {
+            } else if (!lightDesiredOn && lightIsOn && lightsTurnedOnByMotion.has(lightName)) {
               offDelays.set(lightName, setTimeout(() => {
                 light.getLightCapability().setIsOn(false);
               }, offDelaySeconds * 1000));

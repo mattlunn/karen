@@ -32,6 +32,7 @@ function mockRegister(name: string) {
 }
 
 jest.mock('../config', () => ({}));
+jest.mock('../logger', () => ({ error: jest.fn() }));
 jest.mock('../helpers/newrelic', () => ({ createBackgroundTransaction: (_name: string, cb: unknown) => cb }));
 jest.mock('../helpers/time', () => ({ isWithinTime: () => mockIsDark }));
 jest.mock('../models', () => ({
@@ -47,14 +48,16 @@ jest.mock('../models/capabilities', () => ({
 
 import outdoorLight from './outdoor-light';
 
-outdoorLight({
+const config = {
   lightName: 'Side Light',
   start: 'sunset',
   end: 'sunrise + 1d',
   motionSensorNames: ['Side Camera'],
   exits: [{ doorName: 'Side Door', insideMotionSensorName: 'Utility Sensor' }],
   offDelayMinutes: 10
-});
+};
+
+outdoorLight(config);
 
 async function emit(type: string, deviceName: string, { hasEnded = false } = {}) {
   const device = deviceName === mockLight.name ? mockLight : { name: deviceName };
@@ -172,6 +175,18 @@ describe('outdoor-light', () => {
     expect(mockLight.isOn).toBe(true);
 
     await advanceMinutes(2);
+    expect(mockLight.isOn).toBe(false);
+  });
+
+  it('turns off a light that was on when the automation started, after the delay', async () => {
+    mockLight.isOn = true;
+
+    outdoorLight({ ...config, lightName: 'Light On At Startup', motionSensorNames: [], exits: [] });
+
+    await advanceMinutes(9);
+    expect(mockLight.isOn).toBe(true);
+
+    await advanceMinutes(1);
     expect(mockLight.isOn).toBe(false);
   });
 

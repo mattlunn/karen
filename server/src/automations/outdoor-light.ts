@@ -5,6 +5,7 @@ import { BooleanEvent, Device } from '../models';
 import { isWithinTime } from '../helpers/time';
 import { DeviceCapabilityEvents } from '../models/capabilities';
 import { createBackgroundTransaction } from '../helpers/newrelic';
+import logger from '../logger';
 
 export const parameters = timeRange.extend({
   lightName: z.string(),
@@ -36,6 +37,11 @@ export default function ({ lightName, start, end, motionSensorNames, exits, offD
       await light.getLightCapability().setIsOn(true);
     }
   }
+
+  // Off-timers don't survive a restart.
+  setDesiredLightState(false).catch((e) => {
+    logger.error(e, `outdoor-light: failed to check ${lightName} on startup`);
+  });
 
   DeviceCapabilityEvents.onLightIsOnChanged(
     device => device.name === lightName,
