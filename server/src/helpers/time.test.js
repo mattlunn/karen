@@ -26,6 +26,20 @@ describe('isWithinTime', () => {
     expect(isWithinTime('23:00', '06:00 + 1d', getTime(23, 30))).toBe(true);
   });
 
+  it.each([
+    ['the last day of a 31-day month', '2026-12-31T02:00:00Z'],
+    ['the last day of a 30-day month', '2026-11-30T02:00:00Z'],
+    ['the last day of a month in BST', '2026-08-31T01:00:00Z'],
+    ['the first day of a month', '2027-01-01T02:00:00Z'],
+    ['mid-month', '2026-12-15T02:00:00Z']
+  ])('should return true after midnight in an overnight window, on %s', (_, dateIso) => {
+    expect(isWithinTime('23:00', '06:00 + 1d', new Date(dateIso))).toBe(true);
+  });
+
+  it('should return false outside an overnight window on the last day of a month', () => {
+    expect(isWithinTime('23:00', '06:00 + 1d', new Date('2026-12-31T12:00:00Z'))).toBe(false);
+  });
+
   it('should return false when sun time is before start time', () => {
     getSunriseAndSunset.mockImplementation(() => ({ sunrise: getTime(5, 30) }));
 
