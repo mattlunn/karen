@@ -746,23 +746,32 @@ export const registry: CapabilityUIRegistry = {
 
   APPLIANCE: {
     priority: 105,
-    getCapabilityMetrics: (cap, device) => [
-      createCapability(null, {
-        icon: faRotate,
-        title: 'Runs / week',
-        value: cap.runsPerWeek.toFixed(1),
-        footer: '28-day average',
-        iconColor: '#04A7F4',
-        iconHighlighted: !!cap.isRunning.value,
-      }),
-      {
-        icon: faSoap,
-        title: 'Tablets Left',
-        // Keyed on the value so the input picks up server-side decrements.
-        value: <NumberInputControl key={cap.tabletsRemaining} deviceId={device.id} initialValue={cap.tabletsRemaining} onSubmit={(value) => updateAppliance(device.id, { tabletsRemaining: value })} />,
-        isIssue: cap.tabletsRemaining !== null && cap.tabletsRemaining < cap.runsPerWeek,
-      },
-    ],
+    getCapabilityMetrics: (cap, device) => {
+      let tabletsFooter: string | undefined;
+
+      if (cap.tabletsRemaining !== null && cap.tabletsRemaining > 0 && cap.runsPerWeek > 0) {
+        tabletsFooter = `Until ${dayjs().add(cap.tabletsRemaining / cap.runsPerWeek, 'week').format('ddd D MMM')}`;
+      }
+
+      return [
+        createCapability(null, {
+          icon: faRotate,
+          title: 'Runs / week',
+          value: cap.runsPerWeek.toFixed(1),
+          footer: '28-day average',
+          iconColor: '#04A7F4',
+          iconHighlighted: !!cap.isRunning.value,
+        }),
+        {
+          icon: faSoap,
+          title: 'Tablets Left',
+          // Keyed on the value so the input picks up server-side decrements.
+          value: <NumberInputControl key={cap.tabletsRemaining} deviceId={device.id} initialValue={cap.tabletsRemaining} onSubmit={(value) => updateAppliance(device.id, { tabletsRemaining: value })} />,
+          footer: tabletsFooter,
+          isIssue: cap.tabletsRemaining !== null && cap.tabletsRemaining < cap.runsPerWeek,
+        },
+      ];
+    },
   },
 
   DISHWASHER: {
