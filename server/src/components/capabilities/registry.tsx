@@ -362,7 +362,7 @@ export const registry: CapabilityUIRegistry = {
         icon: faSterlingSign,
         title: 'Cost per Mile',
         value: v(cap.pencePerMile, (pence) => `${pence.toFixed(1)}p/mi`),
-        footer: `Since ${dayjs(cap.pencePerMileSince).format('D MMM')}`,
+        footer: `since ${dayjs(cap.pencePerMileSince).format('D MMM')}`,
       }),
       createCapability(cap.chargePercentage, {
         icon: (e) => {
@@ -603,7 +603,7 @@ export const registry: CapabilityUIRegistry = {
           ? `${humanDate(dayjs(cap.plannedDhwRun.start))} at ${dayjs(cap.plannedDhwRun.start).format('HH:mm')}`
           : 'None planned',
         footer: cap.plannedDhwRun
-          ? `${cap.plannedDhwRun.reason[0]}${cap.plannedDhwRun.reason.slice(1).toLowerCase()} · to ${cap.plannedDhwRun.targetTemp}°C`
+          ? `${cap.plannedDhwRun.reason.toLowerCase()} · to ${cap.plannedDhwRun.targetTemp}°C`
           : undefined,
       }),
       createCapability(cap.actualFlowTemperature, {
@@ -750,7 +750,7 @@ export const registry: CapabilityUIRegistry = {
       let tabletsFooter: string | undefined;
 
       if (cap.tabletsRemaining !== null && cap.tabletsRemaining > 0 && cap.runsPerWeek > 0) {
-        tabletsFooter = `Until ${dayjs().add(cap.tabletsRemaining / cap.runsPerWeek, 'week').format('ddd D MMM')}`;
+        tabletsFooter = `until ${dayjs().add(cap.tabletsRemaining / cap.runsPerWeek, 'week').format('ddd D MMM')}`;
       }
 
       return [
@@ -783,7 +783,7 @@ export const registry: CapabilityUIRegistry = {
         value: cap.scheduledRun
           ? `${humanDate(dayjs(cap.scheduledRun.start))} at ${dayjs(cap.scheduledRun.start).format('HH:mm')}`
           : 'None',
-        footer: cap.scheduledRun ? `Done at ${dayjs(cap.scheduledRun.end).format('HH:mm')}` : undefined,
+        footer: cap.scheduledRun ? `done at ${dayjs(cap.scheduledRun.end).format('HH:mm')}` : undefined,
         iconColor: '#04A7F4',
         iconHighlighted: cap.scheduledRun !== null,
       }),
@@ -800,7 +800,7 @@ export const registry: CapabilityUIRegistry = {
         const nextDateStr = next.format('YYYY-MM-DD');
         const originalDate = cap.overrides.find(o => o.newDate === nextDateStr)!.originalDate;
 
-        footer = `Rescheduled from ${dayjs(originalDate).format('ddd D MMM')}`;
+        footer = `rescheduled from ${dayjs(originalDate).format('ddd D MMM')}`;
       }
 
       return [
@@ -858,8 +858,8 @@ export const registry: CapabilityUIRegistry = {
       if (cap.lastTriggered) {
         const start = dayjs(cap.lastTriggered.start);
         const footer = cap.lastTriggered.durationSeconds === null
-          ? 'Still active'
-          : `Triggered for ${formatDuration(cap.lastTriggered.durationSeconds)}`;
+          ? 'still active'
+          : `triggered for ${formatDuration(cap.lastTriggered.durationSeconds)}`;
 
         metrics.push(createCapability(null, {
           icon: faBell,
@@ -1013,7 +1013,7 @@ export const registry: CapabilityUIRegistry = {
         icon: faSterlingSign,
         title: 'Avg Unit Price',
         value: v(cap.avgUnitPrice, (rate) => `${rate.toFixed(1)}p/kWh`),
-        footer: `Since ${dayjs(cap.avgUnitPriceSince).format('D MMM YYYY')}`,
+        footer: `since ${dayjs(cap.avgUnitPriceSince).format('D MMM YYYY')}`,
       }),
     ],
     getGraphSections: () => [
