@@ -24,7 +24,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import type { IconProp } from '@fortawesome/fontawesome-svg-core';
 import type { TimelineItem } from './timeline';
-import type { FilterableTimelineEntry, TimelineSensor } from './filterable-timeline';
+import type { FilterableTimelineEntry } from './filterable-timeline';
 import type { DeviceTimelineEventApiResponse, HouseTimelineEventApiResponse, LogSeverity, LogTimelineEventApiResponse, TimelineCapability, TimelineEventApiResponse } from '../../api/types';
 import { formatDuration } from '../../helpers/date';
 
@@ -196,16 +196,6 @@ function kindOf(event: TimelineEventApiResponse): TimelineKind {
   }
 }
 
-function sensorsOf(event: TimelineEventApiResponse): TimelineSensor[] {
-  return event.devices.map((device) => {
-    if ('capability' in event && event.instanceId !== null) {
-      return { key: `${device.id}:${event.instanceId}`, name: `${device.name} · ${event.instanceName ?? event.instanceId}` };
-    }
-
-    return { key: `device:${device.id}`, name: device.name };
-  });
-}
-
 export function mapTimelineEventToEntry(event: TimelineEventApiResponse): FilterableTimelineEntry {
   const source = event.devices.length === 0 ? undefined : event.devices.map((device, idx) => (
     <React.Fragment key={device.id}>
@@ -216,7 +206,9 @@ export function mapTimelineEventToEntry(event: TimelineEventApiResponse): Filter
 
   return {
     kind: kindOf(event),
-    sensors: sensorsOf(event),
+    devices: event.devices.map((device) => 'capability' in event && event.instanceId !== null
+      ? { key: `${device.id}:${event.instanceId}`, name: `${device.name} · ${event.instanceName ?? event.instanceId}` }
+      : { key: `device:${device.id}`, name: device.name }),
     item: { ...mapEventToTimelineItem(event), source },
   };
 }

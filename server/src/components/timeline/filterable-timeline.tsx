@@ -5,15 +5,15 @@ import { TIMELINE_KIND_LABELS, TimelineKind } from './entries';
 
 const PAGE_SIZE = 300;
 
-// A zone of a multi-instance device (e.g. one zone of a presence sensor) is a sensor of its own.
-export type TimelineSensor = {
+// Each instance of a multi-instance device (e.g. one zone of a presence sensor) is an option of its own.
+export type TimelineDeviceOption = {
   key: string;
   name: string;
 };
 
 export type FilterableTimelineEntry = {
   kind: TimelineKind;
-  sensors: TimelineSensor[];
+  devices: TimelineDeviceOption[];
   item: TimelineItem;
 };
 
@@ -71,28 +71,28 @@ export default function FilterableTimeline({
 }: FilterableTimelineProps) {
   const kindEntries = useMemo(() => entries.filter((entry) => kinds.includes(entry.kind)), [entries, kinds]);
 
-  const sensorOptions = useMemo(() => {
-    const sensors = new Map<string, TimelineSensor>();
+  const deviceOptions = useMemo(() => {
+    const options = new Map<string, TimelineDeviceOption>();
 
-    for (const sensor of kindEntries.flatMap((entry) => entry.sensors)) {
-      sensors.set(sensor.key, sensor);
+    for (const option of kindEntries.flatMap((entry) => entry.devices)) {
+      options.set(option.key, option);
     }
 
-    return [...sensors.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return [...options.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [kindEntries]);
 
   const [selectedKinds, setSelectedKinds] = useState<Set<TimelineKind> | null>(() => initialKinds ? new Set(initialKinds) : null);
-  const [selectedSensors, setSelectedSensors] = useState<Set<string> | null>(null);
+  const [selectedDevices, setSelectedDevices] = useState<Set<string> | null>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const filtered = useMemo(() => kindEntries
     .filter((entry) => (selectedKinds === null || selectedKinds.has(entry.kind))
-      && (selectedSensors === null || entry.sensors.length === 0 || entry.sensors.some((sensor) => selectedSensors.has(sensor.key))))
+      && (selectedDevices === null || entry.devices.length === 0 || entry.devices.some((option) => selectedDevices.has(option.key))))
     .toSorted((a, b) => new Date(b.item.timestamp).getTime() - new Date(a.item.timestamp).getTime()),
-  [kindEntries, selectedKinds, selectedSensors]);
+  [kindEntries, selectedKinds, selectedDevices]);
 
   const selectedKindCount = selectedKinds === null ? kinds.length : selectedKinds.size;
-  const selectedSensorCount = selectedSensors === null ? sensorOptions.length : selectedSensors.size;
+  const selectedDeviceCount = selectedDevices === null ? deviceOptions.length : selectedDevices.size;
 
   return (
     <>
@@ -108,10 +108,10 @@ export default function FilterableTimeline({
           />
 
           <FilterMenu
-            label={`${selectedSensorCount}/${sensorOptions.length} devices`}
-            options={sensorOptions.map((sensor) => ({ value: sensor.key, name: sensor.name }))}
-            isSelected={(key) => selectedSensors === null || selectedSensors.has(key)}
-            onToggle={(key) => setSelectedSensors(toggle(selectedSensors, sensorOptions.map((sensor) => sensor.key), key))}
+            label={`${selectedDeviceCount}/${deviceOptions.length} devices`}
+            options={deviceOptions.map((option) => ({ value: option.key, name: option.name }))}
+            isSelected={(key) => selectedDevices === null || selectedDevices.has(key)}
+            onToggle={(key) => setSelectedDevices(toggle(selectedDevices, deviceOptions.map((option) => option.key), key))}
           />
         </Group>
       </Group>
