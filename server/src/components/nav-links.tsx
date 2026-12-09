@@ -7,6 +7,7 @@ import styles from './nav-links.module.css';
 const navLinks = [
   { label: 'Home', to: '/' },
   { label: 'Devices', to: '/device' },
+  { label: 'Timeline', to: '/timeline' },
 ];
 
 const insightsLinks = [

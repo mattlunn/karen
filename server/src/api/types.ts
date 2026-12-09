@@ -261,11 +261,23 @@ export type LogSeverity = 'info' | 'notice' | 'warning' | 'critical';
 export type LogAudience = 'admins' | 'all' | 'absent' | 'user';
 
 // Device Timeline API response types (/api/device/:id/timeline)
-export type DeviceTimelineEventApiResponse = {
-  type: 'light-on' | 'light-off' | 'motion-start' | 'motion-end' | 'heatpump-mode' | 'button-press' | 'connectivity-online' | 'connectivity-offline' | 'switch-on' | 'appliance-started' | 'preheating-started' | 'precooling-started';
+export type TimelineCapability = 'LIGHT' | 'MOTION_SENSOR' | 'BUTTON' | 'CONNECTIVITY' | 'CONTACT_SENSOR' | 'LOCK' | 'DOORBELL' | 'SWITCH' | 'APPLIANCE' | 'ELECTRIC_VEHICLE' | 'HEAT_PUMP';
+
+export type CapabilityTimelineEventPayload = {
+  type: 'light-on' | 'light-off' | 'motion-end' | 'button-press' | 'connectivity-online' | 'connectivity-offline' | 'switch-on' | 'appliance-started' | 'preheating-started' | 'precooling-started' | 'lock-locked' | 'lock-unlocked';
   timestamp: string;
-  value?: string;
-  instanceName?: string | null;
+} | {
+  type: 'heatpump-mode';
+  timestamp: string;
+  value: string;
+} | {
+  type: 'motion-start';
+  timestamp: string;
+  recordingId: number | null;
+} | {
+  type: 'doorbell-ring';
+  timestamp: string;
+  eventId: number;
 } | {
   type: 'contact-opened';
   timestamp: string;
@@ -274,7 +286,15 @@ export type DeviceTimelineEventApiResponse = {
   type: 'switch-off' | 'appliance-finished' | 'preheating-stopped' | 'precooling-stopped';
   timestamp: string;
   durationSeconds: number;
-} | {
+};
+
+export type CapabilityTimelineEventApiResponse = CapabilityTimelineEventPayload & {
+  capability: TimelineCapability;
+  instanceId: string | null;
+  instanceName: string | null;
+};
+
+export type LogTimelineEventApiResponse = {
   type: 'log';
   timestamp: string;
   severity: LogSeverity;
@@ -283,10 +303,41 @@ export type DeviceTimelineEventApiResponse = {
   userHandle: string | null;
 };
 
+export type DeviceTimelineEventApiResponse = CapabilityTimelineEventApiResponse | LogTimelineEventApiResponse;
+
 export type DeviceTimelineApiResponse = {
   since: string;
   until: string;
   events: DeviceTimelineEventApiResponse[];
+};
+
+// /api/timeline endpoint
+export type HouseTimelineEventApiResponse = {
+  type: 'alarm-armed';
+  timestamp: string;
+  mode: 'NIGHT' | 'AWAY';
+} | {
+  type: 'alarm-disarmed' | 'alarm-activated';
+  timestamp: string;
+} | {
+  type: 'arrival' | 'departure';
+  timestamp: string;
+  userHandle: string;
+};
+
+export type TimelineDevice = {
+  id: number;
+  name: string;
+};
+
+export type TimelineEventApiResponse = (DeviceTimelineEventApiResponse | HouseTimelineEventApiResponse) & {
+  devices: TimelineDevice[];
+};
+
+export type TimelineApiResponse = {
+  since: string;
+  until: string;
+  events: TimelineEventApiResponse[];
 };
 
 // Common types
@@ -509,49 +560,6 @@ export type EnergyDeviceSummaryApiResponse = {
 
 // /api/insights/security endpoint
 export interface SecurityInsightsApiResponse {
-  armings: Array<{
-    id: number;
-    mode: 'NIGHT' | 'AWAY';
-    start: string;
-    end: string | null;
-    activations: Array<{
-      id: number;
-      startedAt: string;
-      suppressFurtherAlertsUntil: string;
-      triggeringDevice: { id: number; name: string };
-    }>;
-  }>;
-  motionEvents: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    instanceId: string | null;
-    instanceName: string | null;
-    start: string;
-    end: string | null;
-    recordingId: number | null;
-  }>;
-  lockEvents: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    timestamp: string;
-    isLocked: boolean;
-  }>;
-  contactEvents: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    timestamp: string;
-    isOpen: boolean;
-  }>;
-  doorbellRings: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    timestamp: string;
-    hasThumbnail: boolean;
-  }>;
   motionByDeviceHour: Array<{
     deviceId: number;
     instanceId: string | null;
@@ -560,13 +568,6 @@ export interface SecurityInsightsApiResponse {
     countByHour: number[];
     // Independent of the selected range - the device's last motion detection full-stop.
     lastMotion: string | null;
-  }>;
-  connectivityEvents: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    timestamp: string;
-    isConnected: boolean;
   }>;
 }
 

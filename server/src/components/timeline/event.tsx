@@ -9,11 +9,12 @@ export type EventProps = {
   icon: IconProp;
   iconColor?: string;
   title: ReactNode;
+  source?: ReactNode;
   renderControls?: (args: { openPanel: (panel: string) => void; closePanel: () => void; togglePanel: (panel: string) => void; }) => React.ReactNode[];
   panels?: Record<string, ReactNode>;
 };
 
-export default function Event({ renderControls, timestamp, icon, title, panels, iconColor }: EventProps) {
+export default function Event({ renderControls, timestamp, icon, title, source, panels, iconColor }: EventProps) {
   const [panel, setPanel] = useState<string | null>(null);
   const controlsRender = () => {
     if (!renderControls) return null;
@@ -49,7 +50,10 @@ export default function Event({ renderControls, timestamp, icon, title, panels, 
       <span className={styles.eventTimestamp}>{dayjs(timestamp).format('HH:mm:ss')}</span>
       <span className={styles.eventIcon}><FontAwesomeIcon icon={icon} color={iconColor} /></span>
 
-      <span>{title}</span>
+      <span>
+        {source && <span className={styles.eventSource}>{source} &middot; </span>}
+        {title}
+      </span>
 
       {controlsRender()}
 
