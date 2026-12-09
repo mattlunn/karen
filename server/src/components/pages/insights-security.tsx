@@ -5,12 +5,9 @@ import {
   Anchor,
   Badge,
   Box,
-  Button,
   Card,
-  Checkbox,
   Grid,
   Group,
-  Menu,
   SegmentedControl,
   Stack,
   Text,
@@ -41,7 +38,8 @@ import { humanDate } from '../../helpers/date';
 import dayjs from '../../dayjs';
 import PageLoader from '../page-loader';
 import Security from '../security';
-import Timeline from '../timeline/timeline';
+import FilterableTimeline from '../timeline/filterable-timeline';
+import type { FilterableTimelineEntry } from '../timeline/filterable-timeline';
 import type { TimelineItem } from '../timeline/timeline';
 import type { AlarmMode, SecurityInsightsApiResponse, SilencingWindowOccurrenceApiResponse } from '../../api/types';
 import styles from './insights-security.module.css';
@@ -367,8 +365,6 @@ const KIND_LABELS: Record<TimelineEventKind, string> = {
   connectivity: 'Connectivity',
 };
 
-const ALL_KINDS = Object.keys(KIND_LABELS) as TimelineEventKind[];
-
 interface MergedEvent {
   kind: TimelineEventKind;
   deviceId: number | null;
@@ -522,122 +518,29 @@ function buildTimelineEvents(data: SecurityInsightsApiResponse): MergedEvent[] {
   return events;
 }
 
-// A "sensor" in the filter UI is either a plain device (most events) or one zone of a
-// multi-instance device (a Presence sensor's motion events) - merged into one list since from
-// a user's perspective a zone reads as its own sensor, not a sub-filter of its parent device.
-function sensorKeyOf(event: MergedEvent): string | null {
-  return event.zoneKey ?? (event.deviceId !== null ? `device:${event.deviceId}` : null);
-}
+function toFilterableEntry(event: MergedEvent): FilterableTimelineEntry<TimelineEventKind> {
+  if (event.deviceId === null || event.deviceName === null) {
+    return { kind: event.kind, sensors: [], item: event.item };
+  }
 
-function sensorNameOf(event: MergedEvent): string | null {
-  return event.zoneKey !== null && event.zoneName !== null && event.deviceName !== null
-    ? `${event.deviceName} · ${event.zoneName}`
-    : event.deviceName;
+  const sensor = event.zoneKey !== null && event.zoneName !== null
+    ? { key: event.zoneKey, name: `${event.deviceName} · ${event.zoneName}`, deviceId: event.deviceId }
+    : { key: `device:${event.deviceId}`, name: event.deviceName, deviceId: event.deviceId };
+
+  return { kind: event.kind, sensors: [sensor], item: event.item };
 }
 
 function TimelineCard({ data }: { data: SecurityInsightsApiResponse }) {
-  const allEvents = useMemo(() => buildTimelineEvents(data), [data]);
-  const [selectedKinds, setSelectedKinds] = useState<Set<TimelineEventKind> | null>(null);
-  const [selectedSensors, setSelectedSensors] = useState<Set<string> | null>(null);
-
-  const sensorOptions = useMemo(() => {
-    const map = new Map<string, string>();
-
-    for (const event of allEvents) {
-      const key = sensorKeyOf(event);
-      const name = sensorNameOf(event);
-
-      if (key !== null && name !== null) {
-        map.set(key, name);
-      }
-    }
-
-    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [allEvents]);
-
-  const filtered = allEvents.filter((event) => {
-    const sensorKey = sensorKeyOf(event);
-
-    return (selectedKinds === null || selectedKinds.has(event.kind))
-      && (selectedSensors === null || sensorKey === null || selectedSensors.has(sensorKey));
-  });
-
-  const selectedKindCount = selectedKinds === null ? ALL_KINDS.length : selectedKinds.size;
-  const selectedSensorCount = selectedSensors === null ? sensorOptions.length : selectedSensors.size;
-
-  function toggleKind(kind: TimelineEventKind) {
-    setSelectedKinds((prev) => {
-      const next = new Set(prev ?? ALL_KINDS);
-
-      if (next.has(kind)) {
-        next.delete(kind);
-      } else {
-        next.add(kind);
-      }
-
-      return next;
-    });
-  }
-
-  function toggleSensor(key: string) {
-    setSelectedSensors((prev) => {
-      const next = new Set(prev ?? sensorOptions.map(([sensorKey]) => sensorKey));
-
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-
-      return next;
-    });
-  }
+  const entries = useMemo(() => buildTimelineEvents(data).map(toFilterableEntry), [data]);
 
   return (
     <Card withBorder mt="lg" padding="lg">
-      <Group justify="space-between" mb="md" wrap="wrap">
-        <Title order={4}>Timeline</Title>
-
-        <Group gap="xs">
-          <Menu closeOnItemClick={false} shadow="md">
-            <Menu.Target>
-              <Button variant="default" size="xs">{selectedKindCount}/{ALL_KINDS.length} types</Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {ALL_KINDS.map((kind) => (
-                <Menu.Item key={kind} onClick={() => toggleKind(kind)}>
-                  <Group gap="xs" wrap="nowrap">
-                    <Checkbox.Indicator size="xs" checked={selectedKinds === null || selectedKinds.has(kind)} />
-                    <Text size="xs">{KIND_LABELS[kind]}</Text>
-                  </Group>
-                </Menu.Item>
-              ))}
-            </Menu.Dropdown>
-          </Menu>
-
-          <Menu closeOnItemClick={false} shadow="md">
-            <Menu.Target>
-              <Button variant="default" size="xs">{selectedSensorCount}/{sensorOptions.length} sensors</Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {sensorOptions.map(([key, name]) => (
-                <Menu.Item key={key} onClick={() => toggleSensor(key)}>
-                  <Group gap="xs" wrap="nowrap">
-                    <Checkbox.Indicator size="xs" checked={selectedSensors === null || selectedSensors.has(key)} />
-                    <Text size="xs">{name}</Text>
-                  </Group>
-                </Menu.Item>
-              ))}
-            </Menu.Dropdown>
-          </Menu>
-        </Group>
-      </Group>
-
-      {filtered.length === 0 ? (
-        <Text c="dimmed">No events in this range.</Text>
-      ) : (
-        <Timeline items={filtered.map((event) => event.item)} dayHeaderOrder={5} />
-      )}
+      <FilterableTimeline
+        heading={<Title order={4}>Timeline</Title>}
+        entries={entries}
+        kindLabels={KIND_LABELS}
+        dayHeaderOrder={5}
+      />
     </Card>
   );
 }
