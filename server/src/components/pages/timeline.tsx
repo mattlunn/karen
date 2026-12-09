@@ -5,7 +5,7 @@ import { useTimeline } from '../../hooks/queries/use-timeline';
 import { DateRangeProvider, DateRangeSelector, useDateRange } from '../date-range';
 import FilterableTimeline from '../timeline/filterable-timeline';
 import { mapTimelineEventToEntry } from '../timeline/entries';
-import { TIMELINE_VIEWS, TimelineViewName, getKindLabels } from '../timeline/views';
+import { TIMELINE_VIEWS, TimelineViewName, getKindLabels, getTimelineParams } from '../timeline/views';
 import PageLoader from '../page-loader';
 
 function isViewName(value: string | null): value is TimelineViewName {
@@ -20,13 +20,7 @@ function TimelineSection({ viewName, onViewChange, initialDeviceIds }: {
   const view = TIMELINE_VIEWS[viewName];
   const { globalRange } = useDateRange();
 
-  const params = useMemo(() => ({
-    since: globalRange.since.toISOString(),
-    until: globalRange.until.toISOString(),
-    ...(view.deviceCapabilities && { deviceCapabilities: view.deviceCapabilities.join(',') }),
-  }), [globalRange.since, globalRange.until, view]);
-
-  const { data, isPending, isError, isPlaceholderData } = useTimeline(params);
+  const { data, isPending, isError, isPlaceholderData } = useTimeline(getTimelineParams(view, globalRange));
   const entries = useMemo(() => data?.events.map(mapTimelineEventToEntry) ?? [], [data]);
   const kindLabels = useMemo(() => getKindLabels(view), [view]);
 

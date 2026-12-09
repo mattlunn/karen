@@ -22,15 +22,14 @@ import {
   faBellSlash,
   faDoorClosed,
   faDoorOpen,
-  faPersonWalking,
   faShieldHalved,
-  faSignal,
 } from '@fortawesome/free-solid-svg-icons';
 import { useDevices } from '../../hooks/queries/use-devices';
 import { useCameraDevices } from '../../hooks/queries/use-camera-devices';
 import { useSecurity } from '../../hooks/queries/use-security';
 import { useAlarmMutation } from '../../hooks/mutations/use-security-mutations';
 import { useSecurityInsights } from '../../hooks/queries/use-security-insights';
+import { useTimeline } from '../../hooks/queries/use-timeline';
 import { useSilencingWindows } from '../../hooks/queries/use-silencing-windows';
 import { DateRangeProvider, DateRangeSelector, useDateRange } from '../date-range';
 import { forDeviceCapability } from '../../helpers/device';
@@ -39,13 +38,14 @@ import dayjs from '../../dayjs';
 import PageLoader from '../page-loader';
 import Security from '../security';
 import FilterableTimeline from '../timeline/filterable-timeline';
-import type { FilterableTimelineEntry } from '../timeline/filterable-timeline';
-import type { TimelineItem } from '../timeline/timeline';
-import type { AlarmMode, SecurityInsightsApiResponse, SilencingWindowOccurrenceApiResponse } from '../../api/types';
+import { mapTimelineEventToEntry } from '../timeline/entries';
+import { TIMELINE_VIEWS, getKindLabels, getTimelineParams } from '../timeline/views';
+import type { AlarmMode, SecurityInsightsApiResponse, SilencingWindowOccurrenceApiResponse, TimelineApiResponse } from '../../api/types';
 import styles from './insights-security.module.css';
 
 const MODE_LABELS: Record<AlarmMode, string> = { OFF: 'Home', NIGHT: 'Night', AWAY: 'Away' };
 const MODE_COLORS: Record<AlarmMode, string> = { OFF: 'green', NIGHT: 'grape', AWAY: 'red' };
+const SECURITY_KIND_LABELS = getKindLabels(TIMELINE_VIEWS.security);
 
 // Ticks the component every intervalMs, purely so time-relative UI (e.g. "is the alarm still
 // actively alerting") keeps itself up to date without requiring a full data refetch.
@@ -353,192 +353,15 @@ function MotionHeatmapCard({ data }: { data: SecurityInsightsApiResponse['motion
   );
 }
 
-type TimelineEventKind = 'arming' | 'activation' | 'motion' | 'lock' | 'contact' | 'doorbell' | 'connectivity';
-
-const KIND_LABELS: Record<TimelineEventKind, string> = {
-  arming: 'Alarm arming',
-  activation: 'Alarm triggered',
-  motion: 'Motion',
-  lock: 'Locks',
-  contact: 'Doors & windows',
-  doorbell: 'Doorbell',
-  connectivity: 'Connectivity',
-};
-
-interface MergedEvent {
-  kind: TimelineEventKind;
-  deviceId: number | null;
-  deviceName: string | null;
-  // Set only for events tied to one instance of a multi-instance capability (e.g. a motion
-  // event from one zone of a Presence sensor). Composite with deviceId since instance ids are
-  // only unique within their own device.
-  zoneKey: string | null;
-  zoneName: string | null;
-  item: TimelineItem;
-}
-
-function buildTimelineEvents(data: SecurityInsightsApiResponse): MergedEvent[] {
-  const events: MergedEvent[] = [];
-
-  for (const arming of data.armings) {
-    events.push({
-      kind: 'arming',
-      deviceId: null,
-      deviceName: null,
-      zoneKey: null,
-      zoneName: null,
-      item: {
-        timestamp: arming.start,
-        icon: faShieldHalved,
-        title: `Alarm set to ${arming.mode === 'AWAY' ? 'Away' : 'Night'}`,
-      },
-    });
-
-    if (arming.end) {
-      events.push({
-        kind: 'arming',
-        deviceId: null,
-        deviceName: null,
-        zoneKey: null,
-        zoneName: null,
-        item: {
-          timestamp: arming.end,
-          icon: faShieldHalved,
-          title: 'Alarm turned off',
-        },
-      });
-    }
-
-    for (const activation of arming.activations) {
-      events.push({
-        kind: 'activation',
-        deviceId: activation.triggeringDevice.id,
-        deviceName: activation.triggeringDevice.name,
-        zoneKey: null,
-        zoneName: null,
-        item: {
-          timestamp: activation.startedAt,
-          icon: faBell,
-          iconColor: '#e74c3c',
-          title: `Alarm triggered by ${activation.triggeringDevice.name}`,
-        },
-      });
-    }
-  }
-
-  for (const event of data.motionEvents) {
-    events.push({
-      kind: 'motion',
-      deviceId: event.deviceId,
-      deviceName: event.deviceName,
-      zoneKey: event.instanceId !== null ? `${event.deviceId}:${event.instanceId}` : null,
-      zoneName: event.instanceName,
-      item: {
-        timestamp: event.start,
-        icon: faPersonWalking,
-        title: `Motion detected by ${event.deviceName}${event.instanceName ? ` (${event.instanceName})` : ''}`,
-        renderControls: event.recordingId !== null ? ({ togglePanel }) => [
-          <a key="view" href="#" onClick={(e) => { e.preventDefault(); togglePanel('view'); }} className="card-link">view</a>,
-          <a key="download" href={`/api/recording/${event.recordingId}?download=true`} className="card-link">download</a>,
-        ] : undefined,
-        panels: event.recordingId !== null ? {
-          view: <video width="100%" controls src={`/api/recording/${event.recordingId}`} />,
-        } : undefined,
-      },
-    });
-  }
-
-  for (const event of data.lockEvents) {
-    events.push({
-      kind: 'lock',
-      deviceId: event.deviceId,
-      deviceName: event.deviceName,
-      zoneKey: null,
-      zoneName: null,
-      item: {
-        timestamp: event.timestamp,
-        icon: event.isLocked ? faDoorClosed : faDoorOpen,
-        title: `${event.deviceName} was ${event.isLocked ? 'locked' : 'unlocked'}`,
-      },
-    });
-  }
-
-  for (const event of data.contactEvents) {
-    events.push({
-      kind: 'contact',
-      deviceId: event.deviceId,
-      deviceName: event.deviceName,
-      zoneKey: null,
-      zoneName: null,
-      item: {
-        timestamp: event.timestamp,
-        icon: event.isOpen ? faDoorOpen : faDoorClosed,
-        title: `${event.deviceName} was ${event.isOpen ? 'opened' : 'closed'}`,
-      },
-    });
-  }
-
-  for (const event of data.doorbellRings) {
-    events.push({
-      kind: 'doorbell',
-      deviceId: event.deviceId,
-      deviceName: event.deviceName,
-      zoneKey: null,
-      zoneName: null,
-      item: {
-        timestamp: event.timestamp,
-        icon: faBell,
-        title: `Someone rang the doorbell (${event.deviceName})`,
-        renderControls: event.hasThumbnail ? ({ togglePanel }) => [
-          <a key="view" href="#" onClick={(e) => { e.preventDefault(); togglePanel('view'); }} className="card-link">view</a>,
-        ] : undefined,
-        panels: event.hasThumbnail ? {
-          view: <img width="100%" src={`/api/event/${event.id}/thumbnail`} />,
-        } : undefined,
-      },
-    });
-  }
-
-  for (const event of data.connectivityEvents) {
-    events.push({
-      kind: 'connectivity',
-      deviceId: event.deviceId,
-      deviceName: event.deviceName,
-      zoneKey: null,
-      zoneName: null,
-      item: {
-        timestamp: event.timestamp,
-        icon: faSignal,
-        iconColor: event.isConnected ? undefined : '#e74c3c',
-        title: `${event.deviceName} went ${event.isConnected ? 'online' : 'offline'}`,
-      },
-    });
-  }
-
-  return events;
-}
-
-function toFilterableEntry(event: MergedEvent): FilterableTimelineEntry<TimelineEventKind> {
-  if (event.deviceId === null || event.deviceName === null) {
-    return { kind: event.kind, sensors: [], item: event.item };
-  }
-
-  const sensor = event.zoneKey !== null && event.zoneName !== null
-    ? { key: event.zoneKey, name: `${event.deviceName} · ${event.zoneName}`, deviceId: event.deviceId }
-    : { key: `device:${event.deviceId}`, name: event.deviceName, deviceId: event.deviceId };
-
-  return { kind: event.kind, sensors: [sensor], item: event.item };
-}
-
-function TimelineCard({ data }: { data: SecurityInsightsApiResponse }) {
-  const entries = useMemo(() => buildTimelineEvents(data).map(toFilterableEntry), [data]);
+function TimelineCard({ data }: { data: TimelineApiResponse }) {
+  const entries = useMemo(() => data.events.map(mapTimelineEventToEntry), [data]);
 
   return (
     <Card withBorder mt="lg" padding="lg">
       <FilterableTimeline
         heading={<Title order={4}>Timeline</Title>}
         entries={entries}
-        kindLabels={KIND_LABELS}
+        kindLabels={SECURITY_KIND_LABELS}
         dayHeaderOrder={5}
       />
     </Card>
@@ -553,20 +376,21 @@ function RangeDependentSection() {
     until: globalRange.until.toISOString(),
   }), [globalRange.since, globalRange.until]);
 
-  const { data, isPending, isError } = useSecurityInsights(params);
+  const insights = useSecurityInsights(params);
+  const timeline = useTimeline(getTimelineParams(TIMELINE_VIEWS.security, globalRange));
 
-  if (isPending) {
+  if (insights.isPending || timeline.isPending) {
     return <PageLoader />;
   }
 
-  if (isError || !data) {
+  if (insights.isError || timeline.isError) {
     return <Box style={{ height: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Error loading data</Box>;
   }
 
   return (
     <>
-      <MotionHeatmapCard data={data.motionByDeviceHour} />
-      <TimelineCard data={data} />
+      <MotionHeatmapCard data={insights.data.motionByDeviceHour} />
+      <TimelineCard data={timeline.data} />
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { TIMELINE_KIND_LABELS, TimelineKind } from './entries';
+import type { DateRange } from '../date-range';
 
 export type TimelineView = {
   label: string;
@@ -30,4 +31,12 @@ export const TIMELINE_VIEWS: Record<TimelineViewName, TimelineView> = {
 
 export function getKindLabels(view: TimelineView): Record<TimelineKind, string> {
   return Object.fromEntries(view.kinds.map((kind) => [kind, TIMELINE_KIND_LABELS[kind]])) as Record<TimelineKind, string>;
+}
+
+export function getTimelineParams(view: TimelineView, { since, until }: DateRange): Record<string, string> {
+  return {
+    since: since.toISOString(),
+    until: until.toISOString(),
+    ...(view.deviceCapabilities && { deviceCapabilities: view.deviceCapabilities.join(',') }),
+  };
 }

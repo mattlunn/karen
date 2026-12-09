@@ -555,49 +555,6 @@ export type EnergyDeviceSummaryApiResponse = {
 
 // /api/insights/security endpoint
 export interface SecurityInsightsApiResponse {
-  armings: Array<{
-    id: number;
-    mode: 'NIGHT' | 'AWAY';
-    start: string;
-    end: string | null;
-    activations: Array<{
-      id: number;
-      startedAt: string;
-      suppressFurtherAlertsUntil: string;
-      triggeringDevice: { id: number; name: string };
-    }>;
-  }>;
-  motionEvents: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    instanceId: string | null;
-    instanceName: string | null;
-    start: string;
-    end: string | null;
-    recordingId: number | null;
-  }>;
-  lockEvents: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    timestamp: string;
-    isLocked: boolean;
-  }>;
-  contactEvents: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    timestamp: string;
-    isOpen: boolean;
-  }>;
-  doorbellRings: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    timestamp: string;
-    hasThumbnail: boolean;
-  }>;
   motionByDeviceHour: Array<{
     deviceId: number;
     instanceId: string | null;
@@ -606,13 +563,6 @@ export interface SecurityInsightsApiResponse {
     countByHour: number[];
     // Independent of the selected range - the device's last motion detection full-stop.
     lastMotion: string | null;
-  }>;
-  connectivityEvents: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    timestamp: string;
-    isConnected: boolean;
   }>;
 }
 
