@@ -9,9 +9,9 @@ type TimelineEventSource = {
   events: Promise<CapabilityTimelineEventPayload[]>;
 };
 
-// Boolean properties are stored as "true" segments only, so each segment yields an event for its
-// start and, once it has ended, another for its end.
-function mapSegments(
+// Boolean properties are only stored while true, so each event marks a change to true at its
+// start and, once it has ended, a change back to false at its end.
+function mapBooleanEvents(
   history: BooleanEvent[],
   onStart: (event: BooleanEvent) => CapabilityTimelineEventPayload,
   onEnd: ((event: BooleanEvent & { end: Date }) => CapabilityTimelineEventPayload) | null
@@ -33,26 +33,12 @@ function durationSeconds(event: BooleanEvent & { end: Date }): number {
   return dayjs(event.end).diff(event.start, 'second');
 }
 
-async function mapMotionHistory(history: BooleanEvent[]): Promise<CapabilityTimelineEventPayload[]> {
-  const recordings = await Recording.findAll({
-    where: { eventId: { [Op.in]: history.map((event) => event.id) } }
-  });
-
-  const recordingIdsByEventId = new Map(recordings.map((recording) => [recording.eventId, recording.id]));
-
-  return mapSegments(
-    history,
-    (event) => ({ type: 'motion-start', timestamp: event.start.toISOString(), recordingId: recordingIdsByEventId.get(event.id) ?? null }),
-    (event) => ({ type: 'motion-end', timestamp: event.end.toISOString() })
-  );
-}
-
 function getTimelineEventSource(device: Device, capability: Capability, instanceId: string | null, selector: TimeRangeSelector): TimelineEventSource | null {
   switch (capability) {
     case 'LIGHT':
       return {
         capability,
-        events: device.getLightCapability(instanceId).getIsOnHistory(selector).then((history) => mapSegments(
+        events: device.getLightCapability(instanceId).getIsOnHistory(selector).then((history) => mapBooleanEvents(
           history,
           (event) => ({ type: 'light-on', timestamp: event.start.toISOString() }),
           (event) => ({ type: 'light-off', timestamp: event.end.toISOString() })
@@ -62,13 +48,25 @@ function getTimelineEventSource(device: Device, capability: Capability, instance
     case 'MOTION_SENSOR':
       return {
         capability,
-        events: device.getMotionSensorCapability(instanceId).getHasMotionHistory(selector).then(mapMotionHistory)
+        events: device.getMotionSensorCapability(instanceId).getHasMotionHistory(selector).then(async (history) => {
+          const recordings = await Recording.findAll({
+            where: { eventId: { [Op.in]: history.map((event) => event.id) } }
+          });
+
+          const recordingIdsByEventId = new Map(recordings.map((recording) => [recording.eventId, recording.id]));
+
+          return mapBooleanEvents(
+            history,
+            (event) => ({ type: 'motion-start', timestamp: event.start.toISOString(), recordingId: recordingIdsByEventId.get(event.id) ?? null }),
+            (event) => ({ type: 'motion-end', timestamp: event.end.toISOString() })
+          );
+        })
       };
 
     case 'BUTTON':
       return {
         capability,
-        events: device.getButtonCapability(instanceId).getPressedHistory(selector).then((history) => mapSegments(
+        events: device.getButtonCapability(instanceId).getPressedHistory(selector).then((history) => mapBooleanEvents(
           history,
           (event) => ({ type: 'button-press', timestamp: event.start.toISOString() }),
           null
@@ -78,7 +76,7 @@ function getTimelineEventSource(device: Device, capability: Capability, instance
     case 'CONNECTIVITY':
       return {
         capability,
-        events: device.getConnectivityCapability(instanceId).getIsConnectedHistory(selector).then((history) => mapSegments(
+        events: device.getConnectivityCapability(instanceId).getIsConnectedHistory(selector).then((history) => mapBooleanEvents(
           history,
           (event) => ({ type: 'connectivity-online', timestamp: event.start.toISOString() }),
           (event) => ({ type: 'connectivity-offline', timestamp: event.end.toISOString() })
@@ -88,7 +86,7 @@ function getTimelineEventSource(device: Device, capability: Capability, instance
     case 'CONTACT_SENSOR':
       return {
         capability,
-        events: device.getContactSensorCapability(instanceId).getIsOpenHistory(selector).then((history) => mapSegments(
+        events: device.getContactSensorCapability(instanceId).getIsOpenHistory(selector).then((history) => mapBooleanEvents(
           history,
           (event) => ({
             type: 'contact-opened',
@@ -102,7 +100,7 @@ function getTimelineEventSource(device: Device, capability: Capability, instance
     case 'LOCK':
       return {
         capability,
-        events: device.getLockCapability(instanceId).getIsLockedHistory(selector).then((history) => mapSegments(
+        events: device.getLockCapability(instanceId).getIsLockedHistory(selector).then((history) => mapBooleanEvents(
           history,
           (event) => ({ type: 'lock-locked', timestamp: event.start.toISOString() }),
           (event) => ({ type: 'lock-unlocked', timestamp: event.end.toISOString() })
@@ -112,7 +110,7 @@ function getTimelineEventSource(device: Device, capability: Capability, instance
     case 'DOORBELL':
       return {
         capability,
-        events: device.getDoorbellCapability(instanceId).getRingHistory(selector).then((history) => mapSegments(
+        events: device.getDoorbellCapability(instanceId).getRingHistory(selector).then((history) => mapBooleanEvents(
           history,
           (event) => ({ type: 'doorbell-ring', timestamp: event.start.toISOString(), eventId: event.id }),
           null
@@ -122,7 +120,7 @@ function getTimelineEventSource(device: Device, capability: Capability, instance
     case 'SWITCH':
       return {
         capability,
-        events: device.getSwitchCapability(instanceId).getIsOnHistory(selector).then((history) => mapSegments(
+        events: device.getSwitchCapability(instanceId).getIsOnHistory(selector).then((history) => mapBooleanEvents(
           history,
           (event) => ({ type: 'switch-on', timestamp: event.start.toISOString() }),
           (event) => ({ type: 'switch-off', timestamp: event.end.toISOString(), durationSeconds: durationSeconds(event) })
@@ -132,7 +130,7 @@ function getTimelineEventSource(device: Device, capability: Capability, instance
     case 'APPLIANCE':
       return {
         capability,
-        events: device.getApplianceCapability(instanceId).getIsRunningHistory(selector).then((history) => mapSegments(
+        events: device.getApplianceCapability(instanceId).getIsRunningHistory(selector).then((history) => mapBooleanEvents(
           history,
           (event) => ({ type: 'appliance-started', timestamp: event.start.toISOString() }),
           (event) => ({ type: 'appliance-finished', timestamp: event.end.toISOString(), durationSeconds: durationSeconds(event) })
@@ -145,12 +143,12 @@ function getTimelineEventSource(device: Device, capability: Capability, instance
       return {
         capability,
         events: Promise.all([
-          ev.getIsPreheatingHistory(selector).then((history) => mapSegments(
+          ev.getIsPreheatingHistory(selector).then((history) => mapBooleanEvents(
             history,
             (event) => ({ type: 'preheating-started', timestamp: event.start.toISOString() }),
             (event) => ({ type: 'preheating-stopped', timestamp: event.end.toISOString(), durationSeconds: durationSeconds(event) })
           )),
-          ev.getIsPrecoolingHistory(selector).then((history) => mapSegments(
+          ev.getIsPrecoolingHistory(selector).then((history) => mapBooleanEvents(
             history,
             (event) => ({ type: 'precooling-started', timestamp: event.start.toISOString() }),
             (event) => ({ type: 'precooling-stopped', timestamp: event.end.toISOString(), durationSeconds: durationSeconds(event) })
