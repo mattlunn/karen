@@ -3,8 +3,10 @@ import config from '../../config';
 import { DishwasherScheduledRun } from '../../models/capabilities';
 import dayjs from '../../dayjs';
 import logger from '../../logger';
+import { createBackgroundTransaction } from '../../helpers/newrelic';
 import { findCheapestWindow, startOfSlot, PriceSlot, SLOT_MINUTES } from '../../helpers/prices';
 import ApiClient, { ProgramOption } from './lib/client';
+import { EventStreamMessage } from './lib/event-stream';
 import { getAccessToken } from './lib/auth';
 
 const START_IN_RELATIVE = 'BSH.Common.Option.StartInRelative';
@@ -14,6 +16,8 @@ const OPERATION_STATE_DELAYED_START = 'BSH.Common.EnumType.OperationState.Delaye
 const EVENT_PRESENT_STATE_OFF = 'BSH.Common.EnumType.EventPresentState.Off';
 const RINSE_AID_LOW_EVENTS = ['Dishcare.Dishwasher.Event.RinseAidNearlyEmpty', 'Dishcare.Dishwasher.Event.RinseAidLack'];
 const SALT_LOW_EVENTS = ['Dishcare.Dishwasher.Event.SaltNearlyEmpty', 'Dishcare.Dishwasher.Event.SaltLack'];
+const EVENT_STREAM_MIN_RETRY_SECONDS = 10;
+const EVENT_STREAM_MAX_RETRY_SECONDS = 60 * 60;
 
 type StoredRun = {
   start: string;
@@ -70,6 +74,62 @@ async function updateSupplyLevels(device: Device): Promise<void> {
     capability.setIsSaltLowState(SALT_LOW_EVENTS.some(key => presentEventKeys.includes(key))),
   ]);
 }
+
+async function refreshAppliance(haId: string): Promise<void> {
+  const device = await Device.findByProviderId('homeconnect', haId);
+
+  if (device?.model === 'Dishwasher') {
+    await updateSupplyLevels(device);
+  }
+}
+
+const refreshStreamedAppliance = createBackgroundTransaction('homeconnect:refresh-appliance', refreshAppliance);
+
+// Events raised while the stream was down are never replayed, so every connect starts from the appliances' current state.
+const refreshConnectedAppliances = createBackgroundTransaction('homeconnect:refresh-connected-appliances', async () => {
+  for (const appliance of await client.getAppliances()) {
+    if (appliance.connected) {
+      await refreshAppliance(appliance.haId);
+    }
+  }
+});
+
+function needsRefresh(message: EventStreamMessage): boolean {
+  return message.type === 'CONNECTED'
+    || message.type === 'PAIRED'
+    || message.items.some(item => RINSE_AID_LOW_EVENTS.includes(item.key) || SALT_LOW_EVENTS.includes(item.key));
+}
+
+async function monitorEventStream(): Promise<void> {
+  let retrySeconds = EVENT_STREAM_MIN_RETRY_SECONDS;
+
+  for (;;) {
+    try {
+      const messages = await client.openEventStream();
+
+      // Both are logged by their background transaction, and shouldn't drop the stream.
+      await refreshConnectedAppliances().catch(() => {});
+
+      for await (const message of messages) {
+        retrySeconds = EVENT_STREAM_MIN_RETRY_SECONDS;
+
+        if (needsRefresh(message)) {
+          await refreshStreamedAppliance(message.haId).catch(() => {});
+        }
+      }
+
+      logger.info(`Home Connect: event stream closed, reconnecting in ${retrySeconds}s`);
+    } catch (err) {
+      logger.error(err, `Home Connect: event stream failed, reconnecting in ${retrySeconds}s`);
+    }
+
+    await new Promise(resolve => setTimeout(resolve, retrySeconds * 1000));
+
+    retrySeconds = Math.min(retrySeconds * 2, EVENT_STREAM_MAX_RETRY_SECONDS);
+  }
+}
+
+monitorEventStream();
 
 Device.registerProvider('homeconnect', {
   getCapabilities(device) {
@@ -138,10 +198,6 @@ Device.registerProvider('homeconnect', {
       device.model = appliance.type;
 
       await device.save();
-
-      if (appliance.connected) {
-        await updateSupplyLevels(device);
-      }
     }
   }
 });

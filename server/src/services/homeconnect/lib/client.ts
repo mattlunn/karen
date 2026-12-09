@@ -1,15 +1,14 @@
+import { ApplianceEvent, EventStreamMessage, parseEventStream } from './event-stream';
+
 const API_BASE = 'https://api.home-connect.com/api';
+// Home Connect sends a KEEP-ALIVE every 55 seconds, so a longer silence means the connection has died.
+const EVENT_STREAM_IDLE_TIMEOUT_MS = 3 * 60 * 1000;
 
 export type Appliance = {
   connected: boolean;
   haId: string;
   name: string;
   type: string;
-};
-
-export type ApplianceEvent = {
-  key: string;
-  value: string;
 };
 
 export type ProgramOption = {
@@ -69,6 +68,47 @@ export default class ApiClient {
     const data = await this.#request(`/homeappliances/${haId}/events`) as { events: ApplianceEvent[] };
 
     return data.events;
+  }
+
+  async openEventStream(): Promise<AsyncGenerator<EventStreamMessage>> {
+    const accessToken = await this.#getAccessToken();
+    const controller = new AbortController();
+    const idleTimeout = setTimeout(() => controller.abort(), EVENT_STREAM_IDLE_TIMEOUT_MS);
+    let res: Response;
+
+    try {
+      res = await fetch(`${API_BASE}/homeappliances/events`, {
+        headers: { Authorization: `Bearer ${accessToken}`, Accept: 'text/event-stream' },
+        signal: controller.signal,
+      });
+    } catch (err) {
+      clearTimeout(idleTimeout);
+
+      throw err;
+    }
+
+    if (!res.ok) {
+      clearTimeout(idleTimeout);
+
+      throw new Error(`Home Connect event stream returned ${res.status}: ${await res.text()}`);
+    }
+
+    async function* chunks(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+      const decoder = new TextDecoder();
+
+      try {
+        for await (const bytes of body) {
+          idleTimeout.refresh();
+
+          yield decoder.decode(bytes, { stream: true });
+        }
+      } finally {
+        clearTimeout(idleTimeout);
+        controller.abort();
+      }
+    }
+
+    return parseEventStream(chunks(res.body!));
   }
 
   async startProgram(haId: string, program: Program): Promise<void> {
