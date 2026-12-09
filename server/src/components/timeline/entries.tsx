@@ -206,6 +206,7 @@ export function mapTimelineEventToEntry(event: TimelineEventApiResponse): Filter
 
   return {
     kind: kindOf(event),
+    // Each instance of a multi-instance device (e.g. one zone of a presence sensor) is filtered on its own.
     devices: event.devices.map((device) => 'capability' in event && event.instanceId !== null
       ? { key: `${device.id}:${event.instanceId}`, name: `${device.name} · ${event.instanceName ?? event.instanceId}` }
       : { key: `device:${device.id}`, name: device.name }),

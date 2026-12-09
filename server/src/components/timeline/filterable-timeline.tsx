@@ -5,15 +5,9 @@ import { TIMELINE_KIND_LABELS, TimelineKind } from './entries';
 
 const PAGE_SIZE = 300;
 
-// Each instance of a multi-instance device (e.g. one zone of a presence sensor) is an option of its own.
-export type TimelineDeviceOption = {
-  key: string;
-  name: string;
-};
-
 export type FilterableTimelineEntry = {
   kind: TimelineKind;
-  devices: TimelineDeviceOption[];
+  devices: { key: string; name: string }[];
   item: TimelineItem;
 };
 
@@ -72,13 +66,13 @@ export default function FilterableTimeline({
   const kindEntries = useMemo(() => entries.filter((entry) => kinds.includes(entry.kind)), [entries, kinds]);
 
   const deviceOptions = useMemo(() => {
-    const options = new Map<string, TimelineDeviceOption>();
+    const namesByKey = new Map<string, string>();
 
-    for (const option of kindEntries.flatMap((entry) => entry.devices)) {
-      options.set(option.key, option);
+    for (const { key, name } of kindEntries.flatMap((entry) => entry.devices)) {
+      namesByKey.set(key, name);
     }
 
-    return [...options.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return [...namesByKey].map(([value, name]) => ({ value, name })).sort((a, b) => a.name.localeCompare(b.name));
   }, [kindEntries]);
 
   const [selectedKinds, setSelectedKinds] = useState<Set<TimelineKind> | null>(() => initialKinds ? new Set(initialKinds) : null);
@@ -87,7 +81,7 @@ export default function FilterableTimeline({
 
   const filtered = useMemo(() => kindEntries
     .filter((entry) => (selectedKinds === null || selectedKinds.has(entry.kind))
-      && (selectedDevices === null || entry.devices.length === 0 || entry.devices.some((option) => selectedDevices.has(option.key))))
+      && (selectedDevices === null || entry.devices.length === 0 || entry.devices.some((device) => selectedDevices.has(device.key))))
     .toSorted((a, b) => new Date(b.item.timestamp).getTime() - new Date(a.item.timestamp).getTime()),
   [kindEntries, selectedKinds, selectedDevices]);
 
@@ -109,9 +103,9 @@ export default function FilterableTimeline({
 
           <FilterMenu
             label={`${selectedDeviceCount}/${deviceOptions.length} devices`}
-            options={deviceOptions.map((option) => ({ value: option.key, name: option.name }))}
+            options={deviceOptions}
             isSelected={(key) => selectedDevices === null || selectedDevices.has(key)}
-            onToggle={(key) => setSelectedDevices(toggle(selectedDevices, deviceOptions.map((option) => option.key), key))}
+            onToggle={(key) => setSelectedDevices(toggle(selectedDevices, deviceOptions.map((option) => option.value), key))}
           />
         </Group>
       </Group>
