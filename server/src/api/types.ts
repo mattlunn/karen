@@ -262,10 +262,27 @@ export type LogAudience = 'admins' | 'all' | 'absent' | 'user';
 
 // Device Timeline API response types (/api/device/:id/timeline)
 export type DeviceTimelineEventApiResponse = {
-  type: 'light-on' | 'light-off' | 'motion-start' | 'motion-end' | 'heatpump-mode' | 'button-press' | 'connectivity-online' | 'connectivity-offline' | 'switch-on' | 'appliance-started' | 'preheating-started' | 'precooling-started';
+  type: 'light-on' | 'light-off' | 'button-press' | 'connectivity-online' | 'connectivity-offline' | 'switch-on' | 'appliance-started' | 'preheating-started' | 'precooling-started' | 'lock-locked' | 'lock-unlocked';
   timestamp: string;
-  value?: string;
-  instanceName?: string | null;
+} | {
+  type: 'heatpump-mode';
+  timestamp: string;
+  value: string;
+} | {
+  type: 'motion-start';
+  timestamp: string;
+  instanceId: string | null;
+  instanceName: string | null;
+  recordingId: number | null;
+} | {
+  type: 'motion-end';
+  timestamp: string;
+  instanceId: string | null;
+  instanceName: string | null;
+} | {
+  type: 'doorbell-ring';
+  timestamp: string;
+  eventId: number;
 } | {
   type: 'contact-opened';
   timestamp: string;
@@ -287,6 +304,35 @@ export type DeviceTimelineApiResponse = {
   since: string;
   until: string;
   events: DeviceTimelineEventApiResponse[];
+};
+
+// /api/timeline endpoint
+export type HouseTimelineEventApiResponse = {
+  type: 'alarm-armed';
+  timestamp: string;
+  mode: 'NIGHT' | 'AWAY';
+} | {
+  type: 'alarm-disarmed' | 'alarm-activated';
+  timestamp: string;
+} | {
+  type: 'arrival' | 'departure';
+  timestamp: string;
+  userHandle: string;
+};
+
+export type TimelineDeviceRef = {
+  id: number;
+  name: string;
+};
+
+export type TimelineEventApiResponse = (DeviceTimelineEventApiResponse | HouseTimelineEventApiResponse) & {
+  devices: TimelineDeviceRef[];
+};
+
+export type TimelineApiResponse = {
+  since: string;
+  until: string;
+  events: TimelineEventApiResponse[];
 };
 
 // Common types

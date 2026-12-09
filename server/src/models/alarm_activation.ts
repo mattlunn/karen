@@ -1,4 +1,4 @@
-import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional, HasOneGetAssociationMixin, BelongsToGetAssociationMixin } from 'sequelize';
+import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional, HasOneGetAssociationMixin, BelongsToGetAssociationMixin, NonAttribute } from 'sequelize';
 import dayjs from '../dayjs';
 import { Arming } from './arming';
 import { Device } from './device';
@@ -14,6 +14,7 @@ export class AlarmActivation extends Model<InferAttributes<AlarmActivation>, Inf
 
   declare getArming: HasOneGetAssociationMixin<Arming>;
   declare getTriggeringDevice: BelongsToGetAssociationMixin<Device>;
+  declare triggeringDevice?: NonAttribute<Device>;
 
   isSuppressingFurtherAlerts(at: Date = new Date()): boolean {
     return dayjs(at).isBefore(this.suppressFurtherAlertsUntil);

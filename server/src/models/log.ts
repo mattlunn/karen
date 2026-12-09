@@ -24,6 +24,7 @@ export class Log extends Model<InferAttributes<Log>, InferCreationAttributes<Log
   declare updatedAt: CreationOptional<Date>;
 
   declare user?: NonAttribute<User | null>;
+  declare devices?: NonAttribute<Device[]>;
   declare setDevices: BelongsToManySetAssociationsMixin<Device, number>;
 
   static async notify({ severity, message, devices = [], audience = 'admins', image, sound }: NotifyOptions): Promise<Log> {
@@ -63,6 +64,22 @@ export class Log extends Model<InferAttributes<Log>, InferCreationAttributes<Log
       },
       include: [
         { model: Device, where: { id: device.id }, attributes: [] },
+        { model: User, attributes: ['handle'] }
+      ],
+      order: [['createdAt', 'ASC']]
+    });
+  }
+
+  static findInRange({ since, until }: TimeRangeSelector): Promise<Log[]> {
+    return Log.findAll({
+      where: {
+        createdAt: {
+          [Op.gte]: since,
+          [Op.lt]: until
+        }
+      },
+      include: [
+        { model: Device, attributes: ['id', 'name'], through: { attributes: [] } },
         { model: User, attributes: ['handle'] }
       ],
       order: [['createdAt', 'ASC']]
