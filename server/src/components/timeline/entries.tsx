@@ -25,10 +25,8 @@ import {
 import type { IconProp } from '@fortawesome/fontawesome-svg-core';
 import type { TimelineItem } from './timeline';
 import type { FilterableTimelineEntry, TimelineSensor } from './filterable-timeline';
-import type { DeviceTimelineEventApiResponse, HouseTimelineEventApiResponse, LogSeverity, TimelineEventApiResponse } from '../../api/types';
+import type { DeviceTimelineEventApiResponse, HouseTimelineEventApiResponse, LogSeverity, LogTimelineEventApiResponse, TimelineCapability, TimelineEventApiResponse } from '../../api/types';
 import { formatDuration } from '../../helpers/date';
-
-type LogEvent = Extract<DeviceTimelineEventApiResponse, { type: 'log' }>;
 
 const LOG_SEVERITY_ICONS: Record<LogSeverity, { icon: IconProp; iconColor?: string }> = {
   info: { icon: faCircleInfo },
@@ -37,7 +35,7 @@ const LOG_SEVERITY_ICONS: Record<LogSeverity, { icon: IconProp; iconColor?: stri
   critical: { icon: faTriangleExclamation, iconColor: '#cc3333' },
 };
 
-function describeLogRecipients(event: LogEvent): string | null {
+function describeLogRecipients(event: LogTimelineEventApiResponse): string | null {
   if (event.severity === 'info') {
     return null;
   }
@@ -54,7 +52,7 @@ function describeLogRecipients(event: LogEvent): string | null {
   }
 }
 
-function mapLogToTimelineItem(event: LogEvent): TimelineItem {
+function mapLogToTimelineItem(event: LogTimelineEventApiResponse): TimelineItem {
   const recipients = describeLogRecipients(event);
 
   return {
@@ -157,65 +155,55 @@ export function mapEventToTimelineItem(event: DeviceTimelineEventApiResponse | H
   }
 }
 
-export const TIMELINE_KIND_LABELS = {
-  light: 'Lights',
-  switch: 'Switches',
-  motion: 'Motion',
-  button: 'Buttons',
-  contact: 'Doors & windows',
-  lock: 'Locks',
-  doorbell: 'Doorbell',
-  appliance: 'Appliances',
-  heating: 'Heat pump',
-  vehicle: 'Vehicle',
-  connectivity: 'Connectivity',
+export type TimelineKind = TimelineCapability | 'arming' | 'activation' | 'presence' | 'log';
+
+export const TIMELINE_KIND_LABELS: Record<TimelineKind, string> = {
+  LIGHT: 'Lights',
+  SWITCH: 'Switches',
+  MOTION_SENSOR: 'Motion',
+  BUTTON: 'Buttons',
+  CONTACT_SENSOR: 'Doors & windows',
+  LOCK: 'Locks',
+  DOORBELL: 'Doorbell',
+  APPLIANCE: 'Appliances',
+  HEAT_PUMP: 'Heat pump',
+  ELECTRIC_VEHICLE: 'Vehicle',
+  CONNECTIVITY: 'Connectivity',
   arming: 'Alarm arming',
   activation: 'Alarm triggered',
   presence: 'People',
   log: 'Notifications',
-} as const;
-
-export type TimelineKind = keyof typeof TIMELINE_KIND_LABELS;
+};
 
 export const ALL_TIMELINE_KINDS = Object.keys(TIMELINE_KIND_LABELS) as TimelineKind[];
 
-const KIND_BY_TYPE: Record<TimelineEventApiResponse['type'], TimelineKind> = {
-  'light-on': 'light',
-  'light-off': 'light',
-  'switch-on': 'switch',
-  'switch-off': 'switch',
-  'motion-start': 'motion',
-  'motion-end': 'motion',
-  'button-press': 'button',
-  'contact-opened': 'contact',
-  'lock-locked': 'lock',
-  'lock-unlocked': 'lock',
-  'doorbell-ring': 'doorbell',
-  'appliance-started': 'appliance',
-  'appliance-finished': 'appliance',
-  'heatpump-mode': 'heating',
-  'preheating-started': 'vehicle',
-  'preheating-stopped': 'vehicle',
-  'precooling-started': 'vehicle',
-  'precooling-stopped': 'vehicle',
-  'connectivity-online': 'connectivity',
-  'connectivity-offline': 'connectivity',
-  'alarm-armed': 'arming',
-  'alarm-disarmed': 'arming',
-  'alarm-activated': 'activation',
-  'arrival': 'presence',
-  'departure': 'presence',
-  'log': 'log',
-};
-
-function sensorsOf(event: TimelineEventApiResponse): TimelineSensor[] {
-  if ((event.type === 'motion-start' || event.type === 'motion-end') && event.instanceId !== null) {
-    const [device] = event.devices;
-
-    return [{ key: `${device.id}:${event.instanceId}`, name: `${device.name} · ${event.instanceName}` }];
+function kindOf(event: TimelineEventApiResponse): TimelineKind {
+  if ('capability' in event) {
+    return event.capability;
   }
 
-  return event.devices.map((device) => ({ key: `device:${device.id}`, name: device.name }));
+  switch (event.type) {
+    case 'alarm-armed':
+    case 'alarm-disarmed':
+      return 'arming';
+    case 'alarm-activated':
+      return 'activation';
+    case 'arrival':
+    case 'departure':
+      return 'presence';
+    case 'log':
+      return 'log';
+  }
+}
+
+function sensorsOf(event: TimelineEventApiResponse): TimelineSensor[] {
+  return event.devices.map((device) => {
+    if ('capability' in event && event.instanceId !== null) {
+      return { key: `${device.id}:${event.instanceId}`, name: `${device.name} · ${event.instanceName ?? event.instanceId}` };
+    }
+
+    return { key: `device:${device.id}`, name: device.name };
+  });
 }
 
 export function mapTimelineEventToEntry(event: TimelineEventApiResponse): FilterableTimelineEntry {
@@ -227,7 +215,7 @@ export function mapTimelineEventToEntry(event: TimelineEventApiResponse): Filter
   ));
 
   return {
-    kind: KIND_BY_TYPE[event.type],
+    kind: kindOf(event),
     sensors: sensorsOf(event),
     item: { ...mapEventToTimelineItem(event), source },
   };

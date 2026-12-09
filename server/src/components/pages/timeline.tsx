@@ -6,7 +6,7 @@ import FilterableTimeline from '../timeline/filterable-timeline';
 import { ALL_TIMELINE_KINDS, mapTimelineEventToEntry } from '../timeline/entries';
 import PageLoader from '../page-loader';
 
-const INITIAL_KINDS = ALL_TIMELINE_KINDS.filter((kind) => kind !== 'connectivity');
+const INITIAL_KINDS = ALL_TIMELINE_KINDS.filter((kind) => kind !== 'CONNECTIVITY');
 
 function TimelineSection() {
   const { globalRange } = useDateRange();

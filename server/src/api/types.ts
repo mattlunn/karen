@@ -261,8 +261,10 @@ export type LogSeverity = 'info' | 'notice' | 'warning' | 'critical';
 export type LogAudience = 'admins' | 'all' | 'absent' | 'user';
 
 // Device Timeline API response types (/api/device/:id/timeline)
-export type DeviceTimelineEventApiResponse = {
-  type: 'light-on' | 'light-off' | 'button-press' | 'connectivity-online' | 'connectivity-offline' | 'switch-on' | 'appliance-started' | 'preheating-started' | 'precooling-started' | 'lock-locked' | 'lock-unlocked';
+export type TimelineCapability = 'LIGHT' | 'MOTION_SENSOR' | 'BUTTON' | 'CONNECTIVITY' | 'CONTACT_SENSOR' | 'LOCK' | 'DOORBELL' | 'SWITCH' | 'APPLIANCE' | 'ELECTRIC_VEHICLE' | 'HEAT_PUMP';
+
+export type CapabilityTimelineEventPayload = {
+  type: 'light-on' | 'light-off' | 'motion-end' | 'button-press' | 'connectivity-online' | 'connectivity-offline' | 'switch-on' | 'appliance-started' | 'preheating-started' | 'precooling-started' | 'lock-locked' | 'lock-unlocked';
   timestamp: string;
 } | {
   type: 'heatpump-mode';
@@ -271,14 +273,7 @@ export type DeviceTimelineEventApiResponse = {
 } | {
   type: 'motion-start';
   timestamp: string;
-  instanceId: string | null;
-  instanceName: string | null;
   recordingId: number | null;
-} | {
-  type: 'motion-end';
-  timestamp: string;
-  instanceId: string | null;
-  instanceName: string | null;
 } | {
   type: 'doorbell-ring';
   timestamp: string;
@@ -291,7 +286,15 @@ export type DeviceTimelineEventApiResponse = {
   type: 'switch-off' | 'appliance-finished' | 'preheating-stopped' | 'precooling-stopped';
   timestamp: string;
   durationSeconds: number;
-} | {
+};
+
+export type CapabilityTimelineEventApiResponse = CapabilityTimelineEventPayload & {
+  capability: TimelineCapability;
+  instanceId: string | null;
+  instanceName: string | null;
+};
+
+export type LogTimelineEventApiResponse = {
   type: 'log';
   timestamp: string;
   severity: LogSeverity;
@@ -299,6 +302,8 @@ export type DeviceTimelineEventApiResponse = {
   audience: LogAudience;
   userHandle: string | null;
 };
+
+export type DeviceTimelineEventApiResponse = CapabilityTimelineEventApiResponse | LogTimelineEventApiResponse;
 
 export type DeviceTimelineApiResponse = {
   since: string;

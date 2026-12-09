@@ -44,7 +44,7 @@ import styles from './insights-security.module.css';
 
 const MODE_LABELS: Record<AlarmMode, string> = { OFF: 'Home', NIGHT: 'Night', AWAY: 'Away' };
 const MODE_COLORS: Record<AlarmMode, string> = { OFF: 'green', NIGHT: 'grape', AWAY: 'red' };
-const SECURITY_KINDS: TimelineKind[] = ['arming', 'activation', 'motion', 'lock', 'contact', 'doorbell', 'connectivity'];
+const SECURITY_KINDS: TimelineKind[] = ['arming', 'activation', 'MOTION_SENSOR', 'LOCK', 'CONTACT_SENSOR', 'DOORBELL', 'CONNECTIVITY'];
 const SECURITY_DEVICE_CAPABILITIES = ['MOTION_SENSOR', 'CAMERA', 'CONTACT_SENSOR', 'LOCK', 'DOORBELL'];
 
 // Ticks the component every intervalMs, purely so time-relative UI (e.g. "is the alarm still

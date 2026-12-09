@@ -1,18 +1,22 @@
 import { Device, Log, Recording, BooleanEvent, Op } from '../../models';
 import dayjs from '../../dayjs';
+import { Capability } from '../../models/capabilities';
 import { TimeRangeSelector } from '../../models/capabilities/helpers';
-import { DeviceTimelineEventApiResponse } from '../../api/types';
+import { CapabilityTimelineEventApiResponse, CapabilityTimelineEventPayload, LogTimelineEventApiResponse, TimelineCapability } from '../../api/types';
 
-type LogTimelineEvent = Extract<DeviceTimelineEventApiResponse, { type: 'log' }>;
+type TimelineEventSource = {
+  capability: TimelineCapability;
+  events: Promise<CapabilityTimelineEventPayload[]>;
+};
 
 // Boolean properties are stored as "true" segments only, so each segment yields an event for its
 // start and, once it has ended, another for its end.
 function mapSegments(
   history: BooleanEvent[],
-  onStart: (event: BooleanEvent) => DeviceTimelineEventApiResponse,
-  onEnd: ((event: BooleanEvent & { end: Date }) => DeviceTimelineEventApiResponse) | null
-): DeviceTimelineEventApiResponse[] {
-  const events: DeviceTimelineEventApiResponse[] = [];
+  onStart: (event: BooleanEvent) => CapabilityTimelineEventPayload,
+  onEnd: ((event: BooleanEvent & { end: Date }) => CapabilityTimelineEventPayload) | null
+): CapabilityTimelineEventPayload[] {
+  const events: CapabilityTimelineEventPayload[] = [];
 
   for (const event of history) {
     events.push(onStart(event));
@@ -29,70 +33,62 @@ function durationSeconds(event: BooleanEvent & { end: Date }): number {
   return dayjs(event.end).diff(event.start, 'second');
 }
 
-async function getCapabilityTimelineEvents(device: Device, selector: TimeRangeSelector): Promise<DeviceTimelineEventApiResponse[][]> {
-  const promises: Promise<DeviceTimelineEventApiResponse[]>[] = [];
+async function mapMotionHistory(history: BooleanEvent[]): Promise<CapabilityTimelineEventPayload[]> {
+  const recordings = await Recording.findAll({
+    where: { eventId: { [Op.in]: history.map((event) => event.id) } }
+  });
 
-  for (const capability of device.getCapabilities()) {
-    switch (capability) {
-      case 'LIGHT': {
-        promises.push(device.getLightCapability().getIsOnHistory(selector).then((history) => mapSegments(
+  const recordingIdsByEventId = new Map(recordings.map((recording) => [recording.eventId, recording.id]));
+
+  return mapSegments(
+    history,
+    (event) => ({ type: 'motion-start', timestamp: event.start.toISOString(), recordingId: recordingIdsByEventId.get(event.id) ?? null }),
+    (event) => ({ type: 'motion-end', timestamp: event.end.toISOString() })
+  );
+}
+
+function getTimelineEventSource(device: Device, capability: Capability, instanceId: string | null, selector: TimeRangeSelector): TimelineEventSource | null {
+  switch (capability) {
+    case 'LIGHT':
+      return {
+        capability,
+        events: device.getLightCapability(instanceId).getIsOnHistory(selector).then((history) => mapSegments(
           history,
           (event) => ({ type: 'light-on', timestamp: event.start.toISOString() }),
           (event) => ({ type: 'light-off', timestamp: event.end.toISOString() })
-        )));
-        break;
-      }
+        ))
+      };
 
-      case 'MOTION_SENSOR': {
-        for (const instance of device.getCapabilityInstances(capability)) {
-          promises.push(device.getMotionSensorCapability(instance.id).getHasMotionHistory(selector).then(async (history) => {
-            const recordings = await Recording.findAll({
-              where: { eventId: { [Op.in]: history.map((event) => event.id) } }
-            });
+    case 'MOTION_SENSOR':
+      return {
+        capability,
+        events: device.getMotionSensorCapability(instanceId).getHasMotionHistory(selector).then(mapMotionHistory)
+      };
 
-            const recordingIdsByEventId = new Map(recordings.map((recording) => [recording.eventId, recording.id]));
-
-            return mapSegments(
-              history,
-              (event) => ({
-                type: 'motion-start',
-                timestamp: event.start.toISOString(),
-                instanceId: instance.id,
-                instanceName: instance.name,
-                recordingId: recordingIdsByEventId.get(event.id) ?? null
-              }),
-              (event) => ({
-                type: 'motion-end',
-                timestamp: event.end.toISOString(),
-                instanceId: instance.id,
-                instanceName: instance.name
-              })
-            );
-          }));
-        }
-        break;
-      }
-
-      case 'BUTTON': {
-        promises.push(device.getButtonCapability().getPressedHistory(selector).then((history) => mapSegments(
+    case 'BUTTON':
+      return {
+        capability,
+        events: device.getButtonCapability(instanceId).getPressedHistory(selector).then((history) => mapSegments(
           history,
           (event) => ({ type: 'button-press', timestamp: event.start.toISOString() }),
           null
-        )));
-        break;
-      }
+        ))
+      };
 
-      case 'CONNECTIVITY': {
-        promises.push(device.getConnectivityCapability().getIsConnectedHistory(selector).then((history) => mapSegments(
+    case 'CONNECTIVITY':
+      return {
+        capability,
+        events: device.getConnectivityCapability(instanceId).getIsConnectedHistory(selector).then((history) => mapSegments(
           history,
           (event) => ({ type: 'connectivity-online', timestamp: event.start.toISOString() }),
           (event) => ({ type: 'connectivity-offline', timestamp: event.end.toISOString() })
-        )));
-        break;
-      }
+        ))
+      };
 
-      case 'CONTACT_SENSOR': {
-        promises.push(device.getContactSensorCapability().getIsOpenHistory(selector).then((history) => mapSegments(
+    case 'CONTACT_SENSOR':
+      return {
+        capability,
+        events: device.getContactSensorCapability(instanceId).getIsOpenHistory(selector).then((history) => mapSegments(
           history,
           (event) => ({
             type: 'contact-opened',
@@ -100,75 +96,82 @@ async function getCapabilityTimelineEvents(device: Device, selector: TimeRangeSe
             durationSeconds: event.end ? durationSeconds(event as BooleanEvent & { end: Date }) : null
           }),
           null
-        )));
-        break;
-      }
+        ))
+      };
 
-      case 'LOCK': {
-        promises.push(device.getLockCapability().getIsLockedHistory(selector).then((history) => mapSegments(
+    case 'LOCK':
+      return {
+        capability,
+        events: device.getLockCapability(instanceId).getIsLockedHistory(selector).then((history) => mapSegments(
           history,
           (event) => ({ type: 'lock-locked', timestamp: event.start.toISOString() }),
           (event) => ({ type: 'lock-unlocked', timestamp: event.end.toISOString() })
-        )));
-        break;
-      }
+        ))
+      };
 
-      case 'DOORBELL': {
-        promises.push(device.getDoorbellCapability().getRingHistory(selector).then((history) => mapSegments(
+    case 'DOORBELL':
+      return {
+        capability,
+        events: device.getDoorbellCapability(instanceId).getRingHistory(selector).then((history) => mapSegments(
           history,
           (event) => ({ type: 'doorbell-ring', timestamp: event.start.toISOString(), eventId: event.id }),
           null
-        )));
-        break;
-      }
+        ))
+      };
 
-      case 'SWITCH': {
-        promises.push(device.getSwitchCapability().getIsOnHistory(selector).then((history) => mapSegments(
+    case 'SWITCH':
+      return {
+        capability,
+        events: device.getSwitchCapability(instanceId).getIsOnHistory(selector).then((history) => mapSegments(
           history,
           (event) => ({ type: 'switch-on', timestamp: event.start.toISOString() }),
           (event) => ({ type: 'switch-off', timestamp: event.end.toISOString(), durationSeconds: durationSeconds(event) })
-        )));
-        break;
-      }
+        ))
+      };
 
-      case 'APPLIANCE': {
-        promises.push(device.getApplianceCapability().getIsRunningHistory(selector).then((history) => mapSegments(
+    case 'APPLIANCE':
+      return {
+        capability,
+        events: device.getApplianceCapability(instanceId).getIsRunningHistory(selector).then((history) => mapSegments(
           history,
           (event) => ({ type: 'appliance-started', timestamp: event.start.toISOString() }),
           (event) => ({ type: 'appliance-finished', timestamp: event.end.toISOString(), durationSeconds: durationSeconds(event) })
-        )));
-        break;
-      }
+        ))
+      };
 
-      case 'ELECTRIC_VEHICLE': {
-        const ev = device.getElectricVehicleCapability();
+    case 'ELECTRIC_VEHICLE': {
+      const ev = device.getElectricVehicleCapability(instanceId);
 
-        promises.push(ev.getIsPreheatingHistory(selector).then((history) => mapSegments(
-          history,
-          (event) => ({ type: 'preheating-started', timestamp: event.start.toISOString() }),
-          (event) => ({ type: 'preheating-stopped', timestamp: event.end.toISOString(), durationSeconds: durationSeconds(event) })
-        )));
+      return {
+        capability,
+        events: Promise.all([
+          ev.getIsPreheatingHistory(selector).then((history) => mapSegments(
+            history,
+            (event) => ({ type: 'preheating-started', timestamp: event.start.toISOString() }),
+            (event) => ({ type: 'preheating-stopped', timestamp: event.end.toISOString(), durationSeconds: durationSeconds(event) })
+          )),
+          ev.getIsPrecoolingHistory(selector).then((history) => mapSegments(
+            history,
+            (event) => ({ type: 'precooling-started', timestamp: event.start.toISOString() }),
+            (event) => ({ type: 'precooling-stopped', timestamp: event.end.toISOString(), durationSeconds: durationSeconds(event) })
+          ))
+        ]).then((lists) => lists.flat())
+      };
+    }
 
-        promises.push(ev.getIsPrecoolingHistory(selector).then((history) => mapSegments(
-          history,
-          (event) => ({ type: 'precooling-started', timestamp: event.start.toISOString() }),
-          (event) => ({ type: 'precooling-stopped', timestamp: event.end.toISOString(), durationSeconds: durationSeconds(event) })
-        )));
-        break;
-      }
-
-      case 'HEAT_PUMP': {
-        promises.push(device.getHeatPumpCapability().getModeHistory(selector).then((history) => history.map((event) => ({
+    case 'HEAT_PUMP':
+      return {
+        capability,
+        events: device.getHeatPumpCapability(instanceId).getModeHistory(selector).then((history) => history.map((event) => ({
           type: 'heatpump-mode',
           timestamp: event.start.toISOString(),
           value: event.value
-        }))));
-        break;
-      }
-    }
-  }
+        })))
+      };
 
-  return Promise.all(promises);
+    default:
+      return null;
+  }
 }
 
 export function isWithinRange(timestamp: string, { since, until }: TimeRangeSelector): boolean {
@@ -177,13 +180,25 @@ export function isWithinRange(timestamp: string, { since, until }: TimeRangeSele
   return instant >= since && instant < until;
 }
 
-export async function getDeviceTimelineEvents(device: Device, selector: TimeRangeSelector): Promise<DeviceTimelineEventApiResponse[]> {
-  const events = await getCapabilityTimelineEvents(device, selector);
+export async function getDeviceTimelineEvents(device: Device, selector: TimeRangeSelector): Promise<CapabilityTimelineEventApiResponse[]> {
+  const eventLists = await Promise.all(device.getCapabilities().flatMap((capability) =>
+    device.getCapabilityInstances(capability).map(async (instance) => {
+      const source = getTimelineEventSource(device, capability, instance.id, selector);
 
-  return events.flat().filter((event) => isWithinRange(event.timestamp, selector));
+      if (source === null) {
+        return [];
+      }
+
+      const events = await source.events;
+
+      return events.map((event) => ({ ...event, capability: source.capability, instanceId: instance.id, instanceName: instance.name }));
+    })
+  ));
+
+  return eventLists.flat().filter((event) => isWithinRange(event.timestamp, selector));
 }
 
-export function mapLogToTimelineEvent(log: Log): LogTimelineEvent {
+export function mapLogToTimelineEvent(log: Log): LogTimelineEventApiResponse {
   return {
     type: 'log',
     timestamp: log.createdAt.toISOString(),

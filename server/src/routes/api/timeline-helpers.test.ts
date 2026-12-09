@@ -34,8 +34,8 @@ describe('getDeviceTimelineEvents', () => {
     });
 
     expect(await getDeviceTimelineEvents(device, selector)).toEqual([
-      { type: 'connectivity-online', timestamp: '2026-12-09T08:00:00.000Z' },
-      { type: 'connectivity-offline', timestamp: '2026-12-09T09:00:00.000Z' }
+      { type: 'connectivity-online', timestamp: '2026-12-09T08:00:00.000Z', capability: 'CONNECTIVITY', instanceId: null, instanceName: null },
+      { type: 'connectivity-offline', timestamp: '2026-12-09T09:00:00.000Z', capability: 'CONNECTIVITY', instanceId: null, instanceName: null }
     ]);
   });
 
@@ -47,21 +47,22 @@ describe('getDeviceTimelineEvents', () => {
     });
 
     expect(await getDeviceTimelineEvents(device, selector)).toEqual([
-      { type: 'lock-unlocked', timestamp: '2026-12-09T07:30:00.000Z' }
+      { type: 'lock-unlocked', timestamp: '2026-12-09T07:30:00.000Z', capability: 'LOCK', instanceId: null, instanceName: null }
     ]);
   });
 
-  it('attaches the recording of a motion event', async () => {
+  it('attaches the recording of a motion event, and the zone it came from', async () => {
     jest.mocked(Recording.findAll).mockResolvedValue([{ id: 7, eventId: 2 }] as never);
 
     const device = fakeDevice(['MOTION_SENSOR'], {
+      getCapabilityInstances: () => [{ id: 'zone-1', name: 'Hallway' }],
       getMotionSensorCapability: () => ({
         getHasMotionHistory: async () => [segment(2, '2026-12-09T10:00:00.000Z', null)]
       })
     });
 
     expect(await getDeviceTimelineEvents(device, selector)).toEqual([
-      { type: 'motion-start', timestamp: '2026-12-09T10:00:00.000Z', instanceId: null, instanceName: null, recordingId: 7 }
+      { type: 'motion-start', timestamp: '2026-12-09T10:00:00.000Z', recordingId: 7, capability: 'MOTION_SENSOR', instanceId: 'zone-1', instanceName: 'Hallway' }
     ]);
   });
 });
