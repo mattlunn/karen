@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router';
 import { Text } from '@mantine/core';
 import {
   faLightbulb,
@@ -23,7 +24,8 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import type { IconProp } from '@fortawesome/fontawesome-svg-core';
 import type { TimelineItem } from './timeline';
-import type { DeviceTimelineEventApiResponse, HouseTimelineEventApiResponse, LogSeverity } from '../../api/types';
+import type { FilterableTimelineEntry, TimelineSensor } from './filterable-timeline';
+import type { DeviceTimelineEventApiResponse, HouseTimelineEventApiResponse, LogSeverity, TimelineEventApiResponse } from '../../api/types';
 import { formatDuration } from '../../helpers/date';
 
 type LogEvent = Extract<DeviceTimelineEventApiResponse, { type: 'log' }>;
@@ -153,4 +155,78 @@ export function mapEventToTimelineItem(event: DeviceTimelineEventApiResponse | H
     case 'departure':
       return { icon: faPersonWalkingArrowRight, title: `${event.userHandle} left the house`, timestamp: event.timestamp };
   }
+}
+
+export const TIMELINE_KIND_LABELS = {
+  light: 'Lights',
+  switch: 'Switches',
+  motion: 'Motion',
+  button: 'Buttons',
+  contact: 'Doors & windows',
+  lock: 'Locks',
+  doorbell: 'Doorbell',
+  appliance: 'Appliances',
+  heating: 'Heat pump',
+  vehicle: 'Vehicle',
+  connectivity: 'Connectivity',
+  arming: 'Alarm arming',
+  activation: 'Alarm triggered',
+  presence: 'People',
+  log: 'Notifications',
+} as const;
+
+export type TimelineKind = keyof typeof TIMELINE_KIND_LABELS;
+
+const KIND_BY_TYPE: Record<TimelineEventApiResponse['type'], TimelineKind> = {
+  'light-on': 'light',
+  'light-off': 'light',
+  'switch-on': 'switch',
+  'switch-off': 'switch',
+  'motion-start': 'motion',
+  'motion-end': 'motion',
+  'button-press': 'button',
+  'contact-opened': 'contact',
+  'lock-locked': 'lock',
+  'lock-unlocked': 'lock',
+  'doorbell-ring': 'doorbell',
+  'appliance-started': 'appliance',
+  'appliance-finished': 'appliance',
+  'heatpump-mode': 'heating',
+  'preheating-started': 'vehicle',
+  'preheating-stopped': 'vehicle',
+  'precooling-started': 'vehicle',
+  'precooling-stopped': 'vehicle',
+  'connectivity-online': 'connectivity',
+  'connectivity-offline': 'connectivity',
+  'alarm-armed': 'arming',
+  'alarm-disarmed': 'arming',
+  'alarm-activated': 'activation',
+  'arrival': 'presence',
+  'departure': 'presence',
+  'log': 'log',
+};
+
+function sensorsOf(event: TimelineEventApiResponse): TimelineSensor[] {
+  if ((event.type === 'motion-start' || event.type === 'motion-end') && event.instanceId !== null) {
+    const [device] = event.devices;
+
+    return [{ key: `${device.id}:${event.instanceId}`, name: `${device.name} · ${event.instanceName}`, deviceId: device.id }];
+  }
+
+  return event.devices.map((device) => ({ key: `device:${device.id}`, name: device.name, deviceId: device.id }));
+}
+
+export function mapTimelineEventToEntry(event: TimelineEventApiResponse): FilterableTimelineEntry<TimelineKind> {
+  const source = event.devices.length === 0 ? undefined : event.devices.map((device, idx) => (
+    <React.Fragment key={device.id}>
+      {idx > 0 && ', '}
+      <Link to={`/device/${device.id}`}>{device.name}</Link>
+    </React.Fragment>
+  ));
+
+  return {
+    kind: KIND_BY_TYPE[event.type],
+    sensors: sensorsOf(event),
+    item: { ...mapEventToTimelineItem(event), source },
+  };
 }

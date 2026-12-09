@@ -72,16 +72,17 @@ export default function FilterableTimeline<K extends string>({
   dayHeaderOrder,
 }: FilterableTimelineProps<K>) {
   const allKinds = Object.keys(kindLabels) as K[];
+  const kindEntries = useMemo(() => entries.filter((entry) => entry.kind in kindLabels), [entries, kindLabels]);
 
   const sensorOptions = useMemo(() => {
     const sensors = new Map<string, TimelineSensor>();
 
-    for (const sensor of entries.flatMap((entry) => entry.sensors)) {
+    for (const sensor of kindEntries.flatMap((entry) => entry.sensors)) {
       sensors.set(sensor.key, sensor);
     }
 
     return [...sensors.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [entries]);
+  }, [kindEntries]);
 
   const [selectedKinds, setSelectedKinds] = useState<Set<K> | null>(() => initialKinds ? new Set(initialKinds) : null);
   const [selectedSensors, setSelectedSensors] = useState<Set<string> | null>(() => initialDeviceIds
@@ -89,11 +90,11 @@ export default function FilterableTimeline<K extends string>({
     : null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const filtered = useMemo(() => entries
+  const filtered = useMemo(() => kindEntries
     .filter((entry) => (selectedKinds === null || selectedKinds.has(entry.kind))
       && (selectedSensors === null || entry.sensors.length === 0 || entry.sensors.some((sensor) => selectedSensors.has(sensor.key))))
     .toSorted((a, b) => new Date(b.item.timestamp).getTime() - new Date(a.item.timestamp).getTime()),
-  [entries, selectedKinds, selectedSensors]);
+  [kindEntries, selectedKinds, selectedSensors]);
 
   const selectedKindCount = selectedKinds === null ? allKinds.length : selectedKinds.size;
   const selectedSensorCount = selectedSensors === null ? sensorOptions.length : selectedSensors.size;

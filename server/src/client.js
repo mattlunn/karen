@@ -21,6 +21,7 @@ import HeatingInsights from './components/pages/insights-heating';
 import EnergyInsights from './components/pages/insights-energy';
 import InsightsBins from './components/pages/insights-bins';
 import SecurityInsights from './components/pages/insights-security';
+import TimelinePage from './components/pages/timeline';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -61,6 +62,7 @@ const router = createBrowserRouter([
       { path: '/insights/energy', element: <EnergyInsights /> },
       { path: '/device/:id', element: <Device /> },
       { path: '/device', element: <Devices /> },
+      { path: '/timeline', element: <TimelinePage /> },
       { path: '/insights/bins', element: <InsightsBins /> },
       { path: '/insights/security', element: <SecurityInsights /> },
     ],
