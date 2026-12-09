@@ -3,6 +3,8 @@ import config from '../../config';
 import { DishwasherScheduledRun } from '../../models/capabilities';
 import dayjs from '../../dayjs';
 import logger from '../../logger';
+import nowAndSetCron from '../../helpers/now-and-set-cron';
+import { createBackgroundTransaction } from '../../helpers/newrelic';
 import { findCheapestWindow, startOfSlot, PriceSlot, SLOT_MINUTES } from '../../helpers/prices';
 import ApiClient, { ProgramOption } from './lib/client';
 import { getAccessToken } from './lib/auth';
@@ -11,6 +13,9 @@ const START_IN_RELATIVE = 'BSH.Common.Option.StartInRelative';
 const ECO_50 = 'Dishcare.Dishwasher.Program.Eco50';
 const OPERATION_STATE_READY = 'BSH.Common.EnumType.OperationState.Ready';
 const OPERATION_STATE_DELAYED_START = 'BSH.Common.EnumType.OperationState.DelayedStart';
+const EVENT_PRESENT_STATE_OFF = 'BSH.Common.EnumType.EventPresentState.Off';
+const RINSE_AID_LOW_EVENTS = ['Dishcare.Dishwasher.Event.RinseAidNearlyEmpty', 'Dishcare.Dishwasher.Event.RinseAidLack'];
+const SALT_LOW_EVENTS = ['Dishcare.Dishwasher.Event.SaltNearlyEmpty', 'Dishcare.Dishwasher.Event.SaltLack'];
 
 type StoredRun = {
   start: string;
@@ -55,6 +60,33 @@ function startInRelative(start: string, now: Date): ProgramOption {
   return { key: START_IN_RELATIVE, value: Math.max(0, dayjs(start).diff(now, 'second')), unit: 'seconds' };
 }
 
+// Confirmed only means the event was acknowledged in the app; the supply is still low.
+async function updateSupplyLevels(device: Device): Promise<void> {
+  const presentEventKeys = (await client.getEvents(device.providerId))
+    .filter(event => event.value !== EVENT_PRESENT_STATE_OFF)
+    .map(event => event.key);
+  const capability = device.getDishwasherCapability();
+
+  await Promise.all([
+    capability.setIsRinseAidLowState(RINSE_AID_LOW_EVENTS.some(key => presentEventKeys.includes(key))),
+    capability.setIsSaltLowState(SALT_LOW_EVENTS.some(key => presentEventKeys.includes(key))),
+  ]);
+}
+
+nowAndSetCron(createBackgroundTransaction('homeconnect:supply-levels', async () => {
+  for (const appliance of await client.getAppliances()) {
+    if (appliance.type !== 'Dishwasher' || !appliance.connected) {
+      continue;
+    }
+
+    const device = await Device.findByProviderId('homeconnect', appliance.haId);
+
+    if (device !== null) {
+      await updateSupplyLevels(device);
+    }
+  }
+}), '*/15 * * * *');
+
 Device.registerProvider('homeconnect', {
   getCapabilities(device) {
     return device.model === 'Dishwasher' ? ['DISHWASHER'] : [];
@@ -98,6 +130,13 @@ Device.registerProvider('homeconnect', {
         }
 
         await setPendingRun(device, run);
+
+        // The run is already scheduled, so stale supply levels shouldn't turn it into a failure.
+        try {
+          await updateSupplyLevels(device);
+        } catch (err) {
+          logger.error(err, 'Dishwasher: failed to refresh the rinse aid and salt levels');
+        }
 
         logger.info(`Dishwasher: scheduled Eco 50 for ${run.start} - ${run.end}, to finish by ${run.finishBy}`);
 

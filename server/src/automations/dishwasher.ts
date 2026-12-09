@@ -34,12 +34,20 @@ export default function ({ buttonName, dishwasherName, finishTimes }: z.infer<ty
       try {
         device = await Device.findByNameOrError(dishwasherName);
 
-        const run = await device.getDishwasherCapability().scheduleToFinishBy(finishByFor(finishTime, new Date()));
+        const dishwasher = device.getDishwasherCapability();
+        const run = await dishwasher.scheduleToFinishBy(finishByFor(finishTime, new Date()));
+        const [isRinseAidLow, isSaltLow] = await Promise.all([dishwasher.getIsRinseAidLow(), dishwasher.getIsSaltLow()]);
+        const lowSupplies = [isRinseAidLow && 'rinse aid', isSaltLow && 'salt'].filter(supply => supply !== false);
+        let message = `🍽️ Dishwasher starts at ${dayjs(run.start).format('HH:mm')}, done at ${dayjs(run.end).format('HH:mm')}.`;
+
+        if (lowSupplies.length > 0) {
+          message += ` Refill the ${lowSupplies.join(' and ')}.`;
+        }
 
         await Log.notify({
           severity: 'notice',
           devices: [device],
-          message: `🍽️ Dishwasher starts at ${dayjs(run.start).format('HH:mm')}, done at ${dayjs(run.end).format('HH:mm')}.`
+          message
         });
       } catch (err) {
         await Log.notify({

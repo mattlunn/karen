@@ -7,6 +7,11 @@ export type Appliance = {
   type: string;
 };
 
+export type ApplianceEvent = {
+  key: string;
+  value: string;
+};
+
 export type ProgramOption = {
   key: string;
   value: number | string | boolean;
@@ -58,6 +63,12 @@ export default class ApiClient {
     const data = await this.#request(`/homeappliances/${haId}/status/BSH.Common.Status.OperationState`) as { value: string };
 
     return data.value;
+  }
+
+  async getEvents(haId: string): Promise<ApplianceEvent[]> {
+    const data = await this.#request(`/homeappliances/${haId}/events`) as { events: ApplianceEvent[] };
+
+    return data.events;
   }
 
   async startProgram(haId: string, program: Program): Promise<void> {

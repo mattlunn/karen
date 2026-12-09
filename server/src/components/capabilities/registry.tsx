@@ -42,6 +42,8 @@ import {
   faSterlingSign,
   faRotate,
   faSoap,
+  faBottleDroplet,
+  faJar,
 } from '@fortawesome/free-solid-svg-icons';
 import { useQueryClient, QueryClient } from '@tanstack/react-query';
 import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../../api/types';
@@ -786,6 +788,18 @@ export const registry: CapabilityUIRegistry = {
         footer: cap.scheduledRun ? `done at ${dayjs(cap.scheduledRun.end).format('HH:mm')}` : undefined,
         iconColor: '#04A7F4',
         iconHighlighted: cap.scheduledRun !== null,
+      }),
+      createCapability(cap.isRinseAidLow, {
+        icon: faBottleDroplet,
+        title: 'Rinse Aid',
+        value: (e) => e.value ? 'LOW' : 'OK',
+        isIssue: (e) => e.value,
+      }),
+      createCapability(cap.isSaltLow, {
+        icon: faJar,
+        title: 'Salt',
+        value: (e) => e.value ? 'LOW' : 'OK',
+        isIssue: (e) => e.value,
       }),
     ],
   },

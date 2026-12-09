@@ -132,6 +132,8 @@ export type CapabilityApiResponseBase = {
 } | {
   type: 'DISHWASHER';
   scheduledRun: DishwasherScheduledRunApiResponse | null;
+  isRinseAidLow: BooleanStateApiResponse;
+  isSaltLow: BooleanStateApiResponse;
 } | {
   type: null;
 };
