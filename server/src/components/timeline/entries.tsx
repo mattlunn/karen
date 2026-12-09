@@ -177,6 +177,8 @@ export const TIMELINE_KIND_LABELS = {
 
 export type TimelineKind = keyof typeof TIMELINE_KIND_LABELS;
 
+export const ALL_TIMELINE_KINDS = Object.keys(TIMELINE_KIND_LABELS) as TimelineKind[];
+
 const KIND_BY_TYPE: Record<TimelineEventApiResponse['type'], TimelineKind> = {
   'light-on': 'light',
   'light-off': 'light',
@@ -216,7 +218,7 @@ function sensorsOf(event: TimelineEventApiResponse): TimelineSensor[] {
   return event.devices.map((device) => ({ key: `device:${device.id}`, name: device.name, deviceId: device.id }));
 }
 
-export function mapTimelineEventToEntry(event: TimelineEventApiResponse): FilterableTimelineEntry<TimelineKind> {
+export function mapTimelineEventToEntry(event: TimelineEventApiResponse): FilterableTimelineEntry {
   const source = event.devices.length === 0 ? undefined : event.devices.map((device, idx) => (
     <React.Fragment key={device.id}>
       {idx > 0 && ', '}

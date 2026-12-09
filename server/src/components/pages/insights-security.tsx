@@ -38,14 +38,14 @@ import dayjs from '../../dayjs';
 import PageLoader from '../page-loader';
 import Security from '../security';
 import FilterableTimeline from '../timeline/filterable-timeline';
-import { mapTimelineEventToEntry } from '../timeline/entries';
-import { TIMELINE_VIEWS, getKindLabels, getTimelineParams } from '../timeline/views';
+import { mapTimelineEventToEntry, TimelineKind } from '../timeline/entries';
 import type { AlarmMode, SecurityInsightsApiResponse, SilencingWindowOccurrenceApiResponse, TimelineApiResponse } from '../../api/types';
 import styles from './insights-security.module.css';
 
 const MODE_LABELS: Record<AlarmMode, string> = { OFF: 'Home', NIGHT: 'Night', AWAY: 'Away' };
 const MODE_COLORS: Record<AlarmMode, string> = { OFF: 'green', NIGHT: 'grape', AWAY: 'red' };
-const SECURITY_KIND_LABELS = getKindLabels(TIMELINE_VIEWS.security);
+const SECURITY_KINDS: TimelineKind[] = ['arming', 'activation', 'motion', 'lock', 'contact', 'doorbell', 'connectivity'];
+const SECURITY_DEVICE_CAPABILITIES = ['MOTION_SENSOR', 'CAMERA', 'CONTACT_SENSOR', 'LOCK', 'DOORBELL'];
 
 // Ticks the component every intervalMs, purely so time-relative UI (e.g. "is the alarm still
 // actively alerting") keeps itself up to date without requiring a full data refetch.
@@ -361,7 +361,7 @@ function TimelineCard({ data }: { data: TimelineApiResponse }) {
       <FilterableTimeline
         heading={<Title order={4}>Timeline</Title>}
         entries={entries}
-        kindLabels={SECURITY_KIND_LABELS}
+        kinds={SECURITY_KINDS}
         dayHeaderOrder={5}
       />
     </Card>
@@ -377,7 +377,7 @@ function RangeDependentSection() {
   }), [globalRange.since, globalRange.until]);
 
   const insights = useSecurityInsights(params);
-  const timeline = useTimeline(getTimelineParams(TIMELINE_VIEWS.security, globalRange));
+  const timeline = useTimeline({ ...params, deviceCapabilities: SECURITY_DEVICE_CAPABILITIES.join(',') });
 
   if (insights.isPending || timeline.isPending) {
     return <PageLoader />;

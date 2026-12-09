@@ -1,28 +1,23 @@
 import React, { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { Box, Group, SegmentedControl, Title } from '@mantine/core';
+import { Box, Group, Title } from '@mantine/core';
 import { useTimeline } from '../../hooks/queries/use-timeline';
 import { DateRangeProvider, DateRangeSelector, useDateRange } from '../date-range';
 import FilterableTimeline from '../timeline/filterable-timeline';
-import { mapTimelineEventToEntry } from '../timeline/entries';
-import { TIMELINE_VIEWS, TimelineViewName, getKindLabels, getTimelineParams } from '../timeline/views';
+import { ALL_TIMELINE_KINDS, mapTimelineEventToEntry } from '../timeline/entries';
 import PageLoader from '../page-loader';
 
-function isViewName(value: string | null): value is TimelineViewName {
-  return value !== null && value in TIMELINE_VIEWS;
-}
+const INITIAL_KINDS = ALL_TIMELINE_KINDS.filter((kind) => kind !== 'connectivity');
 
-function TimelineSection({ viewName, onViewChange, initialDeviceIds }: {
-  viewName: TimelineViewName;
-  onViewChange: (viewName: TimelineViewName) => void;
-  initialDeviceIds: number[] | undefined;
-}) {
-  const view = TIMELINE_VIEWS[viewName];
+function TimelineSection({ initialDeviceIds }: { initialDeviceIds: number[] | undefined }) {
   const { globalRange } = useDateRange();
 
-  const { data, isPending, isError, isPlaceholderData } = useTimeline(getTimelineParams(view, globalRange));
+  const { data, isPending, isError, isPlaceholderData } = useTimeline({
+    since: globalRange.since.toISOString(),
+    until: globalRange.until.toISOString(),
+  });
+
   const entries = useMemo(() => data?.events.map(mapTimelineEventToEntry) ?? [], [data]);
-  const kindLabels = useMemo(() => getKindLabels(view), [view]);
 
   if (isPending) {
     return <PageLoader />;
@@ -35,16 +30,9 @@ function TimelineSection({ viewName, onViewChange, initialDeviceIds }: {
   return (
     <Box style={{ opacity: isPlaceholderData ? 0.5 : 1 }}>
       <FilterableTimeline
-        heading={(
-          <SegmentedControl
-            value={viewName}
-            onChange={(value) => onViewChange(value as TimelineViewName)}
-            data={Object.entries(TIMELINE_VIEWS).map(([value, { label }]) => ({ value, label }))}
-          />
-        )}
         entries={entries}
-        kindLabels={kindLabels}
-        initialKinds={view.initialKinds}
+        kinds={ALL_TIMELINE_KINDS}
+        initialKinds={INITIAL_KINDS}
         initialDeviceIds={initialDeviceIds}
         dayHeaderOrder={4}
       />
@@ -53,9 +41,7 @@ function TimelineSection({ viewName, onViewChange, initialDeviceIds }: {
 }
 
 export default function TimelinePage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const viewParam = searchParams.get('view');
-  const viewName = isViewName(viewParam) ? viewParam : 'everything';
+  const [searchParams] = useSearchParams();
   const deviceParams = searchParams.getAll('device');
 
   return (
@@ -65,12 +51,7 @@ export default function TimelinePage() {
         <DateRangeSelector />
       </Group>
 
-      <TimelineSection
-        key={viewName}
-        viewName={viewName}
-        onViewChange={(view) => setSearchParams({ view })}
-        initialDeviceIds={deviceParams.length > 0 ? deviceParams.map(Number) : undefined}
-      />
+      <TimelineSection initialDeviceIds={deviceParams.length > 0 ? deviceParams.map(Number) : undefined} />
     </DateRangeProvider>
   );
 }

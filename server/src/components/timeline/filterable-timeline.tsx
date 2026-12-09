@@ -1,6 +1,7 @@
 import React, { ReactNode, useMemo, useState } from 'react';
 import { Button, Checkbox, Group, Menu, Text, TitleOrder } from '@mantine/core';
 import Timeline, { TimelineItem } from './timeline';
+import { TIMELINE_KIND_LABELS, TimelineKind } from './entries';
 
 const PAGE_SIZE = 300;
 
@@ -11,17 +12,17 @@ export type TimelineSensor = {
   deviceId: number;
 };
 
-export type FilterableTimelineEntry<K extends string> = {
-  kind: K;
+export type FilterableTimelineEntry = {
+  kind: TimelineKind;
   sensors: TimelineSensor[];
   item: TimelineItem;
 };
 
-type FilterableTimelineProps<K extends string> = {
-  heading: ReactNode;
-  entries: FilterableTimelineEntry<K>[];
-  kindLabels: Record<K, string>;
-  initialKinds?: K[];
+type FilterableTimelineProps = {
+  heading?: ReactNode;
+  entries: FilterableTimelineEntry[];
+  kinds: TimelineKind[];
+  initialKinds?: TimelineKind[];
   initialDeviceIds?: number[];
   dayHeaderOrder?: TitleOrder;
 };
@@ -63,16 +64,15 @@ function FilterMenu<T extends string>({ label, options, isSelected, onToggle }: 
   );
 }
 
-export default function FilterableTimeline<K extends string>({
+export default function FilterableTimeline({
   heading,
   entries,
-  kindLabels,
+  kinds,
   initialKinds,
   initialDeviceIds,
   dayHeaderOrder,
-}: FilterableTimelineProps<K>) {
-  const allKinds = Object.keys(kindLabels) as K[];
-  const kindEntries = useMemo(() => entries.filter((entry) => entry.kind in kindLabels), [entries, kindLabels]);
+}: FilterableTimelineProps) {
+  const kindEntries = useMemo(() => entries.filter((entry) => kinds.includes(entry.kind)), [entries, kinds]);
 
   const sensorOptions = useMemo(() => {
     const sensors = new Map<string, TimelineSensor>();
@@ -84,7 +84,7 @@ export default function FilterableTimeline<K extends string>({
     return [...sensors.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [kindEntries]);
 
-  const [selectedKinds, setSelectedKinds] = useState<Set<K> | null>(() => initialKinds ? new Set(initialKinds) : null);
+  const [selectedKinds, setSelectedKinds] = useState<Set<TimelineKind> | null>(() => initialKinds ? new Set(initialKinds) : null);
   const [selectedSensors, setSelectedSensors] = useState<Set<string> | null>(() => initialDeviceIds
     ? new Set(sensorOptions.filter((sensor) => initialDeviceIds.includes(sensor.deviceId)).map((sensor) => sensor.key))
     : null);
@@ -96,20 +96,20 @@ export default function FilterableTimeline<K extends string>({
     .toSorted((a, b) => new Date(b.item.timestamp).getTime() - new Date(a.item.timestamp).getTime()),
   [kindEntries, selectedKinds, selectedSensors]);
 
-  const selectedKindCount = selectedKinds === null ? allKinds.length : selectedKinds.size;
+  const selectedKindCount = selectedKinds === null ? kinds.length : selectedKinds.size;
   const selectedSensorCount = selectedSensors === null ? sensorOptions.length : selectedSensors.size;
 
   return (
     <>
-      <Group justify="space-between" mb="md" wrap="wrap">
+      <Group justify={heading ? 'space-between' : 'flex-end'} mb="md" wrap="wrap">
         {heading}
 
         <Group gap="xs">
           <FilterMenu
-            label={`${selectedKindCount}/${allKinds.length} types`}
-            options={allKinds.map((kind) => ({ value: kind, name: kindLabels[kind] }))}
+            label={`${selectedKindCount}/${kinds.length} types`}
+            options={kinds.map((kind) => ({ value: kind, name: TIMELINE_KIND_LABELS[kind] }))}
             isSelected={(kind) => selectedKinds === null || selectedKinds.has(kind)}
-            onToggle={(kind) => setSelectedKinds(toggle(selectedKinds, allKinds, kind))}
+            onToggle={(kind) => setSelectedKinds(toggle(selectedKinds, kinds, kind))}
           />
 
           <FilterMenu
