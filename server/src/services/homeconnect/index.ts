@@ -6,7 +6,7 @@ import logger from '../../logger';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 import { findCheapestWindow, startOfSlot, PriceSlot, SLOT_MINUTES } from '../../helpers/prices';
 import ApiClient, { ProgramOption } from './lib/client';
-import { EventStreamMessage } from './lib/event-stream';
+import { ApplianceEvent, EventStreamMessage } from './lib/event-stream';
 import { getAccessToken } from './lib/auth';
 
 const START_IN_RELATIVE = 'BSH.Common.Option.StartInRelative';
@@ -14,8 +14,8 @@ const ECO_50 = 'Dishcare.Dishwasher.Program.Eco50';
 const OPERATION_STATE_READY = 'BSH.Common.EnumType.OperationState.Ready';
 const OPERATION_STATE_DELAYED_START = 'BSH.Common.EnumType.OperationState.DelayedStart';
 const EVENT_PRESENT_STATE_OFF = 'BSH.Common.EnumType.EventPresentState.Off';
-const RINSE_AID_LOW_EVENTS = ['Dishcare.Dishwasher.Event.RinseAidNearlyEmpty', 'Dishcare.Dishwasher.Event.RinseAidLack'];
-const SALT_LOW_EVENTS = ['Dishcare.Dishwasher.Event.SaltNearlyEmpty', 'Dishcare.Dishwasher.Event.SaltLack'];
+const SALT_NEARLY_EMPTY = 'Dishcare.Dishwasher.Event.SaltNearlyEmpty';
+const RINSE_AID_NEARLY_EMPTY = 'Dishcare.Dishwasher.Event.RinseAidNearlyEmpty';
 const EVENT_STREAM_MIN_RETRY_SECONDS = 10;
 const EVENT_STREAM_MAX_RETRY_SECONDS = 60 * 60;
 
@@ -63,41 +63,39 @@ function startInRelative(start: string, now: Date): ProgramOption {
 }
 
 // Confirmed only means the event was acknowledged in the app; the supply is still low.
-async function updateSupplyLevels(device: Device): Promise<void> {
-  const presentEventKeys = (await client.getEvents(device.providerId))
-    .filter(event => event.value !== EVENT_PRESENT_STATE_OFF)
-    .map(event => event.key);
-  const capability = device.getDishwasherCapability();
-
-  await Promise.all([
-    capability.setIsRinseAidLowState(RINSE_AID_LOW_EVENTS.some(key => presentEventKeys.includes(key))),
-    capability.setIsSaltLowState(SALT_LOW_EVENTS.some(key => presentEventKeys.includes(key))),
-  ]);
+function isPresent(event: ApplianceEvent): boolean {
+  return event.value !== EVENT_PRESENT_STATE_OFF;
 }
 
-async function refreshAppliance(haId: string): Promise<void> {
-  const device = await Device.findByProviderId('homeconnect', haId);
-
-  if (device?.model === 'Dishwasher') {
-    await updateSupplyLevels(device);
-  }
-}
-
-const refreshStreamedAppliance = createBackgroundTransaction('homeconnect:refresh-appliance', refreshAppliance);
-
-// Events raised while the stream was down are never replayed, so every connect starts from the appliances' current state.
-const refreshConnectedAppliances = createBackgroundTransaction('homeconnect:refresh-connected-appliances', async () => {
+// Events raised while the stream was down are never replayed, so every connect starts from the dishwashers' current state.
+const refreshSupplyLevels = createBackgroundTransaction('homeconnect:refresh-supply-levels', async () => {
   for (const appliance of await client.getAppliances()) {
-    if (appliance.connected) {
-      await refreshAppliance(appliance.haId);
+    const device = await Device.findByProviderId('homeconnect', appliance.haId);
+
+    if (device?.model !== 'Dishwasher' || !appliance.connected) {
+      continue;
     }
+
+    const presentEventKeys = (await client.getEvents(appliance.haId)).filter(isPresent).map(event => event.key);
+    const dishwasher = device.getDishwasherCapability();
+
+    await dishwasher.setIsSaltLowState(presentEventKeys.includes(SALT_NEARLY_EMPTY));
+    await dishwasher.setIsRinseAidLowState(presentEventKeys.includes(RINSE_AID_NEARLY_EMPTY));
   }
 });
 
-function needsRefresh(message: EventStreamMessage): boolean {
-  return message.type === 'CONNECTED'
-    || message.type === 'PAIRED'
-    || message.items.some(item => RINSE_AID_LOW_EVENTS.includes(item.key) || SALT_LOW_EVENTS.includes(item.key));
+async function handleEventStreamMessage(message: EventStreamMessage): Promise<void> {
+  for (const event of message.items) {
+    switch (event.key) {
+      case SALT_NEARLY_EMPTY:
+        await (await Device.findByProviderIdOrError('homeconnect', message.haId)).getDishwasherCapability().setIsSaltLowState(isPresent(event));
+        break;
+
+      case RINSE_AID_NEARLY_EMPTY:
+        await (await Device.findByProviderIdOrError('homeconnect', message.haId)).getDishwasherCapability().setIsRinseAidLowState(isPresent(event));
+        break;
+    }
+  }
 }
 
 async function monitorEventStream(): Promise<void> {
@@ -107,14 +105,16 @@ async function monitorEventStream(): Promise<void> {
     try {
       const messages = await client.openEventStream();
 
-      // Both are logged by their background transaction, and shouldn't drop the stream.
-      await refreshConnectedAppliances().catch(() => {});
+      // Already logged by its background transaction, and shouldn't drop the stream.
+      await refreshSupplyLevels().catch(() => {});
 
       for await (const message of messages) {
         retrySeconds = EVENT_STREAM_MIN_RETRY_SECONDS;
 
-        if (needsRefresh(message)) {
-          await refreshStreamedAppliance(message.haId).catch(() => {});
+        try {
+          await handleEventStreamMessage(message);
+        } catch (err) {
+          logger.error(err, `Home Connect: failed to handle a ${message.type} message`);
         }
       }
 
