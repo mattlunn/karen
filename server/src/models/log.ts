@@ -78,10 +78,7 @@ export class Log extends Model<InferAttributes<Log>, InferCreationAttributes<Log
           [Op.lt]: until
         }
       },
-      include: [
-        { model: Device, attributes: ['id', 'name'], through: { attributes: [] } },
-        { model: User, attributes: ['handle'] }
-      ],
+      include: [Device, User],
       order: [['createdAt', 'ASC']]
     });
   }

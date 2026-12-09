@@ -28,7 +28,7 @@ async function getArmingTimelineEvents(selector: TimeRangeSelector): Promise<Tim
     Arming.findAll({ where: { [Op.or]: [inRange('start', selector), inRange('end', selector)] } }),
     AlarmActivation.findAll({
       where: inRange('startedAt', selector),
-      include: [{ model: Device, as: 'triggeringDevice', attributes: ['id', 'name'] }]
+      include: [{ model: Device, as: 'triggeringDevice' }]
     })
   ]);
 
@@ -54,10 +54,9 @@ async function getArmingTimelineEvents(selector: TimeRangeSelector): Promise<Tim
 }
 
 async function getPresenceTimelineEvents(selector: TimeRangeSelector): Promise<TimelineEventApiResponse[]> {
-  const include = [{ model: User, attributes: ['handle'] }];
   const [arrivals, departures] = await Promise.all([
-    Stay.findAll({ where: { ...inRange('arrival', selector), userId: { [Op.not]: null } }, include }),
-    Stay.findAll({ where: { ...inRange('departure', selector), userId: { [Op.not]: null } }, include })
+    Stay.findAll({ where: { ...inRange('arrival', selector), userId: { [Op.not]: null } }, include: [User] }),
+    Stay.findAll({ where: { ...inRange('departure', selector), userId: { [Op.not]: null } }, include: [User] })
   ]);
 
   return [
