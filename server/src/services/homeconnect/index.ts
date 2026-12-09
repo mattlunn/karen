@@ -3,6 +3,7 @@ import config from '../../config';
 import { DishwasherScheduledRun } from '../../models/capabilities';
 import dayjs from '../../dayjs';
 import logger from '../../logger';
+import sleep from '../../helpers/sleep';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 import { findCheapestWindow, startOfSlot, PriceSlot, SLOT_MINUTES } from '../../helpers/prices';
 import ApiClient, { ProgramOption } from './lib/client';
@@ -123,7 +124,7 @@ async function monitorEventStream(): Promise<void> {
       logger.error(err, `Home Connect: event stream failed, reconnecting in ${retrySeconds}s`);
     }
 
-    await new Promise(resolve => setTimeout(resolve, retrySeconds * 1000));
+    await sleep(retrySeconds * 1000);
 
     retrySeconds = Math.min(retrySeconds * 2, EVENT_STREAM_MAX_RETRY_SECONDS);
   }
