@@ -72,7 +72,7 @@ const refreshSupplyLevels = createBackgroundTransaction('homeconnect:refresh-sup
       continue;
     }
 
-    const presentEventKeys = (await client.getEvents(appliance.haId)).filter(event => event.value === EVENT_PRESENT_STATE_PRESENT).map(event => event.key);
+    const presentEventKeys = (await client.getCurrentEvents(appliance.haId)).filter(event => event.value === EVENT_PRESENT_STATE_PRESENT).map(event => event.key);
     const dishwasher = device.getDishwasherCapability();
 
     await dishwasher.setIsSaltLowState(presentEventKeys.includes(SALT_NEARLY_EMPTY));

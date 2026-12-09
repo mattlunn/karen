@@ -64,7 +64,7 @@ export default class ApiClient {
     return data.value;
   }
 
-  async getEvents(haId: string): Promise<ApplianceEvent[]> {
+  async getCurrentEvents(haId: string): Promise<ApplianceEvent[]> {
     const data = await this.#request(`/homeappliances/${haId}/events`) as { events: ApplianceEvent[] };
 
     return data.events;
