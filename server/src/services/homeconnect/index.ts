@@ -3,8 +3,6 @@ import config from '../../config';
 import { DishwasherScheduledRun } from '../../models/capabilities';
 import dayjs from '../../dayjs';
 import logger from '../../logger';
-import nowAndSetCron from '../../helpers/now-and-set-cron';
-import { createBackgroundTransaction } from '../../helpers/newrelic';
 import { findCheapestWindow, startOfSlot, PriceSlot, SLOT_MINUTES } from '../../helpers/prices';
 import ApiClient, { ProgramOption } from './lib/client';
 import { getAccessToken } from './lib/auth';
@@ -73,20 +71,6 @@ async function updateSupplyLevels(device: Device): Promise<void> {
   ]);
 }
 
-nowAndSetCron(createBackgroundTransaction('homeconnect:supply-levels', async () => {
-  for (const appliance of await client.getAppliances()) {
-    if (appliance.type !== 'Dishwasher' || !appliance.connected) {
-      continue;
-    }
-
-    const device = await Device.findByProviderId('homeconnect', appliance.haId);
-
-    if (device !== null) {
-      await updateSupplyLevels(device);
-    }
-  }
-}), '*/15 * * * *');
-
 Device.registerProvider('homeconnect', {
   getCapabilities(device) {
     return device.model === 'Dishwasher' ? ['DISHWASHER'] : [];
@@ -131,13 +115,6 @@ Device.registerProvider('homeconnect', {
 
         await setPendingRun(device, run);
 
-        // The run is already scheduled, so stale supply levels shouldn't turn it into a failure.
-        try {
-          await updateSupplyLevels(device);
-        } catch (err) {
-          logger.error(err, 'Dishwasher: failed to refresh the rinse aid and salt levels');
-        }
-
         logger.info(`Dishwasher: scheduled Eco 50 for ${run.start} - ${run.end}, to finish by ${run.finishBy}`);
 
         return toScheduledRun(run);
@@ -161,6 +138,10 @@ Device.registerProvider('homeconnect', {
       device.model = appliance.type;
 
       await device.save();
+
+      if (appliance.connected) {
+        await updateSupplyLevels(device);
+      }
     }
   }
 });
