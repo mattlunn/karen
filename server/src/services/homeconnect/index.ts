@@ -3,14 +3,22 @@ import config from '../../config';
 import { DishwasherScheduledRun } from '../../models/capabilities';
 import dayjs from '../../dayjs';
 import logger from '../../logger';
+import sleep from '../../helpers/sleep';
+import { createBackgroundTransaction } from '../../helpers/newrelic';
 import { findCheapestWindow, startOfSlot, PriceSlot, SLOT_MINUTES } from '../../helpers/prices';
 import ApiClient, { ProgramOption } from './lib/client';
+import { EventStreamMessage } from './lib/event-stream';
 import { getAccessToken } from './lib/auth';
 
 const START_IN_RELATIVE = 'BSH.Common.Option.StartInRelative';
 const ECO_50 = 'Dishcare.Dishwasher.Program.Eco50';
 const OPERATION_STATE_READY = 'BSH.Common.EnumType.OperationState.Ready';
 const OPERATION_STATE_DELAYED_START = 'BSH.Common.EnumType.OperationState.DelayedStart';
+const EVENT_PRESENT_STATE_PRESENT = 'BSH.Common.EnumType.EventPresentState.Present';
+const SALT_NEARLY_EMPTY = 'Dishcare.Dishwasher.Event.SaltNearlyEmpty';
+const RINSE_AID_NEARLY_EMPTY = 'Dishcare.Dishwasher.Event.RinseAidNearlyEmpty';
+const EVENT_STREAM_MIN_RETRY_SECONDS = 10;
+const EVENT_STREAM_MAX_RETRY_SECONDS = 60 * 60;
 
 type StoredRun = {
   start: string;
@@ -54,6 +62,70 @@ async function getForwardSlots(until: Date): Promise<PriceSlot[]> {
 function startInRelative(start: string, now: Date): ProgramOption {
   return { key: START_IN_RELATIVE, value: Math.max(0, dayjs(start).diff(now, 'second')), unit: 'seconds' };
 }
+
+// Events raised while the stream was down are never replayed, so every connect starts from the dishwashers' current state.
+const refreshSupplyLevels = createBackgroundTransaction('homeconnect:refresh-supply-levels', async () => {
+  for (const appliance of await client.getAppliances()) {
+    const device = await Device.findByProviderId('homeconnect', appliance.haId);
+
+    if (device?.model !== 'Dishwasher' || !appliance.connected) {
+      continue;
+    }
+
+    const presentEventKeys = (await client.getCurrentEvents(appliance.haId)).filter(event => event.value === EVENT_PRESENT_STATE_PRESENT).map(event => event.key);
+    const dishwasher = device.getDishwasherCapability();
+
+    await dishwasher.setIsSaltLowState(presentEventKeys.includes(SALT_NEARLY_EMPTY));
+    await dishwasher.setIsRinseAidLowState(presentEventKeys.includes(RINSE_AID_NEARLY_EMPTY));
+  }
+});
+
+async function handleEventStreamMessage(message: EventStreamMessage): Promise<void> {
+  for (const event of message.items) {
+    switch (event.key) {
+      case SALT_NEARLY_EMPTY:
+        await (await Device.findByProviderIdOrError('homeconnect', message.haId)).getDishwasherCapability().setIsSaltLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
+        break;
+
+      case RINSE_AID_NEARLY_EMPTY:
+        await (await Device.findByProviderIdOrError('homeconnect', message.haId)).getDishwasherCapability().setIsRinseAidLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
+        break;
+    }
+  }
+}
+
+async function monitorEventStream(): Promise<void> {
+  let retrySeconds = EVENT_STREAM_MIN_RETRY_SECONDS;
+
+  for (;;) {
+    try {
+      const messages = await client.openEventStream();
+
+      // Already logged by its background transaction, and shouldn't drop the stream.
+      await refreshSupplyLevels().catch(() => {});
+
+      for await (const message of messages) {
+        retrySeconds = EVENT_STREAM_MIN_RETRY_SECONDS;
+
+        try {
+          await handleEventStreamMessage(message);
+        } catch (err) {
+          logger.error(err, `Home Connect: failed to handle a ${message.type} message`);
+        }
+      }
+
+      logger.info(`Home Connect: event stream closed, reconnecting in ${retrySeconds}s`);
+    } catch (err) {
+      logger.error(err, `Home Connect: event stream failed, reconnecting in ${retrySeconds}s`);
+    }
+
+    await sleep(retrySeconds * 1000);
+
+    retrySeconds = Math.min(retrySeconds * 2, EVENT_STREAM_MAX_RETRY_SECONDS);
+  }
+}
+
+monitorEventStream();
 
 Device.registerProvider('homeconnect', {
   getCapabilities(device) {

@@ -554,5 +554,18 @@
 }, {
   "name": "Dishwasher",
   "capabilityModelClassName": "DishwasherBase",
-  "properties": []
+  "properties": [
+    {
+      "name": "IsRinseAidLow",
+      "isWriteable": false,
+      "type": "boolean",
+      "eventName": "rinse_aid_low"
+    },
+    {
+      "name": "IsSaltLow",
+      "isWriteable": false,
+      "type": "boolean",
+      "eventName": "salt_low"
+    }
+  ]
 }]

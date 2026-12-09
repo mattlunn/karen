@@ -399,16 +399,19 @@ export async function getCapabilityData(device: Device, capability: string, inst
     }
 
     case 'DISHWASHER': {
-      const run = device.getDishwasherCapability(instanceId).getScheduledRun();
+      const dishwasher = device.getDishwasherCapability(instanceId);
+      const run = dishwasher.getScheduledRun();
 
-      return {
+      return awaitPromises({
         type: 'DISHWASHER' as const,
         scheduledRun: run && {
           start: run.start.toISOString(),
           end: run.end.toISOString(),
           finishBy: run.finishBy.toISOString(),
-        }
-      };
+        },
+        isRinseAidLow: mapBooleanState(dishwasher.getIsRinseAidLowEvent(), device),
+        isSaltLow: mapBooleanState(dishwasher.getIsSaltLowEvent(), device)
+      });
     }
 
     default:
