@@ -2,15 +2,14 @@ import { Request, Response } from 'express';
 import { Device, Log, Arming, AlarmActivation, Stay, User, Op } from '../../models';
 import { Capability } from '../../models/capabilities';
 import { TimeRangeSelector } from '../../models/capabilities/helpers';
-import { TimelineApiResponse, TimelineDeviceRef, TimelineEventApiResponse } from '../../api/types';
+import { TimelineApiResponse, TimelineDevice, TimelineEventApiResponse } from '../../api/types';
 import { getDeviceTimelineEvents, isWithinRange, mapLogToTimelineEvent, sortByTimestamp } from './timeline-helpers';
-import logger from '../../logger';
 
 function inRange(column: string, { since, until }: TimeRangeSelector) {
   return { [column]: { [Op.gte]: since, [Op.lt]: until } };
 }
 
-function toDeviceRef(device: Device): TimelineDeviceRef {
+function toTimelineDevice(device: Device): TimelineDevice {
   return { id: device.id, name: device.name };
 }
 
@@ -18,7 +17,7 @@ async function getDevicesTimelineEvents(devices: Device[], selector: TimeRangeSe
   const eventLists = await Promise.all(devices.map(async (device) => {
     const events = await getDeviceTimelineEvents(device, selector);
 
-    return events.map((event) => ({ ...event, devices: [toDeviceRef(device)] }));
+    return events.map((event) => ({ ...event, devices: [toTimelineDevice(device)] }));
   }));
 
   return eventLists.flat();
@@ -47,7 +46,7 @@ async function getArmingTimelineEvents(selector: TimeRangeSelector): Promise<Tim
     events.push({
       type: 'alarm-activated',
       timestamp: activation.startedAt.toISOString(),
-      devices: activation.triggeringDevice ? [toDeviceRef(activation.triggeringDevice)] : []
+      devices: activation.triggeringDevice ? [toTimelineDevice(activation.triggeringDevice)] : []
     });
   }
 
@@ -70,20 +69,7 @@ async function getPresenceTimelineEvents(selector: TimeRangeSelector): Promise<T
 async function getLogTimelineEvents(selector: TimeRangeSelector): Promise<TimelineEventApiResponse[]> {
   const logs = await Log.findInRange(selector);
 
-  return logs.map((log) => ({ ...mapLogToTimelineEvent(log), devices: (log.devices ?? []).map(toDeviceRef) }));
-}
-
-function findDevicesWithAnyCapability(devices: Device[], capabilities: Capability[] | null): Device[] {
-  return devices.filter((device) => {
-    try {
-      const deviceCapabilities = device.getCapabilities();
-
-      return capabilities === null || deviceCapabilities.some((capability) => capabilities.includes(capability));
-    } catch (e) {
-      logger.error(e, `Leaving ${device.provider} device with ID ${device.id} (${device.name}) off the timeline`);
-      return false;
-    }
-  });
+  return logs.map((log) => ({ ...mapLogToTimelineEvent(log), devices: (log.devices ?? []).map(toTimelineDevice) }));
 }
 
 export default async function (req: Request, res: Response) {
@@ -96,7 +82,9 @@ export default async function (req: Request, res: Response) {
     ? req.query.deviceCapabilities.split(',') as Capability[]
     : null;
 
-  const devices = findDevicesWithAnyCapability(await Device.findAll(), deviceCapabilities);
+  const devices = (await Device.findAll()).filter((device) =>
+    deviceCapabilities === null || device.getCapabilities().some((capability) => deviceCapabilities.includes(capability))
+  );
   const deviceIds = new Set(devices.map((device) => device.id));
 
   const eventLists = await Promise.all([

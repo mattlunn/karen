@@ -325,13 +325,13 @@ export type HouseTimelineEventApiResponse = {
   userHandle: string;
 };
 
-export type TimelineDeviceRef = {
+export type TimelineDevice = {
   id: number;
   name: string;
 };
 
 export type TimelineEventApiResponse = (DeviceTimelineEventApiResponse | HouseTimelineEventApiResponse) & {
-  devices: TimelineDeviceRef[];
+  devices: TimelineDevice[];
 };
 
 export type TimelineApiResponse = {
