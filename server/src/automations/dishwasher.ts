@@ -41,7 +41,7 @@ export default function ({ buttonName, dishwasherName, finishTimes }: z.infer<ty
         let message = `🍽️ Dishwasher starts at ${dayjs(run.start).format('HH:mm')}, done at ${dayjs(run.end).format('HH:mm')}.`;
 
         if (lowSupplies.length > 0) {
-          message += ` The ${lowSupplies.join(' and ')} ${lowSupplies.length > 1 ? 'are' : 'is'} low.`;
+          message = `⚠️ ${message} The ${lowSupplies.join(' and ')} ${lowSupplies.length > 1 ? 'are' : 'is'} low.`;
         }
 
         await Log.notify({
