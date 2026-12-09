@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Link } from 'react-router';
-import { Anchor, Checkbox, Group, Title } from '@mantine/core';
+import { Checkbox, Group, Title } from '@mantine/core';
 import { useDeviceTimeline } from '../hooks/queries/use-device-timeline';
 import { useDateRange, DateRangeSelector } from './date-range';
 import { DateRange, DateRangePreset } from './date-range/types';
@@ -50,10 +49,7 @@ export function DeviceTimeline({ deviceId }: DeviceTimelineProps) {
   return (
     <div className="timeline-section">
       <Group justify="space-between" className="device-graph__controls" mt="lg">
-        <Group gap="sm" align="baseline">
-          <Title order={3}>Timeline</Title>
-          <Anchor component={Link} to={`/timeline?device=${deviceId}`} size="sm">Open in Timeline</Anchor>
-        </Group>
+        <Title order={3}>Timeline</Title>
         <Group justify="flex-end" className="timeline-section__controls">
           {!usePageRange && localRange && (
             <DateRangeSelector

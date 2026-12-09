@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import { useSearchParams } from 'react-router';
 import { Box, Group, Title } from '@mantine/core';
 import { useTimeline } from '../../hooks/queries/use-timeline';
 import { DateRangeProvider, DateRangeSelector, useDateRange } from '../date-range';
@@ -9,7 +8,7 @@ import PageLoader from '../page-loader';
 
 const INITIAL_KINDS = ALL_TIMELINE_KINDS.filter((kind) => kind !== 'connectivity');
 
-function TimelineSection({ initialDeviceIds }: { initialDeviceIds: number[] | undefined }) {
+function TimelineSection() {
   const { globalRange } = useDateRange();
 
   const { data, isPending, isError, isPlaceholderData } = useTimeline({
@@ -33,7 +32,6 @@ function TimelineSection({ initialDeviceIds }: { initialDeviceIds: number[] | un
         entries={entries}
         kinds={ALL_TIMELINE_KINDS}
         initialKinds={INITIAL_KINDS}
-        initialDeviceIds={initialDeviceIds}
         dayHeaderOrder={4}
       />
     </Box>
@@ -41,9 +39,6 @@ function TimelineSection({ initialDeviceIds }: { initialDeviceIds: number[] | un
 }
 
 export default function TimelinePage() {
-  const [searchParams] = useSearchParams();
-  const deviceParams = searchParams.getAll('device');
-
   return (
     <DateRangeProvider defaultPreset="today">
       <Group justify="space-between" mb="md" wrap="wrap">
@@ -51,7 +46,7 @@ export default function TimelinePage() {
         <DateRangeSelector />
       </Group>
 
-      <TimelineSection initialDeviceIds={deviceParams.length > 0 ? deviceParams.map(Number) : undefined} />
+      <TimelineSection />
     </DateRangeProvider>
   );
 }

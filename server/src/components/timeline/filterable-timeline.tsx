@@ -9,7 +9,6 @@ const PAGE_SIZE = 300;
 export type TimelineSensor = {
   key: string;
   name: string;
-  deviceId: number;
 };
 
 export type FilterableTimelineEntry = {
@@ -23,7 +22,6 @@ type FilterableTimelineProps = {
   entries: FilterableTimelineEntry[];
   kinds: TimelineKind[];
   initialKinds?: TimelineKind[];
-  initialDeviceIds?: number[];
   dayHeaderOrder?: TitleOrder;
 };
 
@@ -69,7 +67,6 @@ export default function FilterableTimeline({
   entries,
   kinds,
   initialKinds,
-  initialDeviceIds,
   dayHeaderOrder,
 }: FilterableTimelineProps) {
   const kindEntries = useMemo(() => entries.filter((entry) => kinds.includes(entry.kind)), [entries, kinds]);
@@ -85,9 +82,7 @@ export default function FilterableTimeline({
   }, [kindEntries]);
 
   const [selectedKinds, setSelectedKinds] = useState<Set<TimelineKind> | null>(() => initialKinds ? new Set(initialKinds) : null);
-  const [selectedSensors, setSelectedSensors] = useState<Set<string> | null>(() => initialDeviceIds
-    ? new Set(sensorOptions.filter((sensor) => initialDeviceIds.includes(sensor.deviceId)).map((sensor) => sensor.key))
-    : null);
+  const [selectedSensors, setSelectedSensors] = useState<Set<string> | null>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const filtered = useMemo(() => kindEntries

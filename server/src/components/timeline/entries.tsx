@@ -212,10 +212,10 @@ function sensorsOf(event: TimelineEventApiResponse): TimelineSensor[] {
   if ((event.type === 'motion-start' || event.type === 'motion-end') && event.instanceId !== null) {
     const [device] = event.devices;
 
-    return [{ key: `${device.id}:${event.instanceId}`, name: `${device.name} · ${event.instanceName}`, deviceId: device.id }];
+    return [{ key: `${device.id}:${event.instanceId}`, name: `${device.name} · ${event.instanceName}` }];
   }
 
-  return event.devices.map((device) => ({ key: `device:${device.id}`, name: device.name, deviceId: device.id }));
+  return event.devices.map((device) => ({ key: `device:${device.id}`, name: device.name }));
 }
 
 export function mapTimelineEventToEntry(event: TimelineEventApiResponse): FilterableTimelineEntry {
