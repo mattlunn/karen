@@ -27,7 +27,7 @@ export function normalise(text: string): string {
     .replace(/[.,!?]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/^(?:please |can you |could you )+/, '')
+    .replace(/^(?:alexa |please |can you |could you )+/, '')
     .replace(/ please$/, '');
 }
 
@@ -106,7 +106,7 @@ function parseTimer(text: string): Intent | null {
     return { type: 'cancel_timers' };
   }
 
-  if (/how (?:long|much time)(?: is| have i got)? left|how long on the timer/.test(text)) {
+  if (/how (?:long|much time)(?:'s| is| have i got)? left|how long on the timer/.test(text)) {
     return { type: 'timers_remaining' };
   }
 

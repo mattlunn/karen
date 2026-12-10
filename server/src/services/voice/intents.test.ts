@@ -18,6 +18,8 @@ describe('parseIntent', () => {
     ['Cancel the timer', { type: 'cancel_timers' }],
     ['Stop all the timers', { type: 'cancel_timers' }],
     ['How long is left on the timer?', { type: 'timers_remaining' }],
+    ["How long's left on the timer?", { type: 'timers_remaining' }],
+    ['Alexa, what time is it?', { type: 'time' }],
     ["What's the time?", { type: 'time' }],
     ['What time is it', { type: 'time' }],
     ['What day is it today?', { type: 'date' }],

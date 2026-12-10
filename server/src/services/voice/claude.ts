@@ -36,7 +36,10 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
   set_timer: houseTool({
     description: 'Start a timer on the speaker.',
     resultIsSpokenReply: true,
-    input: z.object({ seconds: z.number(), name: z.string().nullable() }),
+    input: z.object({
+      seconds: z.number(),
+      name: z.string().nullable().describe('Only a name the person gave the timer, e.g. "pasta"; otherwise null.'),
+    }),
     run: async (satellite, { seconds, name }) => (seconds >= 1 ? setTimer(satellite, Math.round(seconds), name) : 'A timer needs to be at least a second.'),
   }),
   cancel_timers: houseTool({
