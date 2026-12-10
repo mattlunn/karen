@@ -22,3 +22,8 @@ micro_wake_word:
   models:
     - model: alexa
       id: alexa
+
+# The official config only compiles in the codecs its own sounds use; replies and Karen's sounds are WAV.
+audio:
+  codecs:
+    wav:
