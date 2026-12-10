@@ -117,12 +117,16 @@ async function roomName(roomId: number | null): Promise<string | undefined> {
   return roomId === null ? undefined : (await Room.findAll()).find((room) => room.id === roomId)?.name;
 }
 
+function inRoom(room: string): string {
+  return /'s\b/.test(room) ? `in ${room}` : `in the ${room}`;
+}
+
 async function musicPlayer(satellite: Device, room: string | null): Promise<{ room: string; playerId: string } | string> {
   const target = room ?? await roomName(satellite.roomId);
   const player = config.music_assistant.players.find((candidate) => target !== undefined && normalise(candidate.room) === normalise(target));
 
   if (player === undefined) {
-    return target === undefined ? "I don't know which room I'm in." : `There's nothing to play music on in the ${target}.`;
+    return target === undefined ? "I don't know which room I'm in." : `There's nothing to play music on ${inRoom(target)}.`;
   }
 
   return { room: player.room, playerId: player.player_id };
@@ -150,7 +154,7 @@ export async function playMusic(satellite: Device, query: string, type: MusicTyp
 
   await playMedia(player.playerId, result.uri);
 
-  const where = room === null ? '' : ` in the ${player.room}`;
+  const where = room === null ? '' : ` ${inRoom(player.room)}`;
 
   return result.artists.length === 0 ? `Playing ${result.name}${where}.` : `Playing ${result.name} by ${result.artists.join(' and ')}${where}.`;
 }
