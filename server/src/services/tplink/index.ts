@@ -1,5 +1,5 @@
 import { Client, Plug } from 'tplink-smarthome-api';
-import { loginDeviceByIp } from 'tp-link-tapo-connect';
+import { Tapo } from 'tapo-lan';
 import { Device } from '../../models';
 import config from '../../config';
 import sleep from '../../helpers/sleep';
@@ -30,19 +30,15 @@ async function connectKasa(device: Device): Promise<TpLinkPlug> {
 }
 
 async function connectTapo(device: Device): Promise<TpLinkPlug> {
-  const plug = await loginDeviceByIp(config.tplink.tapo_email, config.tplink.tapo_password, device.providerId);
-  const info = await plug.getDeviceInfo();
+  const hub = new Tapo({ user: config.tplink.tapo_email, pass: config.tplink.tapo_password });
+  const plug = await hub.connect(device.providerId);
 
   return {
-    model: info.model,
-    alias: info.nickname,
-    getIsOn: async () => info.device_on,
-    setIsOn: (isOn) => {
-      if (isOn) {
-        return plug.turnOn();
-      }
-
-      return plug.turnOff();
+    model: plug.model!,
+    alias: plug.last.info!.nickname,
+    getIsOn: () => plug.getState(),
+    setIsOn: async (isOn) => {
+      await plug.setState(isOn);
     }
   };
 }
