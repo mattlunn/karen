@@ -15,8 +15,7 @@ api:
   reboot_timeout: 0s
 
 ota:
-  - platform: esphome
-    id: ota_esphome
+  - id: !extend ota_esphome
     password: !secret ota_password
 
 micro_wake_word:
