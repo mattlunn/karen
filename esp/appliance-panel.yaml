@@ -13,7 +13,7 @@ esphome:
         - component.update: panel_png
 
 external_components:
-  - source: github://ESPBoards/esphome-lvgl-crowpanel-epaper-5.79-4.2@main
+  - source: github://ESPBoards/esphome-lvgl-crowpanel-epaper-5.79-4.2@319ad7c6ffc5e15092c7fbff2ce2b7f4500efc05
 
 esp32:
   board: esp32-s3-devkitc-1
