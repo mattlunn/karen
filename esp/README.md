@@ -154,5 +154,5 @@ After that it's on Wi-Fi, so drop `--device`.
 Bump the `@26.9.0` tag in `packages` to a newer
 [release](https://github.com/esphome/home-assistant-voice-pe/releases) and
 flash again. The `alexa` model has no entry in the official config's
-sensitivity script, so it keeps the cutoff from its own model manifest
-whatever the device's "Wake word sensitivity" is set to.
+sensitivity script, so its cutoff is set by `probability_cutoff` in
+`voice-pe.yaml`, whatever the device's "Wake word sensitivity" is set to.

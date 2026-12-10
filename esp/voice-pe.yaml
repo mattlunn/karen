@@ -22,6 +22,8 @@ micro_wake_word:
   models:
     - model: alexa
       id: alexa
+      # Lower than the manifest's 0.9, which misses too many wakes; lower still means more false wakes.
+      probability_cutoff: 0.8
 
 # The official config only compiles in the codecs its own sounds use; replies and Karen's sounds are WAV.
 audio:
