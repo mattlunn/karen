@@ -59,7 +59,18 @@ Subsequent builds are much faster.
 
 ## Flashing over the air
 
-Once the device is on the network, drop the `--device` flag:
+Merging a change to `esp/` into `master` deploys it: the Deploy Firmware
+workflow asks a deployer service on the home server to build every config
+that changed and flash it over Wi-Fi. The same service can flash a branch to
+one device for testing before merging:
+
+```bash
+curl -N -X POST -H "Authorization: Bearer $TOKEN" \
+  "$DEPLOYER_URL?ref=<branch>&device=<name>"
+```
+
+To flash from a laptop instead, once the device is on the network, drop the
+`--device` flag:
 
 ```bash
 esphome run appliance-panel.yaml

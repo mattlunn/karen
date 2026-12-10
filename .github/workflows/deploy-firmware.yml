@@ -1,0 +1,24 @@
+name: Deploy Firmware
+
+on:
+  push:
+    branches: [master]
+    paths: ['esp/**']
+
+jobs:
+  deploy:
+    name: Deploy Firmware
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Build and flash changed devices
+        env:
+          FIRMWARE_DEPLOYMENT_TOKEN: ${{ secrets.FIRMWARE_DEPLOYMENT_TOKEN }}
+          FIRMWARE_DEPLOYMENT_WEBHOOK: ${{ secrets.FIRMWARE_DEPLOYMENT_WEBHOOK }}
+        run: |
+          set -euo pipefail
+
+          curl -fsSN --max-time 1800 -X POST -H "Authorization: Bearer $FIRMWARE_DEPLOYMENT_TOKEN" "$FIRMWARE_DEPLOYMENT_WEBHOOK?ref=master" | tee deploy.log
+
+          # The deployer has already sent a 200 by the time a build fails, so its last line is the result.
+          tail -n 1 deploy.log | grep -q '^OK'
