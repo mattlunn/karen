@@ -27,3 +27,8 @@ micro_wake_word:
 audio:
   codecs:
     wav:
+
+# The chime delays the microphone by 300 ms, cutting off commands said straight after the wake word.
+switch:
+  - id: !extend wake_sound
+    restore_mode: ALWAYS_OFF
