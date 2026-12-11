@@ -56,7 +56,7 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
   }),
   get_temperatures: houseTool({
     description: "The temperature inside, and what each room's heating is set to.",
-    resultIsSpokenReply: true,
+    resultIsSpokenReply: false,
     input: z.object({
       rooms: z.array(z.string()).describe('Rooms with temperature sensors, exactly as listed. Empty for the room the speaker is in.'),
     }),
