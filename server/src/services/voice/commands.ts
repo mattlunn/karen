@@ -1,7 +1,8 @@
 import dayjs from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log } from '../../models';
-import { cancelAllTimers, describeTimers, findLights, setLights, setTimer } from './actions';
+import type { Capability } from '../../models/capabilities';
+import { cancelAllTimers, describeTemperatures, describeTimers, findDevices, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
 import { askClaude } from './claude';
 import { Intent, parseIntent } from './intents';
 
@@ -22,17 +23,47 @@ async function local(speech: string | Promise<string>): Promise<Answer> {
   return { speech: await speech, handledBy: 'local', outcome: 'answered' };
 }
 
+function targetsOf(target: string | null): string[] {
+  return target === null ? [] : [target];
+}
+
+async function canFind(satellite: Device, capability: Capability, targets: string[]): Promise<boolean> {
+  return (await findDevices(satellite, capability, targets)).missing.length === 0;
+}
+
+// Each pattern also fits things that aren't in the house, like "turn the car's heating off", which are Claude's.
 async function answer(satellite: Device, text: string, intent: Intent | null): Promise<Answer> {
   switch (intent?.type) {
-    case 'lights': {
-      const targets = intent.target === null ? [] : [intent.target];
+    case 'on_off': {
+      const targets = targetsOf(intent.target);
 
-      // "Turn the car's heating off" also fits the lights pattern; anything that isn't a light or room is Claude's.
-      if ((await findLights(satellite, targets)).missing.length > 0) {
-        return claude(satellite, text, true);
+      if (await canFind(satellite, 'LIGHT', targets)) {
+        return local(setLights(satellite, intent.isOn, targets));
       }
 
-      return local(setLights(satellite, intent.isOn, targets));
+      if (targets.length > 0 && await canFind(satellite, 'SWITCH', targets)) {
+        return local(setSwitches(satellite, intent.isOn, targets));
+      }
+
+      return claude(satellite, text, true);
+    }
+
+    case 'brightness': {
+      const targets = targetsOf(intent.target);
+
+      return await canFind(satellite, 'LIGHT', targets) ? local(setBrightness(satellite, intent.level, false, targets)) : claude(satellite, text, true);
+    }
+
+    case 'temperature': {
+      const rooms = targetsOf(intent.room);
+
+      return await canFind(satellite, 'TEMPERATURE_SENSOR', rooms) ? local(describeTemperatures(satellite, rooms)) : claude(satellite, text, true);
+    }
+
+    case 'set_heating': {
+      const rooms = targetsOf(intent.room);
+
+      return await canFind(satellite, 'THERMOSTAT', rooms) ? local(setHeating(satellite, intent.degrees, false, rooms)) : claude(satellite, text, true);
     }
 
     case 'set_timer':

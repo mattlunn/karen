@@ -2,44 +2,140 @@ import config from '../../config';
 import dayjs, { Dayjs } from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log, Room, Stay } from '../../models';
-import { ElectricVehicleCapability } from '../../models/capabilities';
+import type { Capability, ElectricVehicleCapability } from '../../models/capabilities';
 import { controlQueue, MusicType, playMedia, searchMusic } from '../music-assistant';
 import { formatDuration, normalise } from './intents';
 import { cancelTimers, runningTimers, startTimer } from './timers';
 
-export async function findLights(satellite: Device, targets: string[]): Promise<{ lights: Device[]; missing: string[] }> {
-  const [lights, rooms] = await Promise.all([Device.findByCapability('LIGHT'), Room.findAll()]);
+// Tado's range for heating.
+const MIN_HEATING = 5;
+const MAX_HEATING = 25;
+
+export async function findDevices(satellite: Device, capability: Capability, targets: string[]): Promise<{ devices: Device[]; missing: string[] }> {
+  const [devices, rooms] = await Promise.all([Device.findByCapability(capability), Room.findAll()]);
   const chosen = new Set<Device>();
   const missing: string[] = [];
 
   if (targets.length === 0 && satellite.roomId !== null) {
-    lights.filter((light) => light.roomId === satellite.roomId).forEach((light) => chosen.add(light));
+    devices.filter((device) => device.roomId === satellite.roomId).forEach((device) => chosen.add(device));
   }
 
   for (const target of targets) {
     const room = rooms.find((candidate) => normalise(candidate.name) === normalise(target));
-    const matches = lights.filter((light) => normalise(light.name) === normalise(target) || (room !== undefined && light.roomId === room.id));
+    const matches = devices.filter((device) => normalise(device.name) === normalise(target) || (room !== undefined && device.roomId === room.id));
 
     if (matches.length === 0) {
       missing.push(target);
     }
 
-    matches.forEach((light) => chosen.add(light));
+    matches.forEach((device) => chosen.add(device));
   }
 
-  return { lights: [...chosen], missing };
+  return { devices: [...chosen], missing };
+}
+
+function confirm(found: Device[], missing: string[], targets: string[], kind: string, done = 'OK.'): string {
+  if (found.length === 0) {
+    return targets.length === 0 ? `I couldn't find any ${kind} in here.` : `I couldn't find ${missing.join(' or ')}.`;
+  }
+
+  return missing.length === 0 ? done : `${done.slice(0, -1)}, but I couldn't find ${missing.join(' or ')}.`;
+}
+
+function spokenDegrees(degrees: number): string {
+  return `${Math.round(degrees * 2) / 2} degrees`;
 }
 
 export async function setLights(satellite: Device, isOn: boolean, targets: string[]): Promise<string> {
-  const { lights, missing } = await findLights(satellite, targets);
+  const { devices: lights, missing } = await findDevices(satellite, 'LIGHT', targets);
 
   await Promise.all(lights.map((light) => light.getLightCapability().setIsOn(isOn)));
 
-  if (lights.length === 0) {
-    return targets.length === 0 ? "I couldn't find any lights in here." : `I couldn't find ${missing.join(' or ')}.`;
+  return confirm(lights, missing, targets, 'lights');
+}
+
+export async function setBrightness(satellite: Device, brightness: number, relative: boolean, targets: string[]): Promise<string> {
+  const { devices: lights, missing } = await findDevices(satellite, 'LIGHT', targets);
+
+  await Promise.all(lights.map(async (light) => {
+    const capability = light.getLightCapability();
+    const level = relative ? await capability.getBrightness() + brightness : brightness;
+
+    await capability.setBrightness(Math.max(1, Math.min(100, Math.round(level))));
+  }));
+
+  return confirm(lights, missing, targets, 'lights');
+}
+
+export async function setSwitches(satellite: Device, isOn: boolean, targets: string[]): Promise<string> {
+  const { devices: switches, missing } = await findDevices(satellite, 'SWITCH', targets);
+
+  await Promise.all(switches.map((device) => device.getSwitchCapability().setIsOn(isOn)));
+
+  return confirm(switches, missing, targets, 'switches');
+}
+
+async function describePlace(place: string, sensors: Device[]): Promise<string | null> {
+  const thermostats = sensors.filter((sensor) => sensor.getCapabilities().includes('THERMOSTAT'));
+  // A thermostat measures the room itself; other sensors can be in a corner of it, like an en-suite.
+  const readings = await Promise.all((thermostats.length > 0 ? thermostats : sensors).map((sensor) => sensor.getTemperatureSensorCapability().getCurrentTemperatureEvent()));
+  const temperatures = readings.filter((reading) => reading !== null).map((reading) => reading.value);
+
+  if (temperatures.length === 0) {
+    return null;
   }
 
-  return missing.length === 0 ? 'OK.' : `OK, but I couldn't find ${missing.join(' or ')}.`;
+  const average = temperatures.reduce((sum, temperature) => sum + temperature, 0) / temperatures.length;
+  const heatingTargets = new Set(await Promise.all(thermostats.map((thermostat) => thermostat.getThermostatCapability().getTargetTemperature())));
+  const sentence = `It's ${Math.round(average)} degrees ${inRoom(place)}`;
+
+  if (heatingTargets.size !== 1) {
+    return `${sentence}.`;
+  }
+
+  const [heatingTarget] = heatingTargets;
+
+  return heatingTarget === 0 ? `${sentence}, and the heating's off.` : `${sentence}, and the heating's set to ${spokenDegrees(heatingTarget)}.`;
+}
+
+export async function describeTemperatures(satellite: Device, targets: string[]): Promise<string> {
+  const [{ devices: sensors, missing }, rooms] = await Promise.all([findDevices(satellite, 'TEMPERATURE_SENSOR', targets), Room.findAll()]);
+  const byPlace = new Map<string, Device[]>();
+
+  for (const sensor of sensors) {
+    const place = rooms.find((room) => room.id === sensor.roomId)?.name ?? sensor.name;
+
+    byPlace.set(place, [...byPlace.get(place) ?? [], sensor]);
+  }
+
+  const sentences = (await Promise.all([...byPlace].map(([place, placeSensors]) => describePlace(place, placeSensors)))).filter((sentence) => sentence !== null);
+
+  if (sensors.length > 0 && sentences.length === 0) {
+    return "I don't have a temperature for there yet.";
+  }
+
+  return confirm(sensors, missing, targets, 'temperature sensors', sentences.join(' '));
+}
+
+export async function setHeating(satellite: Device, degrees: number, relative: boolean, targets: string[]): Promise<string> {
+  const { devices: thermostats, missing } = await findDevices(satellite, 'THERMOSTAT', targets);
+  const changes = await Promise.all(thermostats.map(async (thermostat) => {
+    const capability = thermostat.getThermostatCapability();
+    const target = relative ? await capability.getTargetTemperature() + degrees : degrees;
+
+    return { capability, target: Math.round(target * 2) / 2 };
+  }));
+
+  if (changes.some(({ target }) => target < MIN_HEATING || target > MAX_HEATING)) {
+    return `I can only set the heating between ${MIN_HEATING} and ${MAX_HEATING} degrees.`;
+  }
+
+  await Promise.all(changes.map(({ capability, target }) => capability.setTargetTemperatureUntilNextScheduledChange(target)));
+
+  const setTo = new Set(changes.map(({ target }) => target));
+  const done = setTo.size === 1 ? `Heating set to ${spokenDegrees([...setTo][0])} until the next scheduled change.` : 'OK.';
+
+  return confirm(thermostats, missing, targets, 'heating controls', done);
 }
 
 export async function setTimer(satellite: Device, seconds: number, name: string | null): Promise<string> {
@@ -172,15 +268,26 @@ export async function controlMusic(satellite: Device, action: 'pause' | 'resume'
 }
 
 export async function describeHome(satellite: Device): Promise<string> {
-  const [lights, rooms] = await Promise.all([Device.findByCapability('LIGHT'), Room.findAll()]);
+  const [lights, switches, thermostats, sensors, rooms] = await Promise.all([
+    Device.findByCapability('LIGHT'),
+    Device.findByCapability('SWITCH'),
+    Device.findByCapability('THERMOSTAT'),
+    Device.findByCapability('TEMPERATURE_SENSOR'),
+    Room.findAll(),
+  ]);
   const nameOf = (roomId: number | null) => rooms.find((room) => room.id === roomId)?.name;
+  const withRooms = (devices: Device[]) => devices.map((device) => (nameOf(device.roomId) === undefined ? device.name : `${device.name} (${nameOf(device.roomId)})`)).join(', ');
+  const roomsOf = (devices: Device[]) => [...new Set(devices.map((device) => nameOf(device.roomId)).filter((room) => room !== undefined))].join(', ');
   const here = nameOf(satellite.roomId);
   const [defaultAccount, ...otherAccounts] = config.music_assistant.spotify_accounts.map((account) => account.name);
 
   return [
     here === undefined ? "The speaker you're talking through isn't in a room." : `The speaker you're talking through is in the ${here}.`,
     `Rooms: ${rooms.map((room) => room.name).join(', ')}.`,
-    `Lights: ${lights.map((light) => (nameOf(light.roomId) === undefined ? light.name : `${light.name} (${nameOf(light.roomId)})`)).join(', ')}.`,
+    `Lights: ${withRooms(lights)}.`,
+    `Switches: ${withRooms(switches)}.`,
+    `Rooms with heating controls: ${roomsOf(thermostats)}.`,
+    `Rooms with temperature sensors: ${roomsOf(sensors)}.`,
     `Rooms music can play in: ${config.music_assistant.players.map((player) => player.room).join(', ')}.`,
     `Spotify accounts: ${defaultAccount} (the default)${otherAccounts.map((name) => `, ${name}`).join('')}.`,
     `It's ${dayjs().format('dddd D MMMM YYYY, HH:mm')}.`,
