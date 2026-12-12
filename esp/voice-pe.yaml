@@ -1,0 +1,36 @@
+packages:
+  voice_pe: github://esphome/home-assistant-voice-pe/home-assistant-voice.yaml@26.9.0
+
+esphome:
+  name: voice-pe
+  friendly_name: Voice PE
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret voice_pe_api_key
+  reboot_timeout: 0s
+
+ota:
+  - id: !extend ota_esphome
+    password: !secret ota_password
+
+micro_wake_word:
+  models:
+    - model: alexa
+      id: alexa
+      # Lower than the manifest's 0.9, which misses too many wakes; lower still means more false wakes.
+      probability_cutoff: 0.7
+
+# The official config only compiles in the codecs its own sounds use; replies and Karen's sounds are WAV.
+audio:
+  codecs:
+    wav:
+
+# The chime delays the microphone by 300 ms, cutting off commands said straight after the wake word.
+switch:
+  - id: !extend wake_sound
+    restore_mode: ALWAYS_OFF
