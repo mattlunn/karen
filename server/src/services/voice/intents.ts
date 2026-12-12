@@ -1,5 +1,8 @@
 export type Intent =
-  | { type: 'lights'; isOn: boolean; target: string | null }
+  | { type: 'on_off'; isOn: boolean; targets: string[] }
+  | { type: 'brightness'; level: number; targets: string[] }
+  | { type: 'temperature'; targets: string[] }
+  | { type: 'set_heating'; degrees: number; targets: string[] }
   | { type: 'set_timer'; seconds: number | null; name: string | null }
   | { type: 'cancel_timers' }
   | { type: 'timers_remaining' }
@@ -24,7 +27,7 @@ const DURATION = new RegExp(
 export function normalise(text: string): string {
   return text
     .toLowerCase()
-    .replace(/[.,!?]/g, '')
+    .replace(/[,!?]|\.(?!\d)/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^(?:alexa |please |can you |could you )+/, '')
@@ -76,29 +79,53 @@ export function formatDuration(totalSeconds: number): string {
   return spoken.length === 1 ? spoken[0] : `${spoken.slice(0, -1).join(', ')} and ${spoken.at(-1)}`;
 }
 
-function lightTarget(words: string): string | null {
+function deviceTargets(words: string): string[] {
   const target = words
     .replace(/^the /, '')
     .replace(/\s*\blights?$/, '')
     .trim();
 
-  return target === '' ? null : target;
+  return target === '' ? [] : [target];
 }
 
-function parseLights(text: string): Intent | null {
+function parseOnOff(text: string): Intent | null {
   const onFirst = text.match(/^(?:turn|switch) (on|off) ?(.*)$/);
 
   if (onFirst) {
-    return { type: 'lights', isOn: onFirst[1] === 'on', target: lightTarget(onFirst[2]) };
+    return { type: 'on_off', isOn: onFirst[1] === 'on', targets: deviceTargets(onFirst[2]) };
   }
 
   const onLast = text.match(/^(?:(?:turn|switch) )?(.*) (on|off)$/);
 
   if (onLast) {
-    return { type: 'lights', isOn: onLast[2] === 'on', target: lightTarget(onLast[1]) };
+    return { type: 'on_off', isOn: onLast[2] === 'on', targets: deviceTargets(onLast[1]) };
   }
 
   return null;
+}
+
+function parseBrightness(text: string): Intent | null {
+  const brightness = text.match(/^(?:set|dim|turn|put) (.*?)(?: up| down)? (?:to|at) (\d+)(?: ?%| percent)$/);
+
+  return brightness === null ? null : { type: 'brightness', level: Number(brightness[2]), targets: deviceTargets(brightness[1]) };
+}
+
+function parseHeating(text: string): Intent | null {
+  const temperature = text.match(/^(?:what(?:'s| is) the temperature|how (?:warm|hot|cold) is it) (?:in here|inside|in (?:the )?(.+))$/);
+
+  if (temperature) {
+    return { type: 'temperature', targets: temperature[1] === undefined ? [] : [temperature[1]] };
+  }
+
+  const heating = text.match(/^(?:set|turn|put) (?:the )?(?:(.+?) )?(?:heating|thermostat|temperature)(?: in (?:the )?(.+?))?(?: up| down)? to (\d+(?:\.5)?)(?: degrees)?$/);
+
+  if (heating === null) {
+    return null;
+  }
+
+  const room = heating[1] ?? heating[2];
+
+  return { type: 'set_heating', degrees: Number(heating[3]), targets: room === undefined ? [] : [room] };
 }
 
 function parseTimer(text: string): Intent | null {
@@ -137,5 +164,5 @@ export function parseIntent(spoken: string): Intent | null {
     return { type: 'date' };
   }
 
-  return parseTimer(text) ?? parseLights(text);
+  return parseTimer(text) ?? parseBrightness(text) ?? parseHeating(text) ?? parseOnOff(text);
 }

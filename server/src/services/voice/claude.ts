@@ -3,7 +3,9 @@ import { z } from 'zod';
 import config from '../../config';
 import dayjs from '../../dayjs';
 import type { Device } from '../../models';
-import { carClimate, cancelAllTimers, describeHome, describeTimers, goingOut, setLights, setTimer } from './actions';
+import {
+  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperature, describeTimers, findDevices, goingOut, playMusic, setBrightness, setHeating, setLights, setSwitches, setTimer,
+} from './actions';
 import { fetchForecast } from './weather';
 
 const MAX_REQUESTS = 3;
@@ -16,7 +18,7 @@ interface HouseTool<T extends z.ZodObject> {
   description: string;
   input: T;
   resultIsSpokenReply: boolean;
-  run(satellite: Device, input: z.infer<T>): Promise<string>;
+  run(satellite: Device, input: z.infer<T>, signal: AbortSignal): Promise<string>;
 }
 
 function houseTool<T extends z.ZodObject>(tool: HouseTool<T>): HouseTool<z.ZodObject> {
@@ -31,7 +33,44 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
       targets: z.array(z.string()).describe('Light or room names, exactly as listed. Empty for the room the speaker is in.'),
       on: z.boolean(),
     }),
-    run: (satellite, { targets, on }) => setLights(satellite, on, targets),
+    run: async (satellite, { targets, on }) => setLights(await findDevices(satellite, 'LIGHT', targets), on),
+  }),
+  set_brightness: houseTool({
+    description: 'Set how bright lights are, from 1 to 100 percent.',
+    resultIsSpokenReply: true,
+    input: z.object({
+      targets: z.array(z.string()).describe('Light or room names, exactly as listed. Empty for the room the speaker is in.'),
+      brightness: z.number().describe('A percentage, or with relative, the change in percentage points, e.g. -20 for dimmer.'),
+      relative: z.boolean(),
+    }),
+    run: async (satellite, { targets, brightness, relative }) => setBrightness(await findDevices(satellite, 'LIGHT', targets), brightness, relative),
+  }),
+  set_switches: houseTool({
+    description: 'Turn switches on or off.',
+    resultIsSpokenReply: true,
+    input: z.object({
+      targets: z.array(z.string()).describe('Switch names, exactly as listed.'),
+      on: z.boolean(),
+    }),
+    run: async (satellite, { targets, on }) => setSwitches(await findDevices(satellite, 'SWITCH', targets), on),
+  }),
+  get_temperature: houseTool({
+    description: "The temperature in one room, and what its heating is set to. Call it once for each room to compare rooms.",
+    resultIsSpokenReply: false,
+    input: z.object({
+      room: z.string().nullable().describe('A room with temperature sensors, exactly as listed. Null for the room the speaker is in.'),
+    }),
+    run: async (satellite, { room }) => describeTemperature(await findDevices(satellite, 'TEMPERATURE_SENSOR', room === null ? [] : [room])),
+  }),
+  set_heating: houseTool({
+    description: 'Set the temperature the heating aims for, until its next scheduled change.',
+    resultIsSpokenReply: true,
+    input: z.object({
+      rooms: z.array(z.string()).describe('Rooms with heating controls, exactly as listed. Empty for the room the speaker is in.'),
+      degrees: z.number().describe('Degrees Celsius, or with relative, the change, e.g. 1 for warmer.'),
+      relative: z.boolean(),
+    }),
+    run: async (satellite, { rooms, degrees, relative }) => setHeating(await findDevices(satellite, 'THERMOSTAT', rooms), degrees, relative),
   }),
   set_timer: houseTool({
     description: 'Start a timer on the speaker.',
@@ -67,6 +106,26 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
     resultIsSpokenReply: true,
     input: z.object({ action: z.enum(['preheat', 'precool', 'stop']) }),
     run: (_, { action }) => carClimate(action),
+  }),
+  play_music: houseTool({
+    description: 'Play music from Spotify.',
+    resultIsSpokenReply: true,
+    input: z.object({
+      query: z.string().describe('What to search Spotify for, e.g. "hot potato the wiggles" or "relaxing jazz".'),
+      type: z.enum(['track', 'artist', 'album', 'playlist']),
+      account: z.string().nullable().describe('Whose Spotify, as listed, only if someone asked for theirs; otherwise null for the default.'),
+      room: z.string().nullable().describe('A room music can play in, as listed, or null for the room the speaker is in.'),
+    }),
+    run: (satellite, { query, type, account, room }, signal) => playMusic(satellite, query, type, account, room, signal),
+  }),
+  control_music: houseTool({
+    description: 'Pause, resume, stop or skip the music.',
+    resultIsSpokenReply: true,
+    input: z.object({
+      action: z.enum(['pause', 'resume', 'stop', 'next']),
+      room: z.string().nullable().describe('A room music can play in, as listed, or null for the room the speaker is in.'),
+    }),
+    run: (satellite, { action, room }) => controlMusic(satellite, action, room),
   }),
   get_forecast: houseTool({
     description: 'The forecast for home: current conditions, the next 24 hours by hour, and the next 7 days.',
@@ -108,7 +167,7 @@ async function systemPrompt(satellite: Device): Promise<string> {
   ].join('\n\n');
 }
 
-async function runTool(satellite: Device, block: Anthropic.Beta.Messages.BetaToolUseBlock): Promise<{ result: Anthropic.Beta.Messages.BetaToolResultBlockParam; spoken: string | null }> {
+async function runTool(satellite: Device, block: Anthropic.Beta.Messages.BetaToolUseBlock, signal: AbortSignal): Promise<{ result: Anthropic.Beta.Messages.BetaToolResultBlockParam; spoken: string | null }> {
   const tool = TOOLS[block.name];
   const input = tool?.input.safeParse(block.input);
 
@@ -116,7 +175,7 @@ async function runTool(satellite: Device, block: Anthropic.Beta.Messages.BetaToo
     return { result: { type: 'tool_result', tool_use_id: block.id, content: `Invalid call to ${block.name}`, is_error: true }, spoken: null };
   }
 
-  const content = await tool.run(satellite, input.data);
+  const content = await tool.run(satellite, input.data, signal);
 
   return { result: { type: 'tool_result', tool_use_id: block.id, content }, spoken: tool.resultIsSpokenReply ? content : null };
 }
@@ -160,7 +219,7 @@ export async function askClaude(question: string, satellite: Device): Promise<Cl
 
       if (response.stop_reason === 'tool_use') {
         const calls = response.content.filter((block): block is Anthropic.Beta.Messages.BetaToolUseBlock => block.type === 'tool_use');
-        const outcomes = await Promise.all(calls.map((call) => runTool(satellite, call)));
+        const outcomes = await Promise.all(calls.map((call) => runTool(satellite, call, deadline.signal)));
 
         if (outcomes.every((outcome) => outcome.spoken !== null)) {
           return { speech: outcomes.map((outcome) => outcome.spoken).join(' '), tools, spokenDirectly: true, outcome: 'answered' };

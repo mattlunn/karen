@@ -1,5 +1,5 @@
 import type { Device } from '../../models';
-import { carClimate, setLights } from './actions';
+import { carClimate, findDevices, setLights } from './actions';
 import { askClaude } from './claude';
 import { fetchForecast } from './weather';
 
@@ -14,12 +14,19 @@ jest.mock('./weather', () => ({ fetchForecast: jest.fn() }));
 
 jest.mock('./actions', () => ({
   describeHome: jest.fn().mockResolvedValue('The speaker is in the Kitchen.'),
+  findDevices: jest.fn(async (_, __, targets) => ({ devices: [], targets, missing: [] })),
   setLights: jest.fn().mockResolvedValue('OK.'),
+  setBrightness: jest.fn(),
+  setSwitches: jest.fn(),
+  describeTemperature: jest.fn(),
+  setHeating: jest.fn(),
   setTimer: jest.fn(),
   cancelAllTimers: jest.fn(),
   describeTimers: jest.fn(),
   goingOut: jest.fn(),
   carClimate: jest.fn(),
+  playMusic: jest.fn(),
+  controlMusic: jest.fn(),
 }));
 
 jest.mock('../../config', () => ({
@@ -62,14 +69,14 @@ describe('askClaude', () => {
     expect(request.system).toContain('The speaker is in the Kitchen.');
     expect(request.model).toBe('claude-haiku-5-5');
     expect(tools.map((tool) => tool.name)).toEqual([
-      'set_lights', 'set_timer', 'cancel_timers', 'list_timers', 'going_out', 'car_climate', 'get_forecast', 'web_search',
+      'set_lights', 'set_brightness', 'set_switches', 'get_temperature', 'set_heating', 'set_timer', 'cancel_timers', 'list_timers', 'going_out', 'car_climate', 'play_music', 'control_music', 'get_forecast', 'web_search',
     ]);
     expect(tools[0]).toMatchObject({
       strict: true,
       input_schema: { type: 'object', required: ['targets', 'on'], additionalProperties: false },
     });
     expect(tools[0].input_schema).not.toHaveProperty('$schema');
-    expect(tools[7].user_location).toEqual({
+    expect(tools.at(-1)?.user_location).toEqual({
       type: 'approximate', city: 'Exampleton', region: 'England', country: 'GB', timezone: 'Europe/London',
     });
   });
@@ -90,7 +97,8 @@ describe('askClaude', () => {
       spokenDirectly: true,
       outcome: 'answered',
     });
-    expect(setLights).toHaveBeenCalledWith(satellite, false, ['Lamp', 'Playroom']);
+    expect(findDevices).toHaveBeenCalledWith(satellite, 'LIGHT', ['Lamp', 'Playroom']);
+    expect(setLights).toHaveBeenCalledWith({ devices: [], targets: ['Lamp', 'Playroom'], missing: [] }, false);
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 

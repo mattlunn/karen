@@ -20,10 +20,10 @@ describe('StateStore', () => {
     const state = new StateStore(directory);
 
     state.set('tado.refresh_token', 'abc');
-    state.set('alexa.refresh_token', 'xyz');
+    state.set('homeconnect.refresh_token', 'xyz');
 
     expect(readFileSync(join(directory, 'tado.refresh_token'), 'utf8')).toBe('"abc"');
-    expect(readFileSync(join(directory, 'alexa.refresh_token'), 'utf8')).toBe('"xyz"');
+    expect(readFileSync(join(directory, 'homeconnect.refresh_token'), 'utf8')).toBe('"xyz"');
   });
 
   it('makes its files readable only by their owner', () => {
@@ -38,9 +38,9 @@ describe('StateStore', () => {
   it('persists across instances', () => {
     const directory = tempDirectory();
 
-    new StateStore(directory).set('alexa.refresh_token', 'xyz');
+    new StateStore(directory).set('homeconnect.refresh_token', 'xyz');
 
-    expect(new StateStore(directory).get('alexa.refresh_token')).toBe('xyz');
+    expect(new StateStore(directory).get('homeconnect.refresh_token')).toBe('xyz');
   });
 
   it('deletes a key, and ignores deleting one that was never set', () => {
@@ -48,7 +48,7 @@ describe('StateStore', () => {
 
     state.set('tado.refresh_token', 'abc');
     state.delete('tado.refresh_token');
-    state.delete('alexa.refresh_token');
+    state.delete('homeconnect.refresh_token');
 
     expect(state.get('tado.refresh_token')).toBeUndefined();
   });
@@ -66,7 +66,7 @@ describe('StateStore', () => {
   it('getOrThrow names the missing key', () => {
     const state = new StateStore(tempDirectory());
 
-    expect(() => state.getOrThrow('alexa.refresh_token')).toThrow('alexa.refresh_token has not been set');
+    expect(() => state.getOrThrow('homeconnect.refresh_token')).toThrow('homeconnect.refresh_token has not been set');
   });
 
   it('escapes / and % in file names, keeping other characters readable', () => {
