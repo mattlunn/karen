@@ -76,26 +76,22 @@ export async function describeTemperature(sensors: FoundDevices): Promise<string
     return confirm(sensors, 'temperature sensors');
   }
 
-  const thermostats = sensors.devices.filter((sensor) => sensor.getCapabilities().includes('THERMOSTAT'));
   // A thermostat measures the room itself; other sensors can be in a corner of it, like an en-suite.
-  const readings = await Promise.all((thermostats.length > 0 ? thermostats : sensors.devices).map((sensor) => sensor.getTemperatureSensorCapability().getCurrentTemperatureEvent()));
-  const temperatures = readings.filter((reading) => reading !== null).map((reading) => reading.value);
+  const sensor = sensors.devices.find((device) => device.getCapabilities().includes('THERMOSTAT')) ?? sensors.devices[0];
+  const reading = await sensor.getTemperatureSensorCapability().getCurrentTemperatureEvent();
 
-  if (temperatures.length === 0) {
+  if (reading === null) {
     return "I don't have a temperature for there yet.";
   }
 
-  const [first] = sensors.devices;
-  const room = first.roomId === null ? null : await Room.findByPk(first.roomId);
-  const average = temperatures.reduce((sum, temperature) => sum + temperature, 0) / temperatures.length;
-  const heatingTargets = new Set(await Promise.all(thermostats.map((thermostat) => thermostat.getThermostatCapability().getTargetTemperature())));
-  const sentence = `It's ${Math.round(average)} degrees ${inRoom(room?.name ?? first.name)}`;
+  const room = sensor.roomId === null ? null : await Room.findByPk(sensor.roomId);
+  const sentence = `It's ${Math.round(reading.value)} degrees ${inRoom(room?.name ?? sensor.name)}`;
 
-  if (heatingTargets.size !== 1) {
+  if (!sensor.getCapabilities().includes('THERMOSTAT')) {
     return `${sentence}.`;
   }
 
-  const [heatingTarget] = heatingTargets;
+  const heatingTarget = await sensor.getThermostatCapability().getTargetTemperature();
 
   return heatingTarget === 0 ? `${sentence}, and the heating's off.` : `${sentence}, and the heating's set to ${spokenDegrees(heatingTarget)}.`;
 }

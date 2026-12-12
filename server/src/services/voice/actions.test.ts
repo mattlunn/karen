@@ -64,10 +64,10 @@ describe('describeTemperature', () => {
     expect(await describeTemperature(await findDevices(satellite, 'TEMPERATURE_SENSOR', []))).toBe("It's 18 degrees in the Kitchen, and the heating's off.");
   });
 
-  it('averages the sensors in a room without a thermostat', async () => {
+  it("reads the first sensor in a room without a thermostat", async () => {
     inHouse(fake('Hall Sensor', 3, ['TEMPERATURE_SENSOR'], { temperature: 17 }), fake('Landing Sensor', 3, ['TEMPERATURE_SENSOR'], { temperature: 18 }));
 
-    expect(await describeTemperature(await findDevices(satellite, 'TEMPERATURE_SENSOR', ['hall']))).toBe("It's 18 degrees in the Hall.");
+    expect(await describeTemperature(await findDevices(satellite, 'TEMPERATURE_SENSOR', ['hall']))).toBe("It's 17 degrees in the Hall.");
   });
 
   it("doesn't make up a temperature for a sensor that hasn't reported one", async () => {
