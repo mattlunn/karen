@@ -53,6 +53,15 @@ describe('StateStore', () => {
     expect(state.get('tado.refresh_token')).toBeUndefined();
   });
 
+  it('says whether a key has been set', () => {
+    const state = new StateStore(tempDirectory());
+
+    state.set('device-offline-alert.has-alerted.Device A', 'true');
+
+    expect(state.has('device-offline-alert.has-alerted.Device A')).toBe(true);
+    expect(state.has('device-offline-alert.has-alerted.Device B')).toBe(false);
+  });
+
   it('getOrThrow names the missing key', () => {
     const state = new StateStore(tempDirectory());
 

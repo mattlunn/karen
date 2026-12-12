@@ -48,7 +48,7 @@ export default function ({ devices }: z.infer<typeof parameters>) {
       createBackgroundTransaction('automations:device-offline-alert:connected', async (event: BooleanEvent) => {
         alertTimer.cancel(deviceName);
 
-        if (state.get(hasAlertedKey(deviceName)) !== undefined) {
+        if (state.has(hasAlertedKey(deviceName))) {
           state.delete(hasAlertedKey(deviceName));
 
           await Log.notify({

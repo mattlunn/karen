@@ -29,6 +29,10 @@ export class StateStore {
     }
   }
 
+  has(key: string): boolean {
+    return existsSync(join(this.#directory, toFileName(key)));
+  }
+
   getOrThrow(key: string): string {
     const value = this.get(key);
 
@@ -64,7 +68,7 @@ export class StateStore {
     const values: Record<string, string> = JSON.parse(readFileSync(legacyFilePath, 'utf8'));
 
     for (const [key, value] of Object.entries(values)) {
-      if (this.get(key) === undefined) {
+      if (!this.has(key)) {
         this.set(key, value);
       }
     }
