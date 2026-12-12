@@ -2,7 +2,6 @@ import 'newrelic';
 
 import logger from './logger';
 import express from 'express';
-import alexaRoutes from './routes/alexa';
 import apiRoutes from './routes/api';
 import locationRoutes from './routes/location';
 import authenticationRoutes from './routes/authentication';
@@ -12,6 +11,7 @@ import tadoRoutes from './routes/tado';
 import versionRoutes from './routes/version';
 import einkRoutes from './routes/eink';
 import kioskRoutes from './routes/kiosk';
+import voiceRoutes from './routes/voice';
 import auth from './middleware/auth';
 import buildVersion from './middleware/build-version';
 import setCron from './helpers/set-cron';
@@ -29,7 +29,6 @@ require('./services/unifi');
 require('./services/tplink');
 require('./services/tuya');
 require('./services/tado');
-require('./services/alexa');
 require('./services/zwave');
 require('./services/pushover');
 require('./services/twilio');
@@ -42,6 +41,7 @@ require('./services/bins');
 require('./services/octopus');
 require('./services/energy');
 require('./services/eink');
+require('./services/voice');
 
 require('./automations');
 
@@ -57,7 +57,6 @@ app.use(express.text());
 app.use(cookieParser());
 app.use(buildVersion);
 
-app.use('/alexa', alexaRoutes);
 app.use('/api', auth, apiRoutes);
 app.use('/authentication', authenticationRoutes);
 app.use('/location', locationRoutes);
@@ -67,6 +66,7 @@ app.use('/tado', tadoRoutes);
 app.use('/version', versionRoutes);
 app.use('/eink', einkRoutes);
 app.use('/kiosk/api', kioskRoutes);
+app.use('/voice', voiceRoutes);
 app.use('/', express.static(__dirname + '/static'));
 
 app.use((req, res) => {

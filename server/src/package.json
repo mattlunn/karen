@@ -4,6 +4,7 @@
   "description": "",
   "main": "server.js",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@aws-sdk/client-s3": "^3.1045.0",
     "@aws-sdk/lib-storage": "^3.1045.0",
     "@fortawesome/fontawesome-svg-core": "^7.0.0",
@@ -27,7 +28,6 @@
     "dayjs": "^1.11.19",
     "express": "^5.0.0",
     "handlebars": "^4.7.8",
-    "iso8601-duration": "^2.0.0",
     "mqtt": "^5.15.2",
     "mysql2": "^3.22.0",
     "newrelic": "^14.10.0",

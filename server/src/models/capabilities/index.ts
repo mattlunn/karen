@@ -87,8 +87,13 @@ export interface ProviderTelevisionCapability extends ProviderTelevisionCapabili
   getAvailableSources(device: Device): TelevisionSource[];
 }
 
+export type SpeakerSound = 'beeps' | 'siren' | 'doorbell';
+
+// voice is a text-to-speech voice name, e.g. de_DE-kerstin-medium; providers without voices ignore it.
+export type Announcement = { text: string; voice?: string } | { sound: SpeakerSound };
+
 export type ProviderSpeakerCapability = {
-  emitSound(device: Device, sound: string | string[], ttlInSeconds?: number): Promise<void>;
+  emitSound(device: Device, announcements: Announcement[]): Promise<void>;
 }
 
 export type ProviderEnergyCostCapability = {

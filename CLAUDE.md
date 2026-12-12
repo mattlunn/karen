@@ -9,7 +9,7 @@ Karen is a full-stack TypeScript/Node.js smart home automation platform with:
 - **Frontend**: React 19 SPA
 - **Database**: MySQL with Sequelize ORM
 - **Real-time**: SSE (Server-Sent Events) for live device updates
-- **Integrations**: Alexa, Z-Wave, Tado, Shelly, TP-Link, UniFi, Synology, HomeConnect, eBUSd, Vehicle (Kia Connect, via [kia-connect-bridge](https://github.com/mattlunn/kia-connect-bridge))
+- **Integrations**: Z-Wave, Tado, Shelly, TP-Link, UniFi, Synology, HomeConnect, eBUSd, Vehicle (Kia Connect, via [kia-connect-bridge](https://github.com/mattlunn/kia-connect-bridge)), Voice (ESPHome voice satellites, via [esphome-voice-http-proxy](https://github.com/mattlunn/esphome-voice-http-proxy))
 
 ## Development Commands
 
@@ -61,7 +61,7 @@ npm run encrypt-secret   # Encrypt a value for app.json with this environment's 
 - `api/` - API type definitions (single source of truth for REST API types)
 - `models/` - Sequelize ORM models (Device, User, Room, Event, etc.)
 - `models/capabilities/` - Device capability system (Light, Lock, Thermostat, etc.)
-- `services/` - Integration services for each IoT platform (alexa/, tado/, shelly/, etc.)
+- `services/` - Integration services for each IoT platform (tado/, shelly/, voice/, etc.)
 - `automations/` - Rule-based automation modules loaded from the `automations` array in `/server/config/app.json`
 - `routes/` - Express route handlers for REST endpoints and webhooks
 - `components/` - React components (pages/, modals/, capability-graphs/)
@@ -115,7 +115,7 @@ npm run encrypt-secret   # Encrypt a value for app.json with this environment's 
 **All TypeScript definitions for REST API endpoints MUST be centralized in `/server/src/api/types.ts`**.
 
 This file serves as the single source of truth for:
-1. **Request body types** (PUT/POST payloads sent by browser/lambda)
+1. **Request body types** (PUT/POST payloads sent by the browser)
 2. **Response types** (JSON returned by each route)
 3. **Shared types** (capabilities, devices, status enums
 
@@ -126,7 +126,6 @@ This file serves as the single source of truth for:
 - Import these types in:
   - Server route handlers (`/routes/api/**/*.ts`)
   - React components and hooks (`/components/**/*.js`, `/hooks/**/*.js`)
-  - Lambda functions (`/lambdas/**/*.ts`)
 
 **Example Pattern:**
 

@@ -4,7 +4,7 @@ import dayjs from '../dayjs';
 import sleep from '../helpers/sleep';
 import { createBackgroundTransaction } from '../helpers/newrelic';
 import { ArmingMode } from '../models/arming';
-import { DeviceCapabilityEvents } from '../models/capabilities';
+import { Announcement, DeviceCapabilityEvents } from '../models/capabilities';
 import { findActiveSilencingWindow, getSilencingWindowEndsAt, SilencingWindow } from '../helpers/silencing-window';
 import { timeString } from './schema';
 
@@ -25,8 +25,8 @@ const silencingWindow = z.object({
 }) satisfies z.ZodType<SilencingWindow>;
 
 export const parameters = z.object({
-  night_mode_alexa: z.string(),
-  alarm_alexa: z.string(),
+  night_mode_speaker: z.string(),
+  alarm_speaker: z.string(),
   night_excluded_devices: z.array(z.string()),
   excluded_devices: z.array(z.string()),
   silencing_windows: z.array(silencingWindow),
@@ -41,38 +41,35 @@ async function turnOnAllTheLights() {
   }
 }
 
-async function notifyNightModeAlexa(name: string, message: string) {
-  const alexa = await Device.findByNameOrError(name);
-  const audio = [
-    '<audio src="soundbank://soundlibrary/alarms/back_up_beeps/back_up_beeps_09"/>',
-    message
-  ];
+async function notifyNightModeSpeaker(name: string, message: string) {
+  const speaker = await Device.findByNameOrError(name);
+  const audio: Announcement[] = [{ sound: 'beeps' }, { text: message }];
 
   for (let i=0;i<3;i++) {
-    if (await successAsBoolean(alexa.getSpeakerCapability().emitSound([...audio, ...audio]))) {
+    if (await successAsBoolean(speaker.getSpeakerCapability().emitSound([...audio, ...audio]))) {
       await sleep(8000);
     }
   }
 }
 
-async function soundTheAlarm(alarmAlexa: string, activation: AlarmActivation) {
+async function soundTheAlarm(alarmSpeaker: string, activation: AlarmActivation) {
   const [
     device,
     arming
   ] = await Promise.all([
-    Device.findByNameOrError(alarmAlexa),
+    Device.findByNameOrError(alarmSpeaker),
     activation.getArming()
   ]);
 
-  const sounds = (function*() {
+  const sounds = (function*(): Generator<Announcement, never> {
     for (let i=0;i<15;i++) {
       yield i % 2 === 0
-        ? '<audio src="soundbank://soundlibrary/alarms/car_alarms/car_alarms_02"/>'
-        : 'The alarm is on. You must identify yourself';
+        ? { sound: 'siren' }
+        : { text: 'The alarm is on. You must identify yourself' };
     }
 
     while (true) {
-      yield '<audio src="soundbank://soundlibrary/alarms/car_alarms/car_alarm_04"/>';
+      yield { sound: 'siren' };
     }
   }());
 
@@ -111,8 +108,8 @@ function isExcludedDevice(mode: ArmingMode, device: Device, excludedDevices: str
 }
 
 export default async function ({
-  night_mode_alexa: nightModeAlexa,
-  alarm_alexa: alarmAlexa,
+  night_mode_speaker: nightModeSpeaker,
+  alarm_speaker: alarmSpeaker,
   night_excluded_devices: nightExcludedDevices,
   excluded_devices: excludedDevices,
   silencing_windows: silencingWindows,
@@ -173,9 +170,9 @@ export default async function ({
       turnOnAllTheLights();
 
       if (arming.mode === ArmingMode.NIGHT) {
-        notifyNightModeAlexa(nightModeAlexa, description);
+        notifyNightModeSpeaker(nightModeSpeaker, description);
       } else {
-        soundTheAlarm(alarmAlexa, activation);
+        soundTheAlarm(alarmSpeaker, activation);
       }
     }
   }

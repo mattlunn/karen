@@ -21,15 +21,6 @@ export interface PreconditioningPreset {
 }
 
 export interface AppConfig {
-  alexa: {
-    id: string;
-    client_id: string;
-    client_secret: string;
-    devices: {
-      id: string;
-      name: string;
-    }[];
-  };
   s3: {
     access_key_id: string;
     secret_access_key: string;
@@ -84,7 +75,7 @@ export interface AppConfig {
       name: string;
       host: string;
       psk: string;
-      channels: { label: string; number: number; aliases?: string[] }[];
+      channels: { label: string; number: number }[];
     }[];
     poll_cron: string;
     connect_timeout_milliseconds: number;
@@ -228,6 +219,38 @@ export interface AppConfig {
       color: string;
       anchorDate: string;
       intervalWeeks: number;
+    }[];
+  };
+  music_assistant: {
+    url: string;
+    api_token: string;
+    // The first is used when nobody's account is asked for.
+    spotify_accounts: {
+      name: string;
+      provider: string;
+    }[];
+    players: {
+      room: string;
+      player_id: string;
+    }[];
+  };
+  voice: {
+    sounds_url: string;
+    proxy_url: string;
+    proxy_api_token: string;
+    webhook_token: string;
+    claude: {
+      api_key: string;
+      context: string;
+      location: {
+        city: string;
+        region: string;
+        country: string;
+      };
+    };
+    satellites: {
+      id: string;
+      name: string;
     }[];
   };
   automations: AutomationConfig[];
