@@ -153,18 +153,4 @@ describe('durableTimer', () => {
 
     expect(() => durableTimer('auto-relock', async () => {})).toThrow("Durable timer 'auto-relock' is already defined");
   });
-
-  it('deletes stored timers that nothing has defined', () => {
-    startKaren().default('light-off', async () => {}).start('Light A', dayjs.duration(10, 'minute'));
-    writeFileSync(join(mockStateDirectory, 'tado.refresh_token'), 'abc');
-
-    stopKaren();
-
-    const { default: durableTimer, deleteUndefinedTimers } = startKaren();
-
-    durableTimer('auto-relock', async () => {}).start('Lock A', dayjs.duration(60, 'second'));
-    deleteUndefinedTimers();
-
-    expect(storedKeys()).toEqual(['tado.refresh_token', 'timer:auto-relock:Lock A']);
-  });
 });

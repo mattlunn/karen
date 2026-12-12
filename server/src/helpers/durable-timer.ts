@@ -73,15 +73,3 @@ export default function durableTimer<P = void>(name: string, handler: (key: stri
     }
   };
 }
-
-// Call only once every module that defines a timer has loaded, or it deletes their timers too.
-export function deleteUndefinedTimers(): void {
-  for (const stateKey of state.keysStartingWith('timer:')) {
-    const [, name] = stateKey.split(':');
-
-    if (!definedNames.has(name)) {
-      logger.warn(`Deleting durable timer ${stateKey}, as nothing defines '${name}'`);
-      state.delete(stateKey);
-    }
-  }
-}
