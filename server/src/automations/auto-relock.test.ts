@@ -43,7 +43,7 @@ jest.mock('../models/capabilities', () => ({
 }));
 
 const unlocked = { hasEnded: () => true };
-const parameters = { locks: [{ lockName: 'Front Door', delaySeconds: 60, doorSensorName: 'Front Door Sensor' }] };
+const parameters = { locks: [{ lockName: 'Lock A', delaySeconds: 60, doorSensorName: 'Door Sensor A' }] };
 
 function startKaren() {
   jest.isolateModules(() => {

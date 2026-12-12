@@ -81,11 +81,11 @@ describe('StateStore', () => {
   it('lists the keys starting with a prefix', () => {
     const state = new StateStore(tempDirectory());
 
-    state.set('timer:auto-relock:Front/Back Door', '{}');
-    state.set('timer:light-off:Utility', '{}');
+    state.set('timer:auto-relock:Lock/Gate A', '{}');
+    state.set('timer:light-off:Light A', '{}');
     state.set('tado.refresh_token', 'abc');
 
-    expect(state.keysStartingWith('timer:auto-relock:')).toEqual(['timer:auto-relock:Front/Back Door']);
+    expect(state.keysStartingWith('timer:auto-relock:')).toEqual(['timer:auto-relock:Lock/Gate A']);
   });
 
   it('imports keys from a legacy file without overwriting ones already stored', () => {

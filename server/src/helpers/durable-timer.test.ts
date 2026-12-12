@@ -56,14 +56,14 @@ describe('durableTimer', () => {
     const handler = jest.fn(async () => {});
     const timer = startKaren().default<{ brightness: number }>('light-off', handler);
 
-    timer.start('Utility', dayjs.duration(10, 'minute'), { brightness: 40 });
-    expect(storedKeys()).toEqual(['timer:light-off:Utility']);
+    timer.start('Light A', dayjs.duration(10, 'minute'), { brightness: 40 });
+    expect(storedKeys()).toEqual(['timer:light-off:Light A']);
 
     await jest.advanceTimersByTimeAsync(10 * 60 * 1000 - 1);
     expect(handler).not.toHaveBeenCalled();
 
     await jest.advanceTimersByTimeAsync(1);
-    expect(handler).toHaveBeenCalledWith('Utility', { brightness: 40 });
+    expect(handler).toHaveBeenCalledWith('Light A', { brightness: 40 });
     expect(storedKeys()).toEqual([]);
   });
 
@@ -71,8 +71,8 @@ describe('durableTimer', () => {
     const handler = jest.fn(async () => {});
     const timer = startKaren().default('light-off', handler);
 
-    timer.start('Utility', dayjs.duration(10, 'minute'));
-    timer.cancel('Utility');
+    timer.start('Light A', dayjs.duration(10, 'minute'));
+    timer.cancel('Light A');
 
     await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
     expect(handler).not.toHaveBeenCalled();
@@ -83,21 +83,21 @@ describe('durableTimer', () => {
     const handler = jest.fn(async () => {});
     const timer = startKaren().default('light-off', handler);
 
-    timer.start('Utility', dayjs.duration(10, 'minute'));
-    timer.start('Landing', dayjs.duration(10, 'minute'));
+    timer.start('Light A', dayjs.duration(10, 'minute'));
+    timer.start('Light B', dayjs.duration(10, 'minute'));
     await jest.advanceTimersByTimeAsync(5 * 60 * 1000);
-    timer.start('Utility', dayjs.duration(10, 'minute'));
+    timer.start('Light A', dayjs.duration(10, 'minute'));
 
     await jest.advanceTimersByTimeAsync(5 * 60 * 1000);
-    expect(handler.mock.calls).toEqual([['Landing', undefined]]);
+    expect(handler.mock.calls).toEqual([['Light B', undefined]]);
 
     await jest.advanceTimersByTimeAsync(5 * 60 * 1000);
-    expect(handler.mock.calls).toEqual([['Landing', undefined], ['Utility', undefined]]);
+    expect(handler.mock.calls).toEqual([['Light B', undefined], ['Light A', undefined]]);
   });
 
   it('fires a timer pending over a restart at its original time', async () => {
     startKaren().default<{ doorSensorName: string }>('auto-relock', async () => {})
-      .start('Front Door', dayjs.duration(60, 'second'), { doorSensorName: 'Front Door Sensor' });
+      .start('Lock A', dayjs.duration(60, 'second'), { doorSensorName: 'Door Sensor A' });
 
     await jest.advanceTimersByTimeAsync(20 * 1000);
 
@@ -111,11 +111,11 @@ describe('durableTimer', () => {
     expect(handler).not.toHaveBeenCalled();
 
     await jest.advanceTimersByTimeAsync(1);
-    expect(handler).toHaveBeenCalledWith('Front Door', { doorSensorName: 'Front Door Sensor' });
+    expect(handler).toHaveBeenCalledWith('Lock A', { doorSensorName: 'Door Sensor A' });
   });
 
   it('fires a timer that came due while Karen was down as soon as it is defined', async () => {
-    startKaren().default('auto-relock', async () => {}).start('Front Door', dayjs.duration(60, 'second'));
+    startKaren().default('auto-relock', async () => {}).start('Lock A', dayjs.duration(60, 'second'));
 
     stopKaren();
     jest.setSystemTime(dayjs().add(1, 'hour').toDate());
@@ -125,11 +125,11 @@ describe('durableTimer', () => {
     startKaren().default('auto-relock', handler);
 
     await jest.advanceTimersByTimeAsync(0);
-    expect(handler).toHaveBeenCalledWith('Front Door', undefined);
+    expect(handler).toHaveBeenCalledWith('Lock A', undefined);
   });
 
   it('discards a stored timer it cannot read', async () => {
-    writeFileSync(join(mockStateDirectory, 'timer:auto-relock:Front Door'), '{"fireAt":');
+    writeFileSync(join(mockStateDirectory, 'timer:auto-relock:Lock A'), '{"fireAt":');
 
     const handler = jest.fn(async () => {});
 
@@ -149,16 +149,16 @@ describe('durableTimer', () => {
   });
 
   it('deletes stored timers that nothing has defined', () => {
-    startKaren().default('light-off', async () => {}).start('Utility', dayjs.duration(10, 'minute'));
+    startKaren().default('light-off', async () => {}).start('Light A', dayjs.duration(10, 'minute'));
     writeFileSync(join(mockStateDirectory, 'tado.refresh_token'), 'abc');
 
     stopKaren();
 
     const { default: durableTimer, deleteUndefinedTimers } = startKaren();
 
-    durableTimer('auto-relock', async () => {}).start('Front Door', dayjs.duration(60, 'second'));
+    durableTimer('auto-relock', async () => {}).start('Lock A', dayjs.duration(60, 'second'));
     deleteUndefinedTimers();
 
-    expect(storedKeys()).toEqual(['tado.refresh_token', 'timer:auto-relock:Front Door']);
+    expect(storedKeys()).toEqual(['tado.refresh_token', 'timer:auto-relock:Lock A']);
   });
 });
