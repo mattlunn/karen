@@ -1,7 +1,7 @@
 import ws from 'ws';
 import config from '../../config';
 import logger from '../../logger';
-import type { MediaSearchResult, MediaType, PlaybackAction } from '../../models/capabilities';
+import type { MediaSearchResult, MediaType } from '../../models/capabilities';
 
 const RECONNECT_DELAY_MS = 30_000;
 const HEARTBEAT_INTERVAL_MS = 30_000;
@@ -26,7 +26,7 @@ interface MusicAssistantItem {
   artists?: { name: string }[];
 }
 
-async function command<T>(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+export async function command<T = unknown>(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`${config.music_assistant.url}/api`, {
     signal,
     method: 'POST',
@@ -42,14 +42,6 @@ async function command<T>(name: string, args: Record<string, unknown>, signal?: 
   }
 
   return response.json();
-}
-
-export async function playMedia(playerId: string, media: string): Promise<void> {
-  await command('player_queues/play_media', { queue_id: playerId, media, option: 'replace' });
-}
-
-export async function setVolume(playerId: string, volumeLevel: number): Promise<void> {
-  await command('players/cmd/volume_set', { player_id: playerId, volume_level: volumeLevel });
 }
 
 function toPlayer(player: MusicAssistantPlayer): Player {
@@ -127,10 +119,4 @@ export async function searchMusic(provider: string, query: string, type: MediaTy
   const uri = first.uri.replace(/^[^:]+/, provider);
 
   return { name: first.name, artists: (first.artists ?? []).map((artist) => artist.name), uri };
-}
-
-export async function controlQueue(playerId: string, action: PlaybackAction): Promise<void> {
-  const commands = { pause: 'player_queues/pause', resume: 'player_queues/play', stop: 'player_queues/stop', next: 'player_queues/next' };
-
-  await command(commands[action], { queue_id: playerId });
 }

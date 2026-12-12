@@ -1,4 +1,4 @@
-import { controlQueue, getPlayers, playMedia, searchMusic, setVolume } from './client';
+import { command, getPlayers, searchMusic } from './client';
 
 jest.mock('../../config', () => ({
   __esModule: true,
@@ -12,11 +12,11 @@ beforeEach(() => {
   global.fetch = fetchMock;
 });
 
-describe('playMedia', () => {
-  it('replaces the player\'s queue with the media', async () => {
-    fetchMock.mockResolvedValue(new Response('null'));
+describe('command', () => {
+  it('sends the command and its arguments to the API, with the token', async () => {
+    fetchMock.mockResolvedValue(Response.json(null));
 
-    await playMedia('player-1', 'spotify://track/abc');
+    await command('player_queues/play_media', { queue_id: 'player-1', media: 'spotify://track/abc' });
 
     const [url, init] = fetchMock.mock.calls[0];
 
@@ -25,28 +25,14 @@ describe('playMedia', () => {
     expect(JSON.parse(init.body)).toEqual({
       message_id: 'player_queues/play_media',
       command: 'player_queues/play_media',
-      args: { queue_id: 'player-1', media: 'spotify://track/abc', option: 'replace' },
+      args: { queue_id: 'player-1', media: 'spotify://track/abc' },
     });
   });
 
   it('throws when Music Assistant refuses', async () => {
     fetchMock.mockResolvedValue(new Response('Authentication required', { status: 401 }));
 
-    await expect(playMedia('player-1', 'spotify://track/abc')).rejects.toThrow('(401)');
-  });
-});
-
-describe('setVolume', () => {
-  it('sets the player\'s volume', async () => {
-    fetchMock.mockResolvedValue(Response.json(null));
-
-    await setVolume('player-1', 40);
-
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
-      message_id: 'players/cmd/volume_set',
-      command: 'players/cmd/volume_set',
-      args: { player_id: 'player-1', volume_level: 40 },
-    });
+    await expect(command('players/all', {})).rejects.toThrow('(401)');
   });
 });
 
@@ -88,20 +74,5 @@ describe('searchMusic', () => {
     fetchMock.mockResolvedValue(Response.json({ playlists: [] }));
 
     expect(await searchMusic('spotify--house', 'nothing like this', 'playlist')).toBeNull();
-  });
-});
-
-describe('controlQueue', () => {
-  it.each([
-    ['pause', 'player_queues/pause'],
-    ['resume', 'player_queues/play'],
-    ['stop', 'player_queues/stop'],
-    ['next', 'player_queues/next'],
-  ] as const)('%s sends %s', async (action, command) => {
-    fetchMock.mockResolvedValue(Response.json(null));
-
-    await controlQueue('player-1', action);
-
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ command, args: { queue_id: 'player-1' } });
   });
 });

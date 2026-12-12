@@ -1,7 +1,7 @@
 import config from '../../config';
 import { Device } from '../../models';
 import { MediaType, PlaybackAction } from '../../models/capabilities';
-import { controlQueue, Player, playMedia, searchMusic, setVolume, watchPlayers } from './client';
+import { command, Player, searchMusic, watchPlayers } from './client';
 
 Device.registerProvider('music-assistant', {
   getCapabilities() {
@@ -11,16 +11,18 @@ Device.registerProvider('music-assistant', {
   provideMediaPlayerCapability() {
     return {
       async setVolume(device: Device, volume: number) {
-        await setVolume(device.providerId, volume);
+        await command('players/cmd/volume_set', { player_id: device.providerId, volume_level: volume });
         await device.getMediaPlayerCapability().setVolumeState(volume);
       },
 
       async playMedia(device: Device, uri: string) {
-        await playMedia(device.providerId, uri);
+        await command('player_queues/play_media', { queue_id: device.providerId, media: uri, option: 'replace' });
       },
 
       async controlPlayback(device: Device, action: PlaybackAction) {
-        await controlQueue(device.providerId, action);
+        const commands = { pause: 'player_queues/pause', resume: 'player_queues/play', stop: 'player_queues/stop', next: 'player_queues/next' };
+
+        await command(commands[action], { queue_id: device.providerId });
       },
 
       getAccounts() {
