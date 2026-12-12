@@ -71,19 +71,25 @@ export async function setSwitches(switches: FoundDevices, isOn: boolean): Promis
   return confirm(switches, 'switches');
 }
 
-async function describePlace(place: string, sensors: Device[]): Promise<string | null> {
-  const thermostats = sensors.filter((sensor) => sensor.getCapabilities().includes('THERMOSTAT'));
+export async function describeTemperature(sensors: FoundDevices): Promise<string> {
+  if (sensors.devices.length === 0) {
+    return confirm(sensors, 'temperature sensors');
+  }
+
+  const thermostats = sensors.devices.filter((sensor) => sensor.getCapabilities().includes('THERMOSTAT'));
   // A thermostat measures the room itself; other sensors can be in a corner of it, like an en-suite.
-  const readings = await Promise.all((thermostats.length > 0 ? thermostats : sensors).map((sensor) => sensor.getTemperatureSensorCapability().getCurrentTemperatureEvent()));
+  const readings = await Promise.all((thermostats.length > 0 ? thermostats : sensors.devices).map((sensor) => sensor.getTemperatureSensorCapability().getCurrentTemperatureEvent()));
   const temperatures = readings.filter((reading) => reading !== null).map((reading) => reading.value);
 
   if (temperatures.length === 0) {
-    return null;
+    return "I don't have a temperature for there yet.";
   }
 
+  const [first] = sensors.devices;
+  const room = first.roomId === null ? null : await Room.findByPk(first.roomId);
   const average = temperatures.reduce((sum, temperature) => sum + temperature, 0) / temperatures.length;
   const heatingTargets = new Set(await Promise.all(thermostats.map((thermostat) => thermostat.getThermostatCapability().getTargetTemperature())));
-  const sentence = `It's ${Math.round(average)} degrees ${inRoom(place)}`;
+  const sentence = `It's ${Math.round(average)} degrees ${inRoom(room?.name ?? first.name)}`;
 
   if (heatingTargets.size !== 1) {
     return `${sentence}.`;
@@ -92,25 +98,6 @@ async function describePlace(place: string, sensors: Device[]): Promise<string |
   const [heatingTarget] = heatingTargets;
 
   return heatingTarget === 0 ? `${sentence}, and the heating's off.` : `${sentence}, and the heating's set to ${spokenDegrees(heatingTarget)}.`;
-}
-
-export async function describeTemperatures(sensors: FoundDevices): Promise<string> {
-  const rooms = await Room.findAll();
-  const byPlace = new Map<string, Device[]>();
-
-  for (const sensor of sensors.devices) {
-    const place = rooms.find((room) => room.id === sensor.roomId)?.name ?? sensor.name;
-
-    byPlace.set(place, [...byPlace.get(place) ?? [], sensor]);
-  }
-
-  const sentences = (await Promise.all([...byPlace].map(([place, placeSensors]) => describePlace(place, placeSensors)))).filter((sentence) => sentence !== null);
-
-  if (sensors.devices.length > 0 && sentences.length === 0) {
-    return "I don't have a temperature for there yet.";
-  }
-
-  return confirm(sensors, 'temperature sensors', sentences.join(' '));
 }
 
 export async function setHeating(thermostats: FoundDevices, degrees: number, relative: boolean): Promise<string> {

@@ -18,7 +18,7 @@ jest.mock('./actions', () => ({
   setLights: jest.fn().mockResolvedValue('OK.'),
   setBrightness: jest.fn(),
   setSwitches: jest.fn(),
-  describeTemperatures: jest.fn(),
+  describeTemperature: jest.fn(),
   setHeating: jest.fn(),
   setTimer: jest.fn(),
   cancelAllTimers: jest.fn(),
@@ -69,7 +69,7 @@ describe('askClaude', () => {
     expect(request.system).toContain('The speaker is in the Kitchen.');
     expect(request.model).toBe('claude-haiku-5-5');
     expect(tools.map((tool) => tool.name)).toEqual([
-      'set_lights', 'set_brightness', 'set_switches', 'get_temperatures', 'set_heating', 'set_timer', 'cancel_timers', 'list_timers', 'going_out', 'car_climate', 'play_music', 'control_music', 'get_forecast', 'web_search',
+      'set_lights', 'set_brightness', 'set_switches', 'get_temperature', 'set_heating', 'set_timer', 'cancel_timers', 'list_timers', 'going_out', 'car_climate', 'play_music', 'control_music', 'get_forecast', 'web_search',
     ]);
     expect(tools[0]).toMatchObject({
       strict: true,

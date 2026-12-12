@@ -2,7 +2,7 @@ import dayjs from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log } from '../../models';
 import type { Capability } from '../../models/capabilities';
-import { cancelAllTimers, describeTemperatures, describeTimers, findDevices, FoundDevices, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
+import { cancelAllTimers, describeTemperature, describeTimers, findDevices, FoundDevices, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
 import { askClaude } from './claude';
 import { Intent, parseIntent } from './intents';
 
@@ -47,7 +47,7 @@ async function answer(satellite: Device, text: string, intent: Intent | null): P
       return localOrClaude(satellite, text, intent.targets, { LIGHT: (found) => setBrightness(found, intent.level, false) });
 
     case 'temperature':
-      return localOrClaude(satellite, text, intent.targets, { TEMPERATURE_SENSOR: describeTemperatures });
+      return localOrClaude(satellite, text, intent.targets, { TEMPERATURE_SENSOR: describeTemperature });
 
     case 'set_heating':
       return localOrClaude(satellite, text, intent.targets, { THERMOSTAT: (found) => setHeating(found, intent.degrees, false) });

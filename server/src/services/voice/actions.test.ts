@@ -1,10 +1,10 @@
 import { Device, Room } from '../../models';
-import { describeTemperatures, findDevices, setBrightness, setHeating, setSwitches } from './actions';
+import { describeTemperature, findDevices, setBrightness, setHeating, setSwitches } from './actions';
 
 jest.mock('../../config', () => ({ __esModule: true, default: { music_assistant: { players: [], spotify_accounts: [] } } }));
 jest.mock('../music-assistant', () => ({}));
 jest.mock('./timers', () => ({}));
-jest.mock('../../models', () => ({ Device: { findByCapability: jest.fn() }, Room: { findAll: jest.fn() }, Log: {}, Stay: {} }));
+jest.mock('../../models', () => ({ Device: { findByCapability: jest.fn() }, Room: { findAll: jest.fn(), findByPk: jest.fn() }, Log: {}, Stay: {} }));
 
 interface FakeState {
   temperature?: number;
@@ -45,34 +45,35 @@ function inHouse(...devices: ReturnType<typeof fake>[]): void {
 
 beforeEach(() => {
   jest.mocked(Room.findAll).mockResolvedValue(rooms as Room[]);
+  jest.mocked(Room.findByPk).mockImplementation(async (id) => (rooms.find((room) => room.id === id) ?? null) as Room | null);
 });
 
-describe('describeTemperatures', () => {
+describe('describeTemperature', () => {
   it("reads a room's thermostat rather than its other sensors, and says what the heating's set to", async () => {
     inHouse(
       fake('Bedroom Thermostat', 2, ['TEMPERATURE_SENSOR', 'THERMOSTAT'], { temperature: 19.4, heatingTarget: 20.5 }),
       fake('En-suite Sensor', 2, ['TEMPERATURE_SENSOR'], { temperature: 23 }),
     );
 
-    expect(await describeTemperatures(await findDevices(satellite, 'TEMPERATURE_SENSOR', ['bedroom']))).toBe("It's 19 degrees in the Bedroom, and the heating's set to 20.5 degrees.");
+    expect(await describeTemperature(await findDevices(satellite, 'TEMPERATURE_SENSOR', ['bedroom']))).toBe("It's 19 degrees in the Bedroom, and the heating's set to 20.5 degrees.");
   });
 
   it('says when the heating is off', async () => {
     inHouse(fake('Kitchen Thermostat', 1, ['TEMPERATURE_SENSOR', 'THERMOSTAT'], { temperature: 18, heatingTarget: 0 }));
 
-    expect(await describeTemperatures(await findDevices(satellite, 'TEMPERATURE_SENSOR', []))).toBe("It's 18 degrees in the Kitchen, and the heating's off.");
+    expect(await describeTemperature(await findDevices(satellite, 'TEMPERATURE_SENSOR', []))).toBe("It's 18 degrees in the Kitchen, and the heating's off.");
   });
 
   it('averages the sensors in a room without a thermostat', async () => {
     inHouse(fake('Hall Sensor', 3, ['TEMPERATURE_SENSOR'], { temperature: 17 }), fake('Landing Sensor', 3, ['TEMPERATURE_SENSOR'], { temperature: 18 }));
 
-    expect(await describeTemperatures(await findDevices(satellite, 'TEMPERATURE_SENSOR', ['hall']))).toBe("It's 18 degrees in the Hall.");
+    expect(await describeTemperature(await findDevices(satellite, 'TEMPERATURE_SENSOR', ['hall']))).toBe("It's 18 degrees in the Hall.");
   });
 
   it("doesn't make up a temperature for a sensor that hasn't reported one", async () => {
     inHouse(fake('Hall Sensor', 3, ['TEMPERATURE_SENSOR']));
 
-    expect(await describeTemperatures(await findDevices(satellite, 'TEMPERATURE_SENSOR', ['hall']))).toBe("I don't have a temperature for there yet.");
+    expect(await describeTemperature(await findDevices(satellite, 'TEMPERATURE_SENSOR', ['hall']))).toBe("I don't have a temperature for there yet.");
   });
 });
 

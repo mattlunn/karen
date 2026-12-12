@@ -4,7 +4,7 @@ import config from '../../config';
 import dayjs from '../../dayjs';
 import type { Device } from '../../models';
 import {
-  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperatures, describeTimers, findDevices, goingOut, playMusic, setBrightness, setHeating, setLights, setSwitches, setTimer,
+  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperature, describeTimers, findDevices, goingOut, playMusic, setBrightness, setHeating, setLights, setSwitches, setTimer,
 } from './actions';
 import { fetchForecast } from './weather';
 
@@ -54,13 +54,13 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
     }),
     run: async (satellite, { targets, on }) => setSwitches(await findDevices(satellite, 'SWITCH', targets), on),
   }),
-  get_temperatures: houseTool({
-    description: "The temperature inside, and what each room's heating is set to.",
+  get_temperature: houseTool({
+    description: "The temperature in one room, and what its heating is set to. Call it once for each room to compare rooms.",
     resultIsSpokenReply: false,
     input: z.object({
-      rooms: z.array(z.string()).describe('Rooms with temperature sensors, exactly as listed. Empty for the room the speaker is in.'),
+      room: z.string().nullable().describe('A room with temperature sensors, exactly as listed. Null for the room the speaker is in.'),
     }),
-    run: async (satellite, { rooms }) => describeTemperatures(await findDevices(satellite, 'TEMPERATURE_SENSOR', rooms)),
+    run: async (satellite, { room }) => describeTemperature(await findDevices(satellite, 'TEMPERATURE_SENSOR', room === null ? [] : [room])),
   }),
   set_heating: houseTool({
     description: 'Set the temperature the heating aims for, until its next scheduled change.',
