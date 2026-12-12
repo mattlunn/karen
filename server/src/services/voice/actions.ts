@@ -1,9 +1,7 @@
-import config from '../../config';
 import dayjs, { Dayjs } from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log, Room, Stay } from '../../models';
-import type { Capability, ElectricVehicleCapability, PlaybackAction } from '../../models/capabilities';
-import { MusicType, searchMusic } from '../music-assistant/client';
+import type { Capability, ElectricVehicleCapability, MediaType, PlaybackAction } from '../../models/capabilities';
 import { formatDuration, normalise } from './intents';
 import { cancelTimers, runningTimers, startTimer } from './timers';
 
@@ -203,27 +201,27 @@ async function mediaPlayer(satellite: Device, room: string | null): Promise<Devi
   return target === undefined ? "I don't know which room I'm in." : `There's nothing to play music on ${inRoom(target)}.`;
 }
 
-export async function playMusic(satellite: Device, query: string, type: MusicType, account: string | null, room: string | null, signal?: AbortSignal): Promise<string> {
+export async function playMusic(satellite: Device, query: string, type: MediaType, account: string | null, room: string | null, signal?: AbortSignal): Promise<string> {
   const player = await mediaPlayer(satellite, room);
-  const spotify = account === null
-    ? config.music_assistant.spotify_accounts[0]
-    : config.music_assistant.spotify_accounts.find((candidate) => normalise(candidate.name) === normalise(account));
 
   if (typeof player === 'string') {
     return player;
   }
 
-  if (spotify === undefined) {
+  const capability = player.getMediaPlayerCapability();
+  const accountName = account === null ? null : capability.getAccounts().find((candidate) => normalise(candidate) === normalise(account));
+
+  if (accountName === undefined) {
     return `I don't know a Spotify account called ${account}.`;
   }
 
-  const result = await searchMusic(spotify.provider, query, type, signal);
+  const result = await capability.searchMedia(query, type, accountName, signal);
 
   if (result === null) {
     return `I couldn't find ${query}.`;
   }
 
-  await player.getMediaPlayerCapability().playMedia(result.uri);
+  await capability.playMedia(result.uri);
 
   const playerRoom = await roomName(player.roomId);
   const where = room === null || playerRoom === undefined ? '' : ` ${inRoom(playerRoom)}`;
@@ -281,7 +279,7 @@ export async function describeHome(satellite: Device): Promise<string> {
   const withRooms = (devices: Device[]) => devices.map((device) => (nameOf(device.roomId) === undefined ? device.name : `${device.name} (${nameOf(device.roomId)})`)).join(', ');
   const roomsOf = (devices: Device[]) => [...new Set(devices.map((device) => nameOf(device.roomId)).filter((room) => room !== undefined))].join(', ');
   const here = nameOf(satellite.roomId);
-  const [defaultAccount, ...otherAccounts] = config.music_assistant.spotify_accounts.map((account) => account.name);
+  const [defaultAccount, ...otherAccounts] = [...new Set(mediaPlayers.flatMap((player) => player.getMediaPlayerCapability().getAccounts()))];
 
   return [
     here === undefined ? "The speaker you're talking through isn't in a room." : `The speaker you're talking through is in the ${here}.`,
@@ -291,7 +289,7 @@ export async function describeHome(satellite: Device): Promise<string> {
     `Rooms with heating controls: ${roomsOf(thermostats)}.`,
     `Rooms with temperature sensors: ${roomsOf(sensors)}.`,
     `Rooms music can play in: ${roomsOf(mediaPlayers)}.`,
-    `Spotify accounts: ${defaultAccount} (the default)${otherAccounts.map((name) => `, ${name}`).join('')}.`,
+    defaultAccount === undefined ? 'There are no Spotify accounts.' : `Spotify accounts: ${defaultAccount} (the default)${otherAccounts.map((name) => `, ${name}`).join('')}.`,
     `It's ${dayjs().format('dddd D MMMM YYYY, HH:mm')}.`,
   ].join('\n');
 }

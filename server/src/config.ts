@@ -233,7 +233,6 @@ export interface AppConfig {
       player_id: string;
       name: string;
     }[];
-    poll_cron: string;
   };
   voice: {
     sounds_url: string;

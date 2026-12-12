@@ -1,8 +1,7 @@
 import { Device, Room } from '../../models';
-import { describeTemperature, findDevices, setBrightness, setHeating, setMusicVolume, setSwitches } from './actions';
+import { describeTemperature, findDevices, playMusic, setBrightness, setHeating, setMusicVolume, setSwitches } from './actions';
 
-jest.mock('../../config', () => ({ __esModule: true, default: { music_assistant: { spotify_accounts: [] } } }));
-jest.mock('../music-assistant/client', () => ({}));
+jest.mock('../../config', () => ({ __esModule: true, default: {} }));
 jest.mock('./timers', () => ({}));
 jest.mock('../../models', () => ({ Device: { findByCapability: jest.fn() }, Room: { findAll: jest.fn(), findByPk: jest.fn() }, Log: {}, Stay: {} }));
 
@@ -26,6 +25,9 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
   const mediaPlayer = {
     getVolumeEvent: jest.fn().mockResolvedValue(state.volume === undefined || state.volume === null ? null : { value: state.volume }),
     setVolume: jest.fn().mockResolvedValue(undefined),
+    getAccounts: () => ['Alex', 'Sam'],
+    searchMedia: jest.fn().mockResolvedValue({ name: 'Song', artists: ['Band'], uri: 'media://song' }),
+    playMedia: jest.fn().mockResolvedValue(undefined),
   };
 
   return {
@@ -152,5 +154,26 @@ describe('setMusicVolume', () => {
     inHouse(fake('Kitchen Player', 1, ['MEDIA_PLAYER']));
 
     expect(await setMusicVolume(satellite, 40, false, 'Bedroom')).toBe("There's nothing to play music on in the Bedroom.");
+  });
+});
+
+describe('playMusic', () => {
+  it('searches on the account asked for, in any case, and plays the result', async () => {
+    const player = fake('Kitchen Player', 1, ['MEDIA_PLAYER']);
+
+    inHouse(player);
+
+    expect(await playMusic(satellite, 'song', 'track', 'SAM', null)).toBe('Playing Song by Band.');
+    expect(player.mediaPlayer.searchMedia).toHaveBeenCalledWith('song', 'track', 'Sam', undefined);
+    expect(player.mediaPlayer.playMedia).toHaveBeenCalledWith('media://song');
+  });
+
+  it("says when it doesn't know the account", async () => {
+    const player = fake('Kitchen Player', 1, ['MEDIA_PLAYER']);
+
+    inHouse(player);
+
+    expect(await playMusic(satellite, 'song', 'track', 'Jo', null)).toBe("I don't know a Spotify account called Jo.");
+    expect(player.mediaPlayer.searchMedia).not.toHaveBeenCalled();
   });
 });

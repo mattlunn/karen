@@ -1,6 +1,6 @@
 import { MediaPlayerBaseCapability } from './capabilities.gen';
 import { Device } from '..';
-import { PlaybackAction } from './index';
+import { MediaSearchResult, MediaType, PlaybackAction } from './index';
 
 export class MediaPlayerCapability extends MediaPlayerBaseCapability {
   playMedia(uri: string): Promise<void> {
@@ -13,5 +13,17 @@ export class MediaPlayerCapability extends MediaPlayerBaseCapability {
     return Device.getProviderCapabilities(this.device.provider)
       .provideMediaPlayerCapability!()
       .controlPlayback(this.device, action);
+  }
+
+  getAccounts(): string[] {
+    return Device.getProviderCapabilities(this.device.provider)
+      .provideMediaPlayerCapability!()
+      .getAccounts(this.device);
+  }
+
+  searchMedia(query: string, type: MediaType, account: string | null, signal?: AbortSignal): Promise<MediaSearchResult | null> {
+    return Device.getProviderCapabilities(this.device.provider)
+      .provideMediaPlayerCapability!()
+      .searchMedia(this.device, query, type, account, signal);
   }
 }

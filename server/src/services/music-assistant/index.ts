@@ -1,10 +1,7 @@
 import config from '../../config';
-import logger from '../../logger';
 import { Device } from '../../models';
-import { PlaybackAction } from '../../models/capabilities';
-import { createBackgroundTransaction } from '../../helpers/newrelic';
-import nowAndSetCron from '../../helpers/now-and-set-cron';
-import { controlQueue, getPlayers, Player, playMedia, setVolume } from './client';
+import { MediaType, PlaybackAction } from '../../models/capabilities';
+import { controlQueue, Player, playMedia, searchMusic, setVolume, watchPlayers } from './client';
 
 Device.registerProvider('music-assistant', {
   getCapabilities() {
@@ -25,6 +22,22 @@ Device.registerProvider('music-assistant', {
       async controlPlayback(device: Device, action: PlaybackAction) {
         await controlQueue(device.providerId, action);
       },
+
+      getAccounts() {
+        return config.music_assistant.spotify_accounts.map((account) => account.name);
+      },
+
+      async searchMedia(_device: Device, query: string, type: MediaType, account: string | null, signal?: AbortSignal) {
+        const spotify = account === null
+          ? config.music_assistant.spotify_accounts[0]
+          : config.music_assistant.spotify_accounts.find((candidate) => candidate.name === account);
+
+        if (spotify === undefined) {
+          throw new Error(`There's no Music Assistant account called ${account}`);
+        }
+
+        return searchMusic(spotify.provider, query, type, signal);
+      },
     };
   },
 
@@ -44,29 +57,27 @@ Device.registerProvider('music-assistant', {
   }
 });
 
-nowAndSetCron(createBackgroundTransaction('music-assistant:poll', async () => {
+async function recordPlayer(player: Player): Promise<void> {
+  const device = await Device.findByProviderId('music-assistant', player.id);
+
+  if (device === null) {
+    return;
+  }
+
+  const mediaPlayer = device.getMediaPlayerCapability();
+
+  await device.getConnectivityCapability().setIsConnectedState(player.isAvailable);
+  await mediaPlayer.setIsPlayingState(player.isPlaying);
+
+  if (player.volume !== null) {
+    await mediaPlayer.setVolumeState(player.volume);
+  }
+}
+
+async function recordDisconnected(): Promise<void> {
   const devices = await Device.findByProvider('music-assistant');
-  const players = await getPlayers().catch((error): Player[] => {
-    logger.error(error, "Couldn't poll Music Assistant's players");
 
-    return [];
-  });
+  await Promise.all(devices.map((device) => device.getConnectivityCapability().setIsConnectedState(false)));
+}
 
-  await Promise.all(devices.map(async (device) => {
-    const player = players.find((candidate) => candidate.id === device.providerId);
-
-    await device.getConnectivityCapability().setIsConnectedState(player?.isAvailable ?? false);
-
-    if (player === undefined) {
-      return;
-    }
-
-    const mediaPlayer = device.getMediaPlayerCapability();
-
-    await mediaPlayer.setIsPlayingState(player.isPlaying);
-
-    if (player.volume !== null) {
-      await mediaPlayer.setVolumeState(player.volume);
-    }
-  }));
-}), config.music_assistant.poll_cron);
+watchPlayers(recordPlayer, recordDisconnected);

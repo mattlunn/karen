@@ -1,19 +1,23 @@
+import ws from 'ws';
 import config from '../../config';
-import type { PlaybackAction } from '../../models/capabilities';
+import logger from '../../logger';
+import type { MediaSearchResult, MediaType, PlaybackAction } from '../../models/capabilities';
 
-export type MusicType = 'track' | 'artist' | 'album' | 'playlist';
-
-export interface MusicSearchResult {
-  name: string;
-  artists: string[];
-  uri: string;
-}
+const RECONNECT_DELAY_MS = 30_000;
+const HEARTBEAT_INTERVAL_MS = 30_000;
 
 export interface Player {
   id: string;
   isAvailable: boolean;
   volume: number | null;
   isPlaying: boolean;
+}
+
+interface MusicAssistantPlayer {
+  player_id: string;
+  available: boolean;
+  volume_level: number | null;
+  playback_state: string;
 }
 
 interface MusicAssistantItem {
@@ -48,18 +52,64 @@ export async function setVolume(playerId: string, volumeLevel: number): Promise<
   await command('players/cmd/volume_set', { player_id: playerId, volume_level: volumeLevel });
 }
 
-export async function getPlayers(): Promise<Player[]> {
-  const players = await command<{ player_id: string; available: boolean; volume_level: number | null; playback_state: string }[]>('players/all', {});
-
-  return players.map((player) => ({
+function toPlayer(player: MusicAssistantPlayer): Player {
+  return {
     id: player.player_id,
     isAvailable: player.available,
     volume: player.volume_level,
     isPlaying: player.playback_state === 'playing',
-  }));
+  };
 }
 
-export async function searchMusic(provider: string, query: string, type: MusicType, signal?: AbortSignal): Promise<MusicSearchResult | null> {
+export async function getPlayers(): Promise<Player[]> {
+  return (await command<MusicAssistantPlayer[]>('players/all', {})).map(toPlayer);
+}
+
+// Events start once authenticated. An idle player sends none, so each connection starts by reading every player.
+export function watchPlayers(onPlayer: (player: Player) => Promise<void>, onDisconnected: () => Promise<void>): void {
+  const socket = new ws(`${config.music_assistant.url.replace(/^http/, 'ws')}/ws`);
+  let isAlive = true;
+  const heartbeat = setInterval(() => {
+    if (!isAlive) {
+      socket.terminate();
+    }
+
+    isAlive = false;
+    socket.ping();
+  }, HEARTBEAT_INTERVAL_MS);
+  const report = (players: Player[]) => Promise.all(players.map(onPlayer)).catch((error) => logger.error(error, "Couldn't record Music Assistant's players"));
+
+  socket.on('pong', () => {
+    isAlive = true;
+  });
+
+  socket.on('message', (data) => {
+    const message = JSON.parse(data.toString());
+
+    if (message.server_version !== undefined) {
+      socket.send(JSON.stringify({ message_id: 'auth', command: 'auth', args: { token: config.music_assistant.api_token } }));
+    } else if (message.message_id === 'auth') {
+      if (message.error_code !== undefined) {
+        logger.error(`Music Assistant refused the websocket's token: ${message.details}`);
+        socket.close();
+      } else {
+        getPlayers().then(report, (error) => logger.error(error, "Couldn't read Music Assistant's players"));
+      }
+    } else if (message.event === 'player_updated' || message.event === 'player_added') {
+      report([toPlayer(message.data)]);
+    }
+  });
+
+  socket.on('error', (error) => logger.error(error, 'Music Assistant websocket failed'));
+
+  socket.on('close', () => {
+    clearInterval(heartbeat);
+    onDisconnected().catch((error) => logger.error(error));
+    setTimeout(() => watchPlayers(onPlayer, onDisconnected), RECONNECT_DELAY_MS);
+  });
+}
+
+export async function searchMusic(provider: string, query: string, type: MediaType, signal?: AbortSignal): Promise<MediaSearchResult | null> {
   const results = await command<Record<string, MusicAssistantItem[] | undefined>>('music/search', {
     search_query: query,
     media_types: [type],

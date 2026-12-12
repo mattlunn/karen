@@ -90,9 +90,20 @@ export interface ProviderTelevisionCapability extends ProviderTelevisionCapabili
 
 export type PlaybackAction = 'pause' | 'resume' | 'stop' | 'next';
 
+export type MediaType = 'track' | 'artist' | 'album' | 'playlist';
+
+export interface MediaSearchResult {
+  name: string;
+  artists: string[];
+  uri: string;
+}
+
 export interface ProviderMediaPlayerCapability extends ProviderMediaPlayerCapabilityBase {
   playMedia(device: Device, uri: string): Promise<void>;
   controlPlayback(device: Device, action: PlaybackAction): Promise<void>;
+  // The first is used when no account is asked for.
+  getAccounts(device: Device): string[];
+  searchMedia(device: Device, query: string, type: MediaType, account: string | null, signal?: AbortSignal): Promise<MediaSearchResult | null>;
 }
 
 export type SpeakerSound = 'beeps' | 'siren' | 'doorbell';
