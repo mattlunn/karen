@@ -1,6 +1,6 @@
 import { Device } from '../../models';
 import { ScheduledChange } from '../../models/capabilities';
-import TadoClient, { TadoClientError, ZoneOverlayResponse, ZoneState, ZoneTimetableBlock, ZonesState, exchangeRefreshTokenForAccessToken } from './client';
+import TadoClient, { TadoClientError, Zone, ZoneOverlayResponse, ZoneState, ZoneTimetableBlock, ZonesState, exchangeRefreshTokenForAccessToken } from './client';
 import config from '../../config';
 import state from '../../state';
 import nowAndSetCron from '../../helpers/now-and-set-cron';
@@ -62,20 +62,17 @@ const getAccessToken = (() => {
   };
 })();
 
-let uncalibratedValveZoneIdsCache: { zoneIds: Set<number>, fetchedAt: Date } | null = null;
+let zonesCache: { zones: Zone[], fetchedAt: Date } | null = null;
 
-// A valve whose battery is too flat to drive its motor stays stuck calibrating, while still reporting temperature and staying ONLINE.
-async function getUncalibratedValveZoneIds(client: TadoClient): Promise<Set<number>> {
-  if (uncalibratedValveZoneIdsCache === null || dayjs().diff(uncalibratedValveZoneIdsCache.fetchedAt, 'hour', true) >= 1) {
-    const zones = await client.getZones();
-
-    uncalibratedValveZoneIdsCache = {
-      zoneIds: new Set(zones.filter(z => z.devices.some(d => d.mountingState && d.mountingState.value !== 'CALIBRATED')).map(z => z.id)),
+async function getZonesFetchedWithinTheLastHour(client: TadoClient): Promise<Zone[]> {
+  if (zonesCache === null || dayjs().diff(zonesCache.fetchedAt, 'hour', true) >= 1) {
+    zonesCache = {
+      zones: await client.getZones(),
       fetchedAt: new Date()
     };
   }
 
-  return uncalibratedValveZoneIdsCache.zoneIds;
+  return zonesCache.zones;
 }
 
 async function updateTargetTemperatureFromOverlay(device: Device, overlay: ZoneOverlayResponse): Promise<void> {
@@ -222,7 +219,6 @@ Device.registerProvider('tado', {
     for (const zone of zones) {
       if (zone.type === 'HEATING') {
         const zoneId = String(zone.id);
-        const hasLowBattery = zone.devices.some(d => d.batteryState === 'LOW');
         let knownDevice = await Device.findByProviderId('tado', zoneId);
 
         if (!knownDevice) {
@@ -238,7 +234,6 @@ Device.registerProvider('tado', {
 
         await knownDevice.save();
         await knownDevice.getThermostatCapability().setSetbackTemperatureState(await client.getMinimumAwayTemperatureForZone(zoneId));
-        await knownDevice.getBatteryLowIndicatorCapability().setIsBatteryLowState(hasLowBattery);
       }
     }
   }
@@ -248,7 +243,7 @@ nowAndSetCron(createBackgroundTransaction('tado:sync', async () => {
   const client = new TadoClient(await getAccessToken(), config.tado.home_id);
   const devices = await Device.findByProvider('tado');
   const zonesState = await client.getZonesState();
-  const uncalibratedValveZoneIds = await getUncalibratedValveZoneIds(client);
+  const zones = await getZonesFetchedWithinTheLastHour(client);
 
   for (const device of devices) {
     const thermostatCapability = device.getThermostatCapability();
@@ -259,7 +254,12 @@ nowAndSetCron(createBackgroundTransaction('tado:sync', async () => {
       continue;
     }
 
+    const zoneDevices = zones.find(z => String(z.id) === device.providerId)?.devices ?? [];
+    // A valve whose battery is too flat to drive its motor stays stuck calibrating, while still reporting temperature and staying ONLINE.
+    const hasUncalibratedValve = zoneDevices.some(d => d.mountingState && d.mountingState.value !== 'CALIBRATED');
+
     await Promise.all([
+      device.getBatteryLowIndicatorCapability().setIsBatteryLowState(zoneDevices.some(d => d.batteryState === 'LOW')),
       device.getHumiditySensorCapability().setHumidityState(zoneState.sensorDataPoints.humidity.percentage, new Date(zoneState.sensorDataPoints.humidity.timestamp)),
 
       thermostatCapability.setPowerState(zoneState.activityDataPoints.heatingPower.percentage, new Date(zoneState.activityDataPoints.heatingPower.timestamp)),
@@ -267,7 +267,7 @@ nowAndSetCron(createBackgroundTransaction('tado:sync', async () => {
       thermostatCapability.setCurrentTemperatureState(zoneState.sensorDataPoints.insideTemperature.celsius, new Date(zoneState.sensorDataPoints.insideTemperature.timestamp)),
       thermostatCapability.setTargetTemperatureState(zoneState.setting.power === 'ON' ? zoneState.setting.temperature.celsius : 0, new Date()),
       thermostatCapability.setIsPassiveState(config.tado.passive_zone_names.includes(device.name)),
-      device.getConnectivityCapability().setIsConnectedState(zoneState.link.state === 'ONLINE' && !uncalibratedValveZoneIds.has(Number(device.providerId)))
+      device.getConnectivityCapability().setIsConnectedState(zoneState.link.state === 'ONLINE' && !hasUncalibratedValve)
     ]);
   }
 }), config.tado.sync_cron);
