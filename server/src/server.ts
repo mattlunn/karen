@@ -24,9 +24,6 @@ import { createServer } from 'http';
 import compression from 'compression';
 import { createBackgroundTransaction } from './helpers/newrelic';
 import { deleteUndefinedTimers } from './helpers/durable-timer';
-import state from './state';
-
-state.importMissingKeysFrom(join(__dirname, '../config/state.json'));
 
 require('./services/synology');
 require('./services/unifi');

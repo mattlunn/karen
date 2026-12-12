@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'fs';
+import { mkdtempSync, readdirSync, readFileSync, statSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { StateStore } from './state';
@@ -95,28 +95,5 @@ describe('StateStore', () => {
     state.set('tado.refresh_token', 'abc');
 
     expect(state.keysStartingWith('timer:auto-relock:')).toEqual(['timer:auto-relock:Lock/Gate A']);
-  });
-
-  it('imports keys from a legacy file without overwriting ones already stored', () => {
-    const directory = tempDirectory();
-    const legacyFilePath = join(directory, 'state.json');
-    const state = new StateStore(join(directory, 'state'));
-
-    writeFileSync(legacyFilePath, JSON.stringify({ 'tado.refresh_token': 'old', 'alexa.refresh_token': 'xyz' }));
-    state.set('tado.refresh_token', 'rotated');
-
-    state.importMissingKeysFrom(legacyFilePath);
-
-    expect(state.get('tado.refresh_token')).toBe('rotated');
-    expect(state.get('alexa.refresh_token')).toBe('xyz');
-  });
-
-  it('ignores a legacy file that does not exist', () => {
-    const directory = tempDirectory();
-    const state = new StateStore(join(directory, 'state'));
-
-    state.importMissingKeysFrom(join(directory, 'state.json'));
-
-    expect(state.keysStartingWith('')).toEqual([]);
   });
 });

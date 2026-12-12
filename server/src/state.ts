@@ -59,20 +59,6 @@ export class StateStore {
 
     return readdirSync(this.#directory).map(fromFileName).filter(key => key.startsWith(prefix));
   }
-
-  importMissingKeysFrom(legacyFilePath: string): void {
-    if (!existsSync(legacyFilePath)) {
-      return;
-    }
-
-    const values: Record<string, string> = JSON.parse(readFileSync(legacyFilePath, 'utf8'));
-
-    for (const [key, value] of Object.entries(values)) {
-      if (!this.has(key)) {
-        this.set(key, value);
-      }
-    }
-  }
 }
 
 export default new StateStore(join(__dirname, '../config/state'));
