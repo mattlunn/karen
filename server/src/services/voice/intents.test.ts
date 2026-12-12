@@ -2,12 +2,22 @@ import { formatDuration, parseDuration, parseIntent } from './intents';
 
 describe('parseIntent', () => {
   it.each([
-    ['Turn the lights on.', { type: 'lights', isOn: true, target: null }],
-    ['Turn off the lights please', { type: 'lights', isOn: false, target: null }],
-    ['Lights off', { type: 'lights', isOn: false, target: null }],
-    ['Turn off the playroom lights.', { type: 'lights', isOn: false, target: 'playroom' }],
-    ['Switch on the lamp', { type: 'lights', isOn: true, target: 'lamp' }],
-    ['Turn the hallway light off', { type: 'lights', isOn: false, target: 'hallway' }],
+    ['Turn the lights on.', { type: 'on_off', isOn: true, targets: [] }],
+    ['Turn off the lights please', { type: 'on_off', isOn: false, targets: [] }],
+    ['Lights off', { type: 'on_off', isOn: false, targets: [] }],
+    ['Turn off the playroom lights.', { type: 'on_off', isOn: false, targets: ['playroom'] }],
+    ['Switch on the lamp', { type: 'on_off', isOn: true, targets: ['lamp'] }],
+    ['Turn the hallway light off', { type: 'on_off', isOn: false, targets: ['hallway'] }],
+    ['Turn on the fireplace', { type: 'on_off', isOn: true, targets: ['fireplace'] }],
+    ['Set the lights to 50%', { type: 'brightness', level: 50, targets: [] }],
+    ['Dim the playroom lights to 20 percent.', { type: 'brightness', level: 20, targets: ['playroom'] }],
+    ['Turn the lamp up to 80%', { type: 'brightness', level: 80, targets: ['lamp'] }],
+    ["What's the temperature in here?", { type: 'temperature', targets: [] }],
+    ['What is the temperature in the playroom?', { type: 'temperature', targets: ['playroom'] }],
+    ['How warm is it inside?', { type: 'temperature', targets: [] }],
+    ['Set the heating to 20 degrees.', { type: 'set_heating', degrees: 20, targets: [] }],
+    ['Set the playroom heating to 19.5', { type: 'set_heating', degrees: 19.5, targets: ['playroom'] }],
+    ['Turn the thermostat in the playroom up to 21', { type: 'set_heating', degrees: 21, targets: ['playroom'] }],
     ['Set a timer for 10 minutes.', { type: 'set_timer', seconds: 600, name: null }],
     ['Set a 5 minute timer', { type: 'set_timer', seconds: 300, name: null }],
     ['Set a pasta timer for 12 minutes', { type: 'set_timer', seconds: 720, name: 'pasta' }],
@@ -32,6 +42,8 @@ describe('parseIntent', () => {
     'Tell me a joke',
     "What's the weather like tomorrow?",
     'Play some relaxing jazz in the dining room',
+    "What's the temperature?",
+    'Dim the lights',
   ])('%s is not understood', (text) => {
     expect(parseIntent(text)).toBeNull();
   });

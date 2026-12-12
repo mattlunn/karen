@@ -1,7 +1,8 @@
 import dayjs from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log } from '../../models';
-import { cancelAllTimers, describeTimers, findLights, setLights, setTimer } from './actions';
+import type { Capability } from '../../models/capabilities';
+import { cancelAllTimers, describeTemperature, describeTimers, findDevices, FoundDevices, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
 import { askClaude } from './claude';
 import { Intent, parseIntent } from './intents';
 
@@ -14,26 +15,42 @@ interface Answer {
   outcome: 'answered' | 'too_slow' | 'refused';
 }
 
-async function claude(satellite: Device, text: string, localFellThrough: boolean): Promise<Answer> {
-  return { ...await askClaude(text, satellite), handledBy: 'claude', localFellThrough };
-}
-
 async function local(speech: string | Promise<string>): Promise<Answer> {
   return { speech: await speech, handledBy: 'local', outcome: 'answered' };
 }
 
+type DeviceAction = (found: FoundDevices) => Promise<string>;
+
+// Tries each capability in order, and leaves the command to Claude if every one is missing a target.
+async function localOrClaude(satellite: Device, text: string, targets: string[], actions: Partial<Record<Capability, DeviceAction>>): Promise<Answer> {
+  for (const [capability, act] of Object.entries(actions) as [Capability, DeviceAction][]) {
+    const found = await findDevices(satellite, capability, targets);
+
+    if (found.missing.length === 0) {
+      return local(act(found));
+    }
+  }
+
+  return { ...await askClaude(text, satellite), handledBy: 'claude', localFellThrough: true };
+}
+
+// Each pattern also fits things that aren't in the house, like "turn the car's heating off", which are Claude's.
 async function answer(satellite: Device, text: string, intent: Intent | null): Promise<Answer> {
   switch (intent?.type) {
-    case 'lights': {
-      const targets = intent.target === null ? [] : [intent.target];
+    case 'on_off':
+      return localOrClaude(satellite, text, intent.targets, {
+        LIGHT: (found) => setLights(found, intent.isOn),
+        SWITCH: (found) => setSwitches(found, intent.isOn),
+      });
 
-      // "Turn the car's heating off" also fits the lights pattern; anything that isn't a light or room is Claude's.
-      if ((await findLights(satellite, targets)).missing.length > 0) {
-        return claude(satellite, text, true);
-      }
+    case 'brightness':
+      return localOrClaude(satellite, text, intent.targets, { LIGHT: (found) => setBrightness(found, intent.level, false) });
 
-      return local(setLights(satellite, intent.isOn, targets));
-    }
+    case 'temperature':
+      return localOrClaude(satellite, text, intent.targets, { TEMPERATURE_SENSOR: describeTemperature });
+
+    case 'set_heating':
+      return localOrClaude(satellite, text, intent.targets, { THERMOSTAT: (found) => setHeating(found, intent.degrees, false) });
 
     case 'set_timer':
       return local(intent.seconds === null ? 'How long should the timer be?' : setTimer(satellite, intent.seconds, intent.name));
@@ -51,7 +68,7 @@ async function answer(satellite: Device, text: string, intent: Intent | null): P
       return local(`It's ${dayjs().format('dddd D MMMM')}.`);
 
     default:
-      return claude(satellite, text, false);
+      return { ...await askClaude(text, satellite), handledBy: 'claude', localFellThrough: false };
   }
 }
 
