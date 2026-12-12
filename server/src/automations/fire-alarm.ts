@@ -32,18 +32,4 @@ export default function ({ deviceName }: z.infer<typeof parameters>) {
 
     await Log.notify({ severity: 'critical', audience: 'all', devices: [await event.getDevice()], message });
   }));
-
-  DeviceCapabilityEvents.onConnectivityIsConnectedEnd(isThisDevice, createBackgroundTransaction('automations:fire-alarm:offline', async (event: BooleanEvent) => {
-    const message = `Fire alarm has gone offline as of ${dayjs(event.start).format('HH:mm')}.`;
-
-    logger.warn({ event: 'fire-alarm-offline' }, message);
-    await Log.notify({ severity: 'warning', audience: 'all', devices: [await event.getDevice()], message });
-  }));
-
-  DeviceCapabilityEvents.onConnectivityIsConnectedStart(isThisDevice, createBackgroundTransaction('automations:fire-alarm:online', async (event: BooleanEvent) => {
-    const message = `Fire alarm is back online as of ${dayjs(event.start).format('HH:mm')}.`;
-
-    logger.info({ event: 'fire-alarm-online' }, message);
-    await Log.notify({ severity: 'notice', audience: 'all', devices: [await event.getDevice()], message });
-  }));
 }

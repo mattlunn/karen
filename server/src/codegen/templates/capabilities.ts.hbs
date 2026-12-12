@@ -161,10 +161,13 @@ export type {{#if providerClassName}}{{providerClassName}}{{else}}Provider{{capa
 
 {{/each}}
 
-export type Capability =
+export const capabilityNames = [
   {{#each capabilities}}
-  | '{{capabilityEnumName}}'
+  '{{capabilityEnumName}}',
   {{/each}}
+] as const;
+
+export type Capability = typeof capabilityNames[number];
 
 export type DeviceCapabilityEvent =
     | 'ON_DEVICE_CAPABILITY_PROPERTY_CHANGED'
