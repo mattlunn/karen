@@ -36,6 +36,10 @@ export async function playMedia(playerId: string, media: string): Promise<void> 
   await command('player_queues/play_media', { queue_id: playerId, media, option: 'replace' });
 }
 
+export async function setVolume(playerId: string, volumeLevel: number): Promise<void> {
+  await command('players/cmd/volume_set', { player_id: playerId, volume_level: volumeLevel });
+}
+
 export async function searchMusic(provider: string, query: string, type: MusicType, signal?: AbortSignal): Promise<MusicSearchResult | null> {
   const results = await command<Record<string, MusicAssistantItem[] | undefined>>('music/search', {
     search_query: query,

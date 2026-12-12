@@ -1,4 +1,4 @@
-import { controlQueue, playMedia, searchMusic } from './music-assistant';
+import { controlQueue, playMedia, searchMusic, setVolume } from './music-assistant';
 
 jest.mock('../config', () => ({
   __esModule: true,
@@ -33,6 +33,20 @@ describe('playMedia', () => {
     fetchMock.mockResolvedValue(new Response('Authentication required', { status: 401 }));
 
     await expect(playMedia('player-1', 'spotify://track/abc')).rejects.toThrow('(401)');
+  });
+});
+
+describe('setVolume', () => {
+  it('sets the player\'s volume', async () => {
+    fetchMock.mockResolvedValue(Response.json(null));
+
+    await setVolume('player-1', 40);
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      message_id: 'players/cmd/volume_set',
+      command: 'players/cmd/volume_set',
+      args: { player_id: 'player-1', volume_level: 40 },
+    });
   });
 });
 
