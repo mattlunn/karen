@@ -85,15 +85,6 @@ describe('setHeating', () => {
     expect(await setHeating(satellite, 1.4, true, [])).toBe('Heating set to 20.5 degrees until the next scheduled change.');
     expect(thermostat.thermostat.setTargetTemperatureUntilNextScheduledChange).toHaveBeenCalledWith(20.5);
   });
-
-  it("refuses a temperature the heating can't be set to, and changes nothing", async () => {
-    const thermostat = fake('Kitchen Thermostat', 1, ['THERMOSTAT']);
-
-    inHouse(thermostat);
-
-    expect(await setHeating(satellite, 30, false, [])).toBe('I can only set the heating between 5 and 25 degrees.');
-    expect(thermostat.thermostat.setTargetTemperatureUntilNextScheduledChange).not.toHaveBeenCalled();
-  });
 });
 
 describe('setBrightness', () => {

@@ -7,10 +7,6 @@ import { controlQueue, MusicType, playMedia, searchMusic } from '../music-assist
 import { formatDuration, normalise } from './intents';
 import { cancelTimers, runningTimers, startTimer } from './timers';
 
-// Tado's range for heating.
-const MIN_HEATING = 5;
-const MAX_HEATING = 25;
-
 export async function findDevices(satellite: Device, capability: Capability, targets: string[]): Promise<{ devices: Device[]; missing: string[] }> {
   const [devices, rooms] = await Promise.all([Device.findByCapability(capability), Room.findAll()]);
   const chosen = new Set<Device>();
@@ -125,10 +121,6 @@ export async function setHeating(satellite: Device, degrees: number, relative: b
 
     return { capability, target: Math.round(target * 2) / 2 };
   }));
-
-  if (changes.some(({ target }) => target < MIN_HEATING || target > MAX_HEATING)) {
-    return `I can only set the heating between ${MIN_HEATING} and ${MAX_HEATING} degrees.`;
-  }
 
   await Promise.all(changes.map(({ capability, target }) => capability.setTargetTemperatureUntilNextScheduledChange(target)));
 
