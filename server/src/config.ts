@@ -21,15 +21,6 @@ export interface PreconditioningPreset {
 }
 
 export interface AppConfig {
-  alexa: {
-    id: string;
-    client_id: string;
-    client_secret: string;
-    devices: {
-      id: string;
-      name: string;
-    }[];
-  };
   s3: {
     access_key_id: string;
     secret_access_key: string;
@@ -84,7 +75,7 @@ export interface AppConfig {
       name: string;
       host: string;
       psk: string;
-      channels: { label: string; number: number; aliases?: string[] }[];
+      channels: { label: string; number: number }[];
     }[];
     poll_cron: string;
     connect_timeout_milliseconds: number;

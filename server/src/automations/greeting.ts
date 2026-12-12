@@ -24,12 +24,12 @@ const greetings: ((name: string) => Announcement[])[] = [
 ];
 
 export const parameters = z.object({
-  alexa_name: z.string(),
+  speaker_name: z.string(),
   greeting_window_minutes: z.number().positive()
 });
 
 export default async function ({
-  alexa_name: alexaName,
+  speaker_name: speakerName,
   greeting_window_minutes: greetingWindowMinutes,
 }: z.infer<typeof parameters>) {
   let unannouncedStay: Stay | null = null;
@@ -52,12 +52,12 @@ export default async function ({
         return;
       }
 
-      const [alexa, user] = await Promise.all([
-        Device.findByNameOrError(alexaName),
+      const [speaker, user] = await Promise.all([
+        Device.findByNameOrError(speakerName),
         stay.getUser()
       ]);
 
-      await alexa.getSpeakerCapability().emitSound(greetings[Math.floor(Math.random() * greetings.length)](user.handle));
+      await speaker.getSpeakerCapability().emitSound(greetings[Math.floor(Math.random() * greetings.length)](user.handle));
     }
   }));
 
