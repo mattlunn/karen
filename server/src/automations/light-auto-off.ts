@@ -8,33 +8,77 @@ import durableTimer from '../helpers/durable-timer';
 export const parameters = z.object({
   lights: z.array(z.object({
     lightName: z.string(),
-    offDelayMinutes: z.number().positive()
+    offDelayMinutes: z.number().positive(),
+    motionSensors: z.array(z.object({
+      name: z.string(),
+      zone: z.string().nullish()
+    })).optional()
   })).min(1)
 });
 
-const offTimer = durableTimer('light-auto-off', async (lightName: string, { offDelayMinutes }: { offDelayMinutes: number }) => {
+type MotionSensors = NonNullable<z.infer<typeof parameters>['lights'][number]['motionSensors']>;
+
+const offTimer = durableTimer('light-auto-off', async (lightName: string, { offDelayMinutes, isMotionAware }: { offDelayMinutes: number; isMotionAware?: boolean }) => {
   const light = await Device.findByNameOrError(lightName);
 
   await light.getLightCapability().setIsOn(false);
 
+  const reason = isMotionAware ? 'there has been no motion' : 'it has been left on';
+
   await Log.notify({
     severity: 'info',
     devices: [light],
-    message: `Turning off ${light.name}, as it has been left on for ${offDelayMinutes} minutes`
+    message: `Turning off ${light.name}, as ${reason} for ${offDelayMinutes} minutes`
   });
 });
 
+async function isAnySensorDetectingMotion(motionSensors: MotionSensors): Promise<boolean> {
+  const states = await Promise.all(motionSensors.map(async ({ name, zone = null }) => {
+    const device = await Device.findByNameOrError(name);
+    return device.getMotionSensorCapability(zone).getHasMotion();
+  }));
+
+  return states.some(Boolean);
+}
+
 export default function ({ lights }: z.infer<typeof parameters>) {
-  for (const { lightName, offDelayMinutes } of lights) {
+  for (const { lightName, offDelayMinutes, motionSensors = [] } of lights) {
+    const isMotionAware = motionSensors.length > 0;
+
+    async function startTimerUnlessMotion() {
+      if (await isAnySensorDetectingMotion(motionSensors)) {
+        offTimer.cancel(lightName);
+      } else {
+        offTimer.start(lightName, dayjs.duration(offDelayMinutes, 'minute'), { offDelayMinutes, isMotionAware });
+      }
+    }
+
     DeviceCapabilityEvents.onLightIsOnChanged(
       device => device.name === lightName,
       createBackgroundTransaction('automations:light-auto-off:light-changed', async (event: BooleanEvent) => {
         if (event.hasEnded()) {
           offTimer.cancel(lightName);
         } else {
-          offTimer.start(lightName, dayjs.duration(offDelayMinutes, 'minute'), { offDelayMinutes });
+          await startTimerUnlessMotion();
         }
       })
     );
+
+    for (const { name, zone = null } of motionSensors) {
+      DeviceCapabilityEvents.onMotionSensorHasMotionChanged(
+        device => device.name === name,
+        createBackgroundTransaction('automations:light-auto-off:motion-changed', async (event: BooleanEvent) => {
+          if (event.instanceId !== zone) {
+            return;
+          }
+
+          const light = await Device.findByNameOrError(lightName);
+
+          if (await light.getLightCapability().getIsOn()) {
+            await startTimerUnlessMotion();
+          }
+        })
+      );
+    }
   }
 }
