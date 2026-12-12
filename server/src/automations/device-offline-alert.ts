@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import dayjs from '../dayjs';
-import { Device, Log, type BooleanEvent } from '../models';
+import { Log, type BooleanEvent, type Device } from '../models';
 import { DeviceCapabilityEvents } from '../models/capabilities';
 import { createBackgroundTransaction } from '../helpers/newrelic';
-import logger from '../logger';
 
 export const parameters = z.object({
   devices: z.array(z.object({
@@ -58,22 +57,5 @@ export default function ({ devices }: z.infer<typeof parameters>) {
         }
       })
     );
-
-    // Pending alerts don't survive a restart; a device already offline past its delay was alerted on before it.
-    Device.findByNameOrError(deviceName).then(async (device) => {
-      const lastConnected = await device.getConnectivityCapability().getIsConnectedEvent();
-
-      if (lastConnected === null || lastConnected.end === null) {
-        return;
-      }
-
-      if (dayjs().diff(lastConnected.end, 'minute', true) >= delayMinutes) {
-        hasAlerted = true;
-      } else {
-        scheduleOfflineAlert(device, lastConnected.end);
-      }
-    }).catch((e) => {
-      logger.error(e, `device-offline-alert: failed to check ${deviceName} on startup`);
-    });
   }
 }

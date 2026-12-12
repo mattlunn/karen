@@ -1,24 +1,9 @@
-type MockDevice = {
-  name: string;
-  getConnectivityCapability: () => { getIsConnectedEvent: () => Promise<{ end: Date | null } | null> };
-};
-
-const mockOfflineSince: Record<string, Date | null> = {};
 const mockNotify = jest.fn();
 const mockHandlers: Record<string, (event: unknown) => Promise<void>> = {};
 
-function mockDevice(name: string): MockDevice {
-  return {
-    name,
-    getConnectivityCapability: () => ({ getIsConnectedEvent: async () => ({ end: mockOfflineSince[name] ?? null }) })
-  };
-}
-
 jest.mock('../config', () => ({}));
-jest.mock('../logger', () => ({ error: jest.fn() }));
 jest.mock('../helpers/newrelic', () => ({ createBackgroundTransaction: (_name: string, cb: unknown) => cb }));
 jest.mock('../models', () => ({
-  Device: { findByNameOrError: async (name: string) => mockDevice(name) },
   Log: { notify: (...args: unknown[]) => mockNotify(...args) }
 }));
 jest.mock('../models/capabilities', () => ({
@@ -31,7 +16,7 @@ jest.mock('../models/capabilities', () => ({
 import deviceOfflineAlert from './device-offline-alert';
 
 const minutes = (n: number) => n * 60 * 1000;
-const thermostat = mockDevice('Bedroom Thermostat');
+const thermostat = { name: 'Bedroom Thermostat' };
 const disconnect = () => mockHandlers.end({ end: new Date(), getDevice: async () => thermostat });
 const reconnect = () => mockHandlers.start({ start: new Date(), getDevice: async () => thermostat });
 
@@ -41,7 +26,6 @@ describe('device-offline-alert', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
     mockNotify.mockClear();
-    delete mockOfflineSince['Bedroom Thermostat'];
   });
 
   afterEach(() => {
@@ -86,25 +70,4 @@ describe('device-offline-alert', () => {
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ message: 'Bedroom Thermostat has been offline since 08:00.' }));
   });
 
-  it('alerts on startup for a device that went offline within its delay, at the end of that delay', async () => {
-    mockOfflineSince['Bedroom Thermostat'] = new Date('2026-12-12T07:30:00Z');
-    deviceOfflineAlert(config);
-
-    await jest.advanceTimersByTimeAsync(minutes(29));
-    expect(mockNotify).not.toHaveBeenCalled();
-
-    await jest.advanceTimersByTimeAsync(minutes(1));
-    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ message: 'Bedroom Thermostat has been offline since 07:30.' }));
-  });
-
-  it('does not re-alert on startup for a device offline past its delay, but says when it is back', async () => {
-    mockOfflineSince['Bedroom Thermostat'] = new Date('2026-12-12T06:00:00Z');
-    deviceOfflineAlert(config);
-
-    await jest.advanceTimersByTimeAsync(minutes(60));
-    expect(mockNotify).not.toHaveBeenCalled();
-
-    await reconnect();
-    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ message: 'Bedroom Thermostat is back online as of 09:00.' }));
-  });
 });
