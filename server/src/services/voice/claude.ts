@@ -4,7 +4,7 @@ import config from '../../config';
 import dayjs from '../../dayjs';
 import type { Device } from '../../models';
 import {
-  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperature, describeTimers, findDevices, goingOut, playMusic, setBrightness, setHeating, setLights, setSwitches, setTimer,
+  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperature, describeTimers, findDevices, goingOut, playMusic, setBrightness, setHeating, setLights, setMusicVolume, setSwitches, setTimer,
 } from './actions';
 import { fetchForecast } from './weather';
 
@@ -126,6 +126,16 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
       room: z.string().nullable().describe('A room music can play in, as listed, or null for the room the speaker is in.'),
     }),
     run: (satellite, { action, room }) => controlMusic(satellite, action, room),
+  }),
+  set_music_volume: houseTool({
+    description: 'Set how loud the music is, from 0 to 100.',
+    resultIsSpokenReply: true,
+    input: z.object({
+      volume: z.number().describe('A level, or with relative, the change, e.g. -10 for quieter.'),
+      relative: z.boolean(),
+      room: z.string().nullable().describe('A room music can play in, as listed, or null for the room the speaker is in.'),
+    }),
+    run: (satellite, { volume, relative, room }) => setMusicVolume(satellite, volume, relative, room),
   }),
   get_forecast: houseTool({
     description: 'The forecast for home: current conditions, the next 24 hours by hour, and the next 7 days.',

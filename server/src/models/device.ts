@@ -10,6 +10,7 @@ import {
   ProviderThermostatCapability,
   ProviderSwitchCapability,
   ProviderTelevisionCapability,
+  ProviderMediaPlayerCapability,
   ProviderElectricVehicleCapability,
   ProviderHeatPumpCapability,
   ProviderEnergyCostCapability,
@@ -28,6 +29,7 @@ import {
   ThermostatCapability,
   SwitchCapability,
   TelevisionCapability,
+  MediaPlayerCapability,
   HeatPumpCapability,
   SpeakerCapability,
   ElectricVehicleCapability,
@@ -130,6 +132,10 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
 
   getTelevisionCapability(instanceId: string | null = null): TelevisionCapability {
     return new TelevisionCapability(this, instanceId);
+  }
+
+  getMediaPlayerCapability(instanceId: string | null = null): MediaPlayerCapability {
+    return new MediaPlayerCapability(this, instanceId);
   }
 
   getElectricVehicleCapability(instanceId: string | null = null): ElectricVehicleCapability {
@@ -329,6 +335,7 @@ type ProviderHandler = {
   provideThermostatCapability?(): ProviderThermostatCapability;
   provideSwitchCapability?(): ProviderSwitchCapability;
   provideTelevisionCapability?(): ProviderTelevisionCapability;
+  provideMediaPlayerCapability?(): ProviderMediaPlayerCapability;
   provideSpeakerCapability?(): ProviderSpeakerCapability;
   provideElectricVehicleCapability?(): ProviderElectricVehicleCapability;
   provideHeatPumpCapability?(): ProviderHeatPumpCapability;

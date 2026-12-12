@@ -222,7 +222,7 @@ export interface AppConfig {
     }[];
   };
   music_assistant: {
-    url: string;
+    host: string;
     api_token: string;
     // The first is used when nobody's account is asked for.
     spotify_accounts: {
@@ -230,8 +230,8 @@ export interface AppConfig {
       provider: string;
     }[];
     players: {
-      room: string;
       player_id: string;
+      name: string;
     }[];
   };
   voice: {

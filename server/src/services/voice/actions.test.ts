@@ -1,8 +1,7 @@
 import { Device, Room } from '../../models';
-import { describeTemperature, findDevices, setBrightness, setHeating, setSwitches } from './actions';
+import { describeTemperature, findDevices, playMusic, setBrightness, setHeating, setMusicVolume, setSwitches } from './actions';
 
-jest.mock('../../config', () => ({ __esModule: true, default: { music_assistant: { players: [], spotify_accounts: [] } } }));
-jest.mock('../music-assistant', () => ({}));
+jest.mock('../../config', () => ({ __esModule: true, default: {} }));
 jest.mock('./timers', () => ({}));
 jest.mock('../../models', () => ({ Device: { findByCapability: jest.fn() }, Room: { findAll: jest.fn(), findByPk: jest.fn() }, Log: {}, Stay: {} }));
 
@@ -10,6 +9,7 @@ interface FakeState {
   temperature?: number;
   heatingTarget?: number;
   brightness?: number;
+  volume?: number | null;
 }
 
 const rooms = [{ id: 1, name: 'Kitchen' }, { id: 2, name: 'Bedroom' }, { id: 3, name: 'Hall' }];
@@ -22,6 +22,13 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
   };
   const light = { getBrightness: jest.fn().mockResolvedValue(state.brightness ?? 0), setBrightness: jest.fn().mockResolvedValue(undefined) };
   const sw = { setIsOn: jest.fn().mockResolvedValue(undefined) };
+  const mediaPlayer = {
+    getVolumeEvent: jest.fn().mockResolvedValue(state.volume === undefined || state.volume === null ? null : { value: state.volume }),
+    setVolume: jest.fn().mockResolvedValue(undefined),
+    getAccounts: () => ['Alex', 'Sam'],
+    searchMedia: jest.fn().mockResolvedValue({ name: 'Song', artists: ['Band'], uri: 'media://song' }),
+    playMedia: jest.fn().mockResolvedValue(undefined),
+  };
 
   return {
     name,
@@ -29,6 +36,7 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
     thermostat,
     light,
     sw,
+    mediaPlayer,
     getCapabilities: () => capabilities,
     getTemperatureSensorCapability: () => ({
       getCurrentTemperatureEvent: jest.fn().mockResolvedValue(state.temperature === undefined ? null : { value: state.temperature }),
@@ -36,6 +44,7 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
     getThermostatCapability: () => thermostat,
     getLightCapability: () => light,
     getSwitchCapability: () => sw,
+    getMediaPlayerCapability: () => mediaPlayer,
   };
 }
 
@@ -109,5 +118,62 @@ describe('setSwitches', () => {
 
     expect(await setSwitches(await findDevices(satellite, 'SWITCH', ['fireplace', 'hot tub']), true)).toBe("OK, but I couldn't find hot tub.");
     expect(fireplace.sw.setIsOn).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('setMusicVolume', () => {
+  it('sets the volume of the player in the room the speaker is in', async () => {
+    const player = fake('Kitchen Player', 1, ['MEDIA_PLAYER']);
+
+    inHouse(player, fake('Bedroom Player', 2, ['MEDIA_PLAYER']));
+
+    expect(await setMusicVolume(satellite, 40, false, null)).toBe('OK.');
+    expect(player.mediaPlayer.setVolume).toHaveBeenCalledWith(40);
+  });
+
+  it('keeps a relative change between 0 and 100', async () => {
+    const player = fake('Bedroom Player', 2, ['MEDIA_PLAYER'], { volume: 95 });
+
+    inHouse(player);
+
+    await setMusicVolume(satellite, 10, true, 'bedroom');
+
+    expect(player.mediaPlayer.setVolume).toHaveBeenCalledWith(100);
+  });
+
+  it("can't make a relative change without the current volume", async () => {
+    const player = fake('Kitchen Player', 1, ['MEDIA_PLAYER'], { volume: null });
+
+    inHouse(player);
+
+    expect(await setMusicVolume(satellite, -10, true, null)).toBe("I don't know how loud it is now.");
+    expect(player.mediaPlayer.setVolume).not.toHaveBeenCalled();
+  });
+
+  it("says when there's nothing to play music on in the room", async () => {
+    inHouse(fake('Kitchen Player', 1, ['MEDIA_PLAYER']));
+
+    expect(await setMusicVolume(satellite, 40, false, 'Bedroom')).toBe("There's nothing to play music on in the Bedroom.");
+  });
+});
+
+describe('playMusic', () => {
+  it('searches on the account asked for, in any case, and plays the result', async () => {
+    const player = fake('Kitchen Player', 1, ['MEDIA_PLAYER']);
+
+    inHouse(player);
+
+    expect(await playMusic(satellite, 'song', 'track', 'SAM', null)).toBe('Playing Song by Band.');
+    expect(player.mediaPlayer.searchMedia).toHaveBeenCalledWith('song', 'track', 'Sam', undefined);
+    expect(player.mediaPlayer.playMedia).toHaveBeenCalledWith('media://song');
+  });
+
+  it("says when it doesn't know the account", async () => {
+    const player = fake('Kitchen Player', 1, ['MEDIA_PLAYER']);
+
+    inHouse(player);
+
+    expect(await playMusic(satellite, 'song', 'track', 'Jo', null)).toBe("I don't know a Spotify account called Jo.");
+    expect(player.mediaPlayer.searchMedia).not.toHaveBeenCalled();
   });
 });

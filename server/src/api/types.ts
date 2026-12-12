@@ -80,6 +80,10 @@ export type CapabilityApiResponseBase = {
   isMuted: BooleanStateApiResponse;
   availableSources: TelevisionSourceApiResponse[];
 } | {
+  type: 'MEDIA_PLAYER';
+  volume: NumericStateApiResponse;
+  isPlaying: BooleanStateApiResponse;
+} | {
   type: 'BATTERY_LEVEL_INDICATOR';
   batteryPercentage: NumericStateApiResponse;
 } | {

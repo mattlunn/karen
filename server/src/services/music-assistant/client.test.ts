@@ -1,8 +1,8 @@
-import { controlQueue, playMedia, searchMusic } from './music-assistant';
+import { command, getPlayers, searchMusic } from './client';
 
-jest.mock('../config', () => ({
+jest.mock('../../config', () => ({
   __esModule: true,
-  default: { music_assistant: { url: 'http://music-assistant:8095', api_token: 'token' } },
+  default: { music_assistant: { host: 'music-assistant', api_token: 'token' } },
 }));
 
 const fetchMock = jest.fn();
@@ -12,27 +12,42 @@ beforeEach(() => {
   global.fetch = fetchMock;
 });
 
-describe('playMedia', () => {
-  it('replaces the player\'s queue with the media', async () => {
-    fetchMock.mockResolvedValue(new Response('null'));
+describe('command', () => {
+  it('sends the command and its arguments to the API, with the token', async () => {
+    fetchMock.mockResolvedValue(Response.json(null));
 
-    await playMedia('player-1', 'spotify://track/abc');
+    await command('player_queues/play_media', { queue_id: 'player-1', media: 'spotify://track/abc' });
 
     const [url, init] = fetchMock.mock.calls[0];
 
-    expect(url).toBe('http://music-assistant:8095/api');
+    expect(url).toBe('https://music-assistant/api');
     expect(init.headers.Authorization).toBe('Bearer token');
     expect(JSON.parse(init.body)).toEqual({
       message_id: 'player_queues/play_media',
       command: 'player_queues/play_media',
-      args: { queue_id: 'player-1', media: 'spotify://track/abc', option: 'replace' },
+      args: { queue_id: 'player-1', media: 'spotify://track/abc' },
     });
   });
 
   it('throws when Music Assistant refuses', async () => {
     fetchMock.mockResolvedValue(new Response('Authentication required', { status: 401 }));
 
-    await expect(playMedia('player-1', 'spotify://track/abc')).rejects.toThrow('(401)');
+    await expect(command('players/all', {})).rejects.toThrow('(401)');
+  });
+});
+
+describe('getPlayers', () => {
+  it("reads each player's volume and whether it's playing", async () => {
+    fetchMock.mockResolvedValue(Response.json([
+      { player_id: 'player-1', available: true, volume_level: 70, playback_state: 'playing' },
+      { player_id: 'player-2', available: false, volume_level: null, playback_state: 'paused' },
+    ]));
+
+    expect(await getPlayers()).toEqual([
+      { id: 'player-1', isAvailable: true, volume: 70, isPlaying: true },
+      { id: 'player-2', isAvailable: false, volume: null, isPlaying: false },
+    ]);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ command: 'players/all' });
   });
 });
 
@@ -59,20 +74,5 @@ describe('searchMusic', () => {
     fetchMock.mockResolvedValue(Response.json({ playlists: [] }));
 
     expect(await searchMusic('spotify--house', 'nothing like this', 'playlist')).toBeNull();
-  });
-});
-
-describe('controlQueue', () => {
-  it.each([
-    ['pause', 'player_queues/pause'],
-    ['resume', 'player_queues/play'],
-    ['stop', 'player_queues/stop'],
-    ['next', 'player_queues/next'],
-  ] as const)('%s sends %s', async (action, command) => {
-    fetchMock.mockResolvedValue(Response.json(null));
-
-    await controlQueue('player-1', action);
-
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ command, args: { queue_id: 'player-1' } });
   });
 });

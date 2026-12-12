@@ -1,5 +1,5 @@
 import { Device } from '../';
-import { ProviderThermostatCapabilityBase, ProviderElectricVehicleCapabilityBase, ProviderTelevisionCapabilityBase, ProviderHeatPumpCapabilityBase, ProviderMotionSensorSensitivityCapabilityBase } from './capabilities.gen';
+import { ProviderThermostatCapabilityBase, ProviderElectricVehicleCapabilityBase, ProviderTelevisionCapabilityBase, ProviderMediaPlayerCapabilityBase, ProviderHeatPumpCapabilityBase, ProviderMotionSensorSensitivityCapabilityBase } from './capabilities.gen';
 import { PriceSlot } from '../../helpers/prices';
 
 export { LightCapability } from './light';
@@ -10,6 +10,7 @@ export { ThermostatCapability } from './thermostat';
 export { ElectricVehicleCapability } from './electric-vehicle';
 export { HeatPumpCapability } from './heat-pump';
 export { TelevisionCapability } from './television';
+export { MediaPlayerCapability } from './media-player';
 export { BinCollectionCapability } from './bin-collection';
 export { EnergyCostCapability } from './energy-cost';
 export { ApplianceCapability } from './appliance';
@@ -85,6 +86,24 @@ export interface TelevisionSource {
 
 export interface ProviderTelevisionCapability extends ProviderTelevisionCapabilityBase {
   getAvailableSources(device: Device): TelevisionSource[];
+}
+
+export type PlaybackAction = 'pause' | 'resume' | 'stop' | 'next';
+
+export type MediaType = 'track' | 'artist' | 'album' | 'playlist';
+
+export interface MediaSearchResult {
+  name: string;
+  artists: string[];
+  uri: string;
+}
+
+export interface ProviderMediaPlayerCapability extends ProviderMediaPlayerCapabilityBase {
+  playMedia(device: Device, uri: string): Promise<void>;
+  controlPlayback(device: Device, action: PlaybackAction): Promise<void>;
+  // The first is used when no account is asked for.
+  getAccounts(device: Device): string[];
+  searchMedia(device: Device, query: string, type: MediaType, account: string | null, signal?: AbortSignal): Promise<MediaSearchResult | null>;
 }
 
 export type SpeakerSound = 'beeps' | 'siren' | 'doorbell';
