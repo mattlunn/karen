@@ -2,7 +2,7 @@ import { command, getPlayers, searchMusic } from './client';
 
 jest.mock('../../config', () => ({
   __esModule: true,
-  default: { music_assistant: { url: 'http://music-assistant:8095', api_token: 'token' } },
+  default: { music_assistant: { host: 'music-assistant', api_token: 'token' } },
 }));
 
 const fetchMock = jest.fn();
@@ -20,7 +20,7 @@ describe('command', () => {
 
     const [url, init] = fetchMock.mock.calls[0];
 
-    expect(url).toBe('http://music-assistant:8095/api');
+    expect(url).toBe('https://music-assistant/api');
     expect(init.headers.Authorization).toBe('Bearer token');
     expect(JSON.parse(init.body)).toEqual({
       message_id: 'player_queues/play_media',

@@ -27,7 +27,7 @@ interface MusicAssistantItem {
 }
 
 export async function command<T = unknown>(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${config.music_assistant.url}/api`, {
+  const response = await fetch(`https://${config.music_assistant.host}/api`, {
     signal,
     method: 'POST',
     headers: {
@@ -59,7 +59,7 @@ export async function getPlayers(): Promise<Player[]> {
 
 // Events start once authenticated. An idle player sends none, so each connection starts by reading every player.
 export function watchPlayers(onPlayer: (player: Player) => Promise<void>, onDisconnected: () => Promise<void>): void {
-  const socket = new ws(`${config.music_assistant.url.replace(/^http/, 'ws')}/ws`);
+  const socket = new ws(`wss://${config.music_assistant.host}/ws`);
   let isAlive = true;
   const heartbeat = setInterval(() => {
     if (!isAlive) {
