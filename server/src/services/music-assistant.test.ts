@@ -1,4 +1,4 @@
-import { controlQueue, playMedia, searchMusic, setVolume } from './music-assistant';
+import { controlQueue, getPlayerState, playMedia, searchMusic, setVolume } from './music-assistant';
 
 jest.mock('../config', () => ({
   __esModule: true,
@@ -47,6 +47,15 @@ describe('setVolume', () => {
       command: 'players/cmd/volume_set',
       args: { player_id: 'player-1', volume_level: 40 },
     });
+  });
+});
+
+describe('getPlayerState', () => {
+  it("reads the player's volume and whether it's playing", async () => {
+    fetchMock.mockResolvedValue(Response.json({ player_id: 'player-1', volume_level: 70, playback_state: 'playing' }));
+
+    expect(await getPlayerState('player-1')).toEqual({ volume: 70, playbackState: 'playing' });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ command: 'players/get', args: { player_id: 'player-1' } });
   });
 });
 

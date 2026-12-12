@@ -1,8 +1,9 @@
 import { Device, Room } from '../../models';
-import { describeTemperature, findDevices, setBrightness, setHeating, setSwitches } from './actions';
+import { getPlayerState, setVolume } from '../music-assistant';
+import { describeTemperature, findDevices, setBrightness, setHeating, setMusicVolume, setSwitches } from './actions';
 
-jest.mock('../../config', () => ({ __esModule: true, default: { music_assistant: { players: [], spotify_accounts: [] } } }));
-jest.mock('../music-assistant', () => ({}));
+jest.mock('../../config', () => ({ __esModule: true, default: { music_assistant: { players: [{ room: 'Kitchen', player_id: 'kitchen-player' }], spotify_accounts: [] } } }));
+jest.mock('../music-assistant', () => ({ getPlayerState: jest.fn(), setVolume: jest.fn() }));
 jest.mock('./timers', () => ({}));
 jest.mock('../../models', () => ({ Device: { findByCapability: jest.fn() }, Room: { findAll: jest.fn(), findByPk: jest.fn() }, Log: {}, Stay: {} }));
 
@@ -109,5 +110,35 @@ describe('setSwitches', () => {
 
     expect(await setSwitches(await findDevices(satellite, 'SWITCH', ['fireplace', 'hot tub']), true)).toBe("OK, but I couldn't find hot tub.");
     expect(fireplace.sw.setIsOn).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('setMusicVolume', () => {
+  beforeEach(() => {
+    jest.mocked(setVolume).mockClear();
+  });
+
+  it('sets the volume of the player in the room the speaker is in', async () => {
+    expect(await setMusicVolume(satellite, 40, false, null)).toBe('OK.');
+    expect(setVolume).toHaveBeenCalledWith('kitchen-player', 40);
+  });
+
+  it('keeps a relative change between 0 and 100', async () => {
+    jest.mocked(getPlayerState).mockResolvedValue({ volume: 95, playbackState: 'playing' });
+
+    await setMusicVolume(satellite, 10, true, 'kitchen');
+
+    expect(setVolume).toHaveBeenCalledWith('kitchen-player', 100);
+  });
+
+  it("can't make a relative change without the current volume", async () => {
+    jest.mocked(getPlayerState).mockResolvedValue({ volume: null, playbackState: 'idle' });
+
+    expect(await setMusicVolume(satellite, -10, true, null)).toBe("I don't know how loud it is now.");
+    expect(setVolume).not.toHaveBeenCalled();
+  });
+
+  it("says when there's nothing to play music on in the room", async () => {
+    expect(await setMusicVolume(satellite, 40, false, 'Bedroom')).toBe("There's nothing to play music on in the Bedroom.");
   });
 });

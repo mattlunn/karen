@@ -8,6 +8,11 @@ export interface MusicSearchResult {
   uri: string;
 }
 
+export interface PlayerState {
+  volume: number | null;
+  playbackState: 'playing' | 'paused' | 'idle';
+}
+
 interface MusicAssistantItem {
   name: string;
   uri: string;
@@ -38,6 +43,12 @@ export async function playMedia(playerId: string, media: string): Promise<void> 
 
 export async function setVolume(playerId: string, volumeLevel: number): Promise<void> {
   await command('players/cmd/volume_set', { player_id: playerId, volume_level: volumeLevel });
+}
+
+export async function getPlayerState(playerId: string): Promise<PlayerState> {
+  const player = await command<{ volume_level: number | null; playback_state: PlayerState['playbackState'] }>('players/get', { player_id: playerId });
+
+  return { volume: player.volume_level, playbackState: player.playback_state };
 }
 
 export async function searchMusic(provider: string, query: string, type: MusicType, signal?: AbortSignal): Promise<MusicSearchResult | null> {

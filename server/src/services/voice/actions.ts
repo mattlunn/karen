@@ -3,7 +3,7 @@ import dayjs, { Dayjs } from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log, Room, Stay } from '../../models';
 import type { Capability, ElectricVehicleCapability } from '../../models/capabilities';
-import { controlQueue, MusicType, playMedia, searchMusic } from '../music-assistant';
+import { controlQueue, getPlayerState, MusicType, playMedia, searchMusic, setVolume } from '../music-assistant';
 import { formatDuration, normalise } from './intents';
 import { cancelTimers, runningTimers, startTimer } from './timers';
 
@@ -237,6 +237,30 @@ export async function controlMusic(satellite: Device, action: 'pause' | 'resume'
   }
 
   await controlQueue(player.playerId, action);
+
+  return 'OK.';
+}
+
+export async function setMusicVolume(satellite: Device, volume: number, relative: boolean, room: string | null): Promise<string> {
+  const player = await musicPlayer(satellite, room);
+
+  if (typeof player === 'string') {
+    return player;
+  }
+
+  let level = volume;
+
+  if (relative) {
+    const { volume: current } = await getPlayerState(player.playerId);
+
+    if (current === null) {
+      return "I don't know how loud it is now.";
+    }
+
+    level += current;
+  }
+
+  await setVolume(player.playerId, Math.max(0, Math.min(100, Math.round(level))));
 
   return 'OK.';
 }
