@@ -275,6 +275,15 @@ export async function getCapabilityData(device: Device, capability: string, inst
       });
     }
 
+    case 'MEDIA_PLAYER': {
+      const mediaPlayer = device.getMediaPlayerCapability(instanceId);
+      return awaitPromises({
+        type: 'MEDIA_PLAYER' as const,
+        volume: mapNumericState(mediaPlayer.getVolumeEvent(), device),
+        isPlaying: mapBooleanState(mediaPlayer.getIsPlayingEvent(), device),
+      });
+    }
+
     case 'BATTERY_LEVEL_INDICATOR': {
       const battery = device.getBatteryLevelIndicatorCapability(instanceId);
       return awaitPromises({

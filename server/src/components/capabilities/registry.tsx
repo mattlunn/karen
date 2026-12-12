@@ -44,6 +44,7 @@ import {
   faSoap,
   faBottleDroplet,
   faJar,
+  faMusic,
 } from '@fortawesome/free-solid-svg-icons';
 import { useQueryClient, QueryClient } from '@tanstack/react-query';
 import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../../api/types';
@@ -539,6 +540,24 @@ export const registry: CapabilityUIRegistry = {
           const data = await updateTelevision(device.id, { isMuted: !cap.isMuted.value });
           updateDeviceCache(queryClient, device.id, data);
         },
+      }),
+    ],
+  },
+
+  MEDIA_PLAYER: {
+    priority: 33,
+    getCapabilityMetrics: (cap) => [
+      createCapability(cap.isPlaying, {
+        icon: faMusic,
+        title: 'Music',
+        value: (e) => e.value ? 'Playing' : 'Not playing',
+        iconColor: '#04A7F4',
+        iconHighlighted: (e) => e.value,
+      }),
+      createCapability(cap.volume, {
+        icon: faVolumeHigh,
+        title: 'Volume',
+        value: (e) => `${e.value}%`,
       }),
     ],
   },

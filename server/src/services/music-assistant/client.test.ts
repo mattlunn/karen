@@ -1,6 +1,6 @@
-import { controlQueue, getPlayerState, playMedia, searchMusic, setVolume } from './music-assistant';
+import { controlQueue, getPlayers, playMedia, searchMusic, setVolume } from './client';
 
-jest.mock('../config', () => ({
+jest.mock('../../config', () => ({
   __esModule: true,
   default: { music_assistant: { url: 'http://music-assistant:8095', api_token: 'token' } },
 }));
@@ -50,12 +50,18 @@ describe('setVolume', () => {
   });
 });
 
-describe('getPlayerState', () => {
-  it("reads the player's volume and whether it's playing", async () => {
-    fetchMock.mockResolvedValue(Response.json({ player_id: 'player-1', volume_level: 70, playback_state: 'playing' }));
+describe('getPlayers', () => {
+  it("reads each player's volume and whether it's playing", async () => {
+    fetchMock.mockResolvedValue(Response.json([
+      { player_id: 'player-1', available: true, volume_level: 70, playback_state: 'playing' },
+      { player_id: 'player-2', available: false, volume_level: null, playback_state: 'paused' },
+    ]));
 
-    expect(await getPlayerState('player-1')).toEqual({ volume: 70, playbackState: 'playing' });
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ command: 'players/get', args: { player_id: 'player-1' } });
+    expect(await getPlayers()).toEqual([
+      { id: 'player-1', isAvailable: true, volume: 70, isPlaying: true },
+      { id: 'player-2', isAvailable: false, volume: null, isPlaying: false },
+    ]);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ command: 'players/all' });
   });
 });
 

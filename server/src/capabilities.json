@@ -366,6 +366,24 @@
     }
   ]
 }, {
+  "name": "MediaPlayer",
+  "capabilityModelClassName": "MediaPlayerBase",
+  "capabilityProviderClassName": "ProviderMediaPlayerCapabilityBase",
+  "properties": [
+    {
+      "name": "Volume",
+      "isWriteable": true,
+      "type": "number",
+      "eventName": "media_player_volume"
+    },
+    {
+      "name": "IsPlaying",
+      "isWriteable": false,
+      "type": "boolean",
+      "eventName": "media_player_playing"
+    }
+  ]
+}, {
   "name": "Camera",
   "properties": []
 }, {

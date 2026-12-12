@@ -1,50 +1,58 @@
 import { z } from 'zod';
-import dayjs from '../dayjs';
-import { Log } from '../models';
+import state from '../state';
+import { Device, Log } from '../models';
 import { DeviceCapabilityEvents } from '../models/capabilities';
 import { createBackgroundTransaction } from '../helpers/newrelic';
-import durableTimer from '../helpers/durable-timer';
-import { getPlayerState, playMedia, setVolume } from '../services/music-assistant';
 
 export const parameters = z.object({
   buttonName: z.string(),
-  // Music Assistant's player id, from its settings for the player.
-  playerId: z.string(),
-  // A Music Assistant media URI, e.g. spotify://track/<id>.
+  playerName: z.string(),
+  // A media URI the player's provider understands, e.g. spotify://track/<id>.
   media: z.string(),
   volume: z.number().int().min(0).max(100),
 });
 
-const RESTORE_CHECK_INTERVAL = dayjs.duration(15, 'second');
+async function restoreVolume(player: Device, stateKey: string): Promise<void> {
+  const volume = state.get<number>(stateKey);
 
-const restoreVolumeTimer = durableTimer('play-music-on-button-restore-volume', async (playerId: string, { volume }: { volume: number }) => {
-  const { playbackState } = await getPlayerState(playerId);
-
-  if (playbackState === 'playing') {
-    restoreVolumeTimer.start(playerId, RESTORE_CHECK_INTERVAL, { volume });
-  } else {
-    await setVolume(playerId, volume);
+  if (volume !== undefined) {
+    state.delete(stateKey);
+    await player.getMediaPlayerCapability().setVolume(volume);
   }
-});
+}
 
-export default function ({ buttonName, playerId, media, volume }: z.infer<typeof parameters>) {
+export default function ({ buttonName, playerName, media, volume }: z.infer<typeof parameters>) {
+  const stateKey = `play-music-on-button.volume-to-restore.${playerName}`;
+
   DeviceCapabilityEvents.onButtonPressed(
     device => device.name === buttonName,
     createBackgroundTransaction('automations:play-music-on-button', async () => {
+      const player = await Device.findByNameOrError(playerName);
+      const mediaPlayer = player.getMediaPlayerCapability();
+
       try {
         // Pressed again mid-song: keep the volume from before the first press.
-        const volumeToRestore = restoreVolumeTimer.getPendingPayload(playerId)?.volume ?? (await getPlayerState(playerId)).volume;
+        if (state.get(stateKey) === undefined) {
+          const current = await mediaPlayer.getVolumeEvent();
 
-        await setVolume(playerId, volume);
-
-        if (volumeToRestore !== null) {
-          restoreVolumeTimer.start(playerId, RESTORE_CHECK_INTERVAL, { volume: volumeToRestore });
+          if (current !== null) {
+            state.set(stateKey, current.value);
+          }
         }
 
-        await playMedia(playerId, media);
+        await mediaPlayer.setVolume(volume);
+        await mediaPlayer.playMedia(media);
       } catch (err) {
         await Log.notify({ severity: 'warning', message: `🎵 ${buttonName} couldn't start the music: ${err}` });
+        await restoreVolume(player, stateKey);
       }
+    })
+  );
+
+  DeviceCapabilityEvents.onMediaPlayerIsPlayingEnd(
+    device => device.name === playerName,
+    createBackgroundTransaction('automations:play-music-on-button:restore-volume', async () => {
+      await restoreVolume(await Device.findByNameOrError(playerName), stateKey);
     })
   );
 }

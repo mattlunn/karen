@@ -1,4 +1,5 @@
-import config from '../config';
+import config from '../../config';
+import type { PlaybackAction } from '../../models/capabilities';
 
 export type MusicType = 'track' | 'artist' | 'album' | 'playlist';
 
@@ -8,9 +9,11 @@ export interface MusicSearchResult {
   uri: string;
 }
 
-export interface PlayerState {
+export interface Player {
+  id: string;
+  isAvailable: boolean;
   volume: number | null;
-  playbackState: 'playing' | 'paused' | 'idle';
+  isPlaying: boolean;
 }
 
 interface MusicAssistantItem {
@@ -45,10 +48,15 @@ export async function setVolume(playerId: string, volumeLevel: number): Promise<
   await command('players/cmd/volume_set', { player_id: playerId, volume_level: volumeLevel });
 }
 
-export async function getPlayerState(playerId: string): Promise<PlayerState> {
-  const player = await command<{ volume_level: number | null; playback_state: PlayerState['playbackState'] }>('players/get', { player_id: playerId });
+export async function getPlayers(): Promise<Player[]> {
+  const players = await command<{ player_id: string; available: boolean; volume_level: number | null; playback_state: string }[]>('players/all', {});
 
-  return { volume: player.volume_level, playbackState: player.playback_state };
+  return players.map((player) => ({
+    id: player.player_id,
+    isAvailable: player.available,
+    volume: player.volume_level,
+    isPlaying: player.playback_state === 'playing',
+  }));
 }
 
 export async function searchMusic(provider: string, query: string, type: MusicType, signal?: AbortSignal): Promise<MusicSearchResult | null> {
@@ -71,7 +79,7 @@ export async function searchMusic(provider: string, query: string, type: MusicTy
   return { name: first.name, artists: (first.artists ?? []).map((artist) => artist.name), uri };
 }
 
-export async function controlQueue(playerId: string, action: 'pause' | 'resume' | 'stop' | 'next'): Promise<void> {
+export async function controlQueue(playerId: string, action: PlaybackAction): Promise<void> {
   const commands = { pause: 'player_queues/pause', resume: 'player_queues/play', stop: 'player_queues/stop', next: 'player_queues/next' };
 
   await command(commands[action], { queue_id: playerId });
