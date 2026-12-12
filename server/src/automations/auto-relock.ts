@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import dayjs from '../dayjs';
 import { BooleanEvent, Device, Log } from '../models';
 import { DeviceCapabilityEvents } from '../models/capabilities';
 import { createBackgroundTransaction } from '../helpers/newrelic';
+import durableTimer from '../helpers/durable-timer';
 
 export const parameters = z.object({
   locks: z.array(z.object({
@@ -11,57 +13,55 @@ export const parameters = z.object({
   }))
 });
 
-type PendingRelock = {
-  timeout: ReturnType<typeof setTimeout>;
-  controller: AbortController;
-};
+const relocksInProgress = new Map<string, AbortController>();
+
+const relockTimer = durableTimer('auto-relock', async (lockName: string, { doorSensorName }: { doorSensorName: string }) => {
+  const [lock, doorSensor] = await Promise.all([
+    Device.findByNameOrError(lockName),
+    Device.findByNameOrError(doorSensorName)
+  ]);
+
+  // The door can open while Karen is down, when nothing is listening to cancel this relock.
+  if (await doorSensor.getContactSensorCapability().getIsOpen()) {
+    return;
+  }
+
+  const controller = new AbortController();
+
+  relocksInProgress.set(lockName, controller);
+
+  try {
+    await lock.getLockCapability().ensureIsLocked(controller.signal);
+  } catch (err) {
+    // An abort means a newer unlock (or a door opening) superseded this
+    // relock; that's expected, not a failure worth alerting on.
+    if (!controller.signal.aborted) {
+      await Log.notify({
+        severity: 'warning',
+        devices: [lock],
+        message: `Failed to auto-relock ${lockName}: ${err instanceof Error ? err.message : String(err)}`
+      });
+    }
+  } finally {
+    if (relocksInProgress.get(lockName) === controller) {
+      relocksInProgress.delete(lockName);
+    }
+  }
+});
+
+function cancelPendingRelock(lockName: string): void {
+  relockTimer.cancel(lockName);
+  relocksInProgress.get(lockName)?.abort();
+  relocksInProgress.delete(lockName);
+}
 
 export default function ({ locks }: z.infer<typeof parameters>) {
   for (const { lockName, delaySeconds, doorSensorName } of locks) {
-    let pending: PendingRelock | undefined;
-
-    function cancelPendingRelock(): void {
-      if (pending !== undefined) {
-        clearTimeout(pending.timeout);
-        pending.controller.abort();
-        pending = undefined;
-      }
-    }
-
-    function scheduleRelock(device: Device): void {
-      const controller = new AbortController();
-
-      const timeout = setTimeout(createBackgroundTransaction('automations:auto-relock:relock', async () => {
-        try {
-          await device.getLockCapability().ensureIsLocked(controller.signal);
-        } catch (err) {
-          // An abort means a newer unlock (or a door opening) superseded this
-          // relock; that's expected, not a failure worth alerting on.
-          if (!controller.signal.aborted) {
-            await Log.notify({
-              severity: 'warning',
-              devices: [device],
-              message: `Failed to auto-relock ${lockName}: ${err instanceof Error ? err.message : String(err)}`
-            });
-          }
-        } finally {
-          // Only clear if this attempt is still the current one for the lock.
-          if (pending?.controller === controller) {
-            pending = undefined;
-          }
-        }
-      }), delaySeconds * 1000);
-
-      pending = { timeout, controller };
-    }
-
     DeviceCapabilityEvents.onLockIsLockedChanged(
       device => device.name === lockName,
       createBackgroundTransaction('automations:auto-relock:lock-changed', async (event: BooleanEvent) => {
-        const device = await event.getDevice();
-
         // Any lock state change supersedes a scheduled relock.
-        cancelPendingRelock();
+        cancelPendingRelock(lockName);
 
         // hasEnded() === true means the "locked" event has ended, i.e. the lock is
         // now unlocked. We only ever auto-relock a lock that was left unlocked.
@@ -82,7 +82,7 @@ export default function ({ locks }: z.infer<typeof parameters>) {
           return;
         }
 
-        scheduleRelock(device);
+        relockTimer.start(lockName, dayjs.duration(delaySeconds, 'second'), { doorSensorName });
       })
     );
 
@@ -92,7 +92,7 @@ export default function ({ locks }: z.infer<typeof parameters>) {
     DeviceCapabilityEvents.onContactSensorIsOpenStart(
       device => device.name === doorSensorName,
       createBackgroundTransaction('automations:auto-relock:door-opened', async () => {
-        cancelPendingRelock();
+        cancelPendingRelock(lockName);
       })
     );
   }

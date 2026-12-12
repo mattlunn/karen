@@ -47,7 +47,7 @@ let tokenDetails: TokenDetails | undefined;
 
 export async function getAccessToken(): Promise<string> {
   if (!tokenDetails || Date.now() > tokenDetails.expiresAt) {
-    tokenDetails = await exchangeAuthenticationToken('refresh_token', state.getOrThrow('alexa.refresh_token'));
+    tokenDetails = await exchangeAuthenticationToken('refresh_token', state.getOrThrow<string>('alexa.refresh_token'));
   }
 
   return tokenDetails.accessToken;

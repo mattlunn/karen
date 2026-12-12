@@ -3,7 +3,7 @@ import dayjs from '../dayjs';
 import { Device, Log, type BooleanEvent } from '../models';
 import { DeviceCapabilityEvents } from '../models/capabilities';
 import { createBackgroundTransaction } from '../helpers/newrelic';
-import logger from '../logger';
+import durableTimer from '../helpers/durable-timer';
 
 export const parameters = z.object({
   lights: z.array(z.object({
@@ -12,42 +12,29 @@ export const parameters = z.object({
   })).min(1)
 });
 
+const offTimer = durableTimer('light-auto-off', async (lightName: string, { offDelayMinutes }: { offDelayMinutes: number }) => {
+  const light = await Device.findByNameOrError(lightName);
+
+  await light.getLightCapability().setIsOn(false);
+
+  await Log.notify({
+    severity: 'info',
+    devices: [light],
+    message: `Turning off ${light.name}, as it has been left on for ${offDelayMinutes} minutes`
+  });
+});
+
 export default function ({ lights }: z.infer<typeof parameters>) {
   for (const { lightName, offDelayMinutes } of lights) {
-    let offTimeout: ReturnType<typeof setTimeout> | undefined;
-
-    function startOffTimer(light: Device) {
-      clearTimeout(offTimeout);
-
-      offTimeout = setTimeout(createBackgroundTransaction('automations:light-auto-off:turn-off', async () => {
-        await light.getLightCapability().setIsOn(false);
-
-        await Log.notify({
-          severity: 'info',
-          devices: [light],
-          message: `Turning off ${light.name}, as it has been left on for ${offDelayMinutes} minutes`
-        });
-      }), dayjs.duration(offDelayMinutes, 'minute').asMilliseconds());
-    }
-
     DeviceCapabilityEvents.onLightIsOnChanged(
       device => device.name === lightName,
       createBackgroundTransaction('automations:light-auto-off:light-changed', async (event: BooleanEvent) => {
-        clearTimeout(offTimeout);
-
-        if (!event.hasEnded()) {
-          startOffTimer(await event.getDevice());
+        if (event.hasEnded()) {
+          offTimer.cancel(lightName);
+        } else {
+          offTimer.start(lightName, dayjs.duration(offDelayMinutes, 'minute'), { offDelayMinutes });
         }
       })
     );
-
-    // Off-timers don't survive a restart.
-    Device.findByNameOrError(lightName).then(async (light) => {
-      if (await light.getLightCapability().getIsOn()) {
-        startOffTimer(light);
-      }
-    }).catch((e) => {
-      logger.error(e, `light-auto-off: failed to check ${lightName} on startup`);
-    });
   }
 }

@@ -1,3 +1,5 @@
+import { createStateDirectory, emptyStateDirectory, stopKaren } from '../testing/fake-restart';
+
 type Handler = (event: { instanceId: string | null, hasEnded: () => boolean, getDevice: () => Promise<unknown> }) => Promise<void>;
 type Filter = (device: { name: string }) => boolean;
 
@@ -39,8 +41,16 @@ function mockDevice(name: string) {
   };
 }
 
+const mockStateDirectory = createStateDirectory();
+
+jest.mock('../state', () => {
+  const { StateStore } = jest.requireActual('../state');
+
+  return { __esModule: true, default: new StateStore(mockStateDirectory) };
+});
+
 jest.mock('../config', () => ({}));
-jest.mock('../logger', () => ({ error: jest.fn() }));
+jest.mock('../logger', () => ({ error: jest.fn(), warn: jest.fn() }));
 jest.mock('../helpers/newrelic', () => ({ createBackgroundTransaction: (_name: string, cb: unknown) => cb }));
 jest.mock('../helpers/time', () => ({ isWithinTime: () => true }));
 jest.mock('../models', () => ({
@@ -57,7 +67,22 @@ jest.mock('../models/capabilities', () => ({
   }
 }));
 
-import controlLightOnMotion from './control-light-on-motion';
+type Parameters = import('zod').infer<typeof import('./control-light-on-motion').parameters>;
+
+function startKaren(parameters: Parameters) {
+  jest.isolateModules(() => {
+    require('./control-light-on-motion').default(parameters);
+  });
+}
+
+async function restartKaren(parameters: Parameters) {
+  stopKaren();
+  mockHandlers.motion = [];
+  mockHandlers.lightOff = [];
+  startKaren(parameters);
+
+  await jest.advanceTimersByTimeAsync(0);
+}
 
 let nextId = 0;
 
@@ -65,20 +90,21 @@ let nextId = 0;
 async function setUp({ lightIsOn = false, hasMotion = false } = {}) {
   const lightName = `Light ${++nextId}`;
   const sensorName = `Sensor ${nextId}`;
-
-  mockLights[lightName] = { isOn: lightIsOn };
-  mockSensors[sensorName] = { hasMotion };
-
-  controlLightOnMotion({
+  const parameters = {
     sensors: [{ name: sensorName }],
     lightName,
     offDelaySeconds: 600,
     between: [{ start: '00:00', end: '00:00 + 1d', brightness: 100 }]
-  });
+  };
+
+  mockLights[lightName] = { isOn: lightIsOn };
+  mockSensors[sensorName] = { hasMotion };
+
+  startKaren(parameters);
 
   await jest.advanceTimersByTimeAsync(0);
 
-  return { lightName, sensorName };
+  return { lightName, sensorName, parameters };
 }
 
 async function startMotion(sensorName: string) {
@@ -98,6 +124,7 @@ async function advanceSeconds(seconds: number) {
 describe('control-light-on-motion', () => {
   beforeEach(() => {
     jest.useFakeTimers();
+    emptyStateDirectory(mockStateDirectory);
   });
 
   afterEach(() => {
@@ -142,25 +169,54 @@ describe('control-light-on-motion', () => {
     expect(mockLights[lightName].isOn).toBe(true);
   });
 
-  it('turns off a light left on over a restart, after the delay, when nobody is seen', async () => {
-    const { lightName } = await setUp({ lightIsOn: true });
+  it('does not turn off a light it turned on, then switched off and on by hand during the delay', async () => {
+    const { lightName, sensorName } = await setUp();
 
-    await advanceSeconds(599);
+    await startMotion(sensorName);
+    await endMotion(sensorName);
+    await mockSetLight(lightName, false);
+    await mockSetLight(lightName, true);
+
+    await advanceSeconds(3600);
+    expect(mockLights[lightName].isOn).toBe(true);
+  });
+
+  it('still turns the light off when Karen restarts during the delay', async () => {
+    const { lightName, sensorName, parameters } = await setUp();
+
+    await startMotion(sensorName);
+    await endMotion(sensorName);
+    await advanceSeconds(300);
+
+    await restartKaren(parameters);
+
+    await advanceSeconds(299);
     expect(mockLights[lightName].isOn).toBe(true);
 
     await advanceSeconds(1);
     expect(mockLights[lightName].isOn).toBe(false);
   });
 
-  it('turns off a light left on over a restart once someone who was seen leaves', async () => {
-    const { lightName, sensorName } = await setUp({ lightIsOn: true, hasMotion: true });
+  it('remembers it turned the light on when Karen restarts while someone is still seen', async () => {
+    const { lightName, sensorName, parameters } = await setUp();
 
-    await advanceSeconds(3600);
-    expect(mockLights[lightName].isOn).toBe(true);
-
+    await startMotion(sensorName);
+    await restartKaren(parameters);
     await endMotion(sensorName);
 
     await advanceSeconds(600);
     expect(mockLights[lightName].isOn).toBe(false);
+  });
+
+  it('leaves a light switched on by hand on after a restart', async () => {
+    const { lightName, sensorName, parameters } = await setUp();
+
+    await mockSetLight(lightName, true);
+    await restartKaren(parameters);
+    await startMotion(sensorName);
+    await endMotion(sensorName);
+
+    await advanceSeconds(3600);
+    expect(mockLights[lightName].isOn).toBe(true);
   });
 });

@@ -1,16 +1,19 @@
 import { z } from 'zod';
+import dayjs from '../dayjs';
 import { timeRange } from './schema';
 import bus, { STAY_START } from '../bus';
 import { isWithinTime } from '../helpers/time';
 import { Device } from '../models';
 import { createBackgroundTransaction } from '../helpers/newrelic';
+import durableTimer from '../helpers/durable-timer';
 
-let offTimeout: ReturnType<typeof setTimeout>;
+const TIMER_KEY = 'arrival';
 
-// Shared across overlapping STAY_START calls (e.g. two people arriving within
-// offDelayInMinutes of each other) so a later call doesn't clear an earlier
-// call's pending turn-off without taking over responsibility for those lights.
-const devicesToTurnOff = new Map<number, Device>();
+const offTimer = durableTimer('front-light', async (_key: string, lightNamesToTurnOff: string[]) => {
+  const devices = await Promise.all(lightNamesToTurnOff.map(lightName => Device.findByNameOrError(lightName)));
+
+  await Promise.all(devices.map(device => device.getLightCapability().setIsOn(false)));
+});
 
 export const parameters = timeRange.extend({
   offDelayInMinutes: z.number().nonnegative(),
@@ -22,22 +25,18 @@ export default function ({ offDelayInMinutes, start, end, lightNames }: z.infer<
     if (isWithinTime(start, end)) {
       const devices = await Promise.all(lightNames.map(lightName => Device.findByNameOrError(lightName)));
 
+      // Carried over from a pending turn-off (e.g. two people arriving within offDelayInMinutes of each
+      // other), so restarting the timer doesn't drop the lights an earlier arrival turned on.
+      const lightNamesToTurnOff = new Set(offTimer.getPendingPayload(TIMER_KEY));
+
       for (const device of devices) {
         if (!await device.getLightCapability().getIsOn()) {
           device.getLightCapability().setIsOn(true);
-          devicesToTurnOff.set(device.id, device);
+          lightNamesToTurnOff.add(device.name);
         }
       }
 
-      clearTimeout(offTimeout);
-
-      offTimeout = setTimeout(async () => {
-        const devices = [...devicesToTurnOff.values()];
-
-        devicesToTurnOff.clear();
-
-        await Promise.all(devices.map(device => device.getLightCapability().setIsOn(false)));
-      }, offDelayInMinutes * 60 * 1000);
+      offTimer.start(TIMER_KEY, dayjs.duration(offDelayInMinutes, 'minute'), [...lightNamesToTurnOff]);
     }
   }));
 }

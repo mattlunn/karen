@@ -28,7 +28,7 @@ const getAccessToken = (() => {
 
   async function getNewAccessToken(): Promise<string> {
     if (!token || token.expiresAt < Date.now() + 1000 * 60) {
-      const oldRefreshToken = state.getOrThrow('tado.refresh_token');
+      const oldRefreshToken = state.getOrThrow<string>('tado.refresh_token');
 
       if (!token) {
         logger.info(`Tado: starting with refresh token ...${oldRefreshToken?.slice(-8)}`);

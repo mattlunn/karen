@@ -1,58 +1,107 @@
+import { createStateDirectory, emptyStateDirectory, stopKaren } from '../testing/fake-restart';
+
+type Handler = (event: { hasEnded: () => boolean }) => Promise<void>;
+
 const mockLights: Record<string, { isOn: boolean }> = {};
-const mockSetIsOn = jest.fn(async (name: string, isOn: boolean) => {
-  mockLights[name].isOn = isOn;
-});
+const mockHandlers: { lightChanged?: Handler } = {};
+const mockNotify = jest.fn();
+const mockStateDirectory = createStateDirectory();
 
 function mockDevice(name: string) {
   return {
     name,
     getLightCapability: () => ({
-      getIsOn: async () => mockLights[name].isOn,
-      setIsOn: (isOn: boolean) => mockSetIsOn(name, isOn)
+      setIsOn: async (isOn: boolean) => {
+        mockLights[name].isOn = isOn;
+      }
     })
   };
 }
 
+jest.mock('../state', () => {
+  const { StateStore } = jest.requireActual('../state');
+
+  return { __esModule: true, default: new StateStore(mockStateDirectory) };
+});
+
 jest.mock('../config', () => ({}));
-jest.mock('../logger', () => ({ error: jest.fn() }));
+jest.mock('../logger', () => ({ error: jest.fn(), warn: jest.fn() }));
 jest.mock('../helpers/newrelic', () => ({ createBackgroundTransaction: (_name: string, cb: unknown) => cb }));
 jest.mock('../models', () => ({
   Device: { findByNameOrError: async (name: string) => mockDevice(name) },
-  Log: { notify: jest.fn() }
+  Log: { notify: (...args: unknown[]) => mockNotify(...args) }
 }));
 jest.mock('../models/capabilities', () => ({
-  DeviceCapabilityEvents: { onLightIsOnChanged: jest.fn() }
+  DeviceCapabilityEvents: {
+    onLightIsOnChanged: (_filter: unknown, handler: Handler) => {
+      mockHandlers.lightChanged = handler;
+    }
+  }
 }));
 
-import lightAutoOff from './light-auto-off';
+const parameters = { lights: [{ lightName: 'Light A', offDelayMinutes: 15 }] };
+
+function startKaren() {
+  jest.isolateModules(() => {
+    require('./light-auto-off').default(parameters);
+  });
+}
+
+async function setLight(name: string, isOn: boolean) {
+  mockLights[name] = { isOn };
+  await mockHandlers.lightChanged!({ hasEnded: () => !isOn });
+}
+
+async function advanceMinutes(minutes: number) {
+  await jest.advanceTimersByTimeAsync(minutes * 60 * 1000);
+}
 
 describe('light-auto-off', () => {
   beforeEach(() => {
     jest.useFakeTimers();
+    mockNotify.mockClear();
+    emptyStateDirectory(mockStateDirectory);
+    startKaren();
   });
 
   afterEach(() => {
     jest.useRealTimers();
   });
 
-  it('turns off a light that was on when the automation started, after the delay', async () => {
-    mockLights['On Light'] = { isOn: true };
+  it('turns off a light once it has been on for the delay', async () => {
+    await setLight('Light A', true);
 
-    lightAutoOff({ lights: [{ lightName: 'On Light', offDelayMinutes: 15 }] });
+    await advanceMinutes(14);
+    expect(mockLights['Light A'].isOn).toBe(true);
 
-    await jest.advanceTimersByTimeAsync(14 * 60 * 1000);
-    expect(mockLights['On Light'].isOn).toBe(true);
-
-    await jest.advanceTimersByTimeAsync(60 * 1000);
-    expect(mockLights['On Light'].isOn).toBe(false);
+    await advanceMinutes(1);
+    expect(mockLights['Light A'].isOn).toBe(false);
+    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
+      message: 'Turning off Light A, as it has been left on for 15 minutes'
+    }));
   });
 
-  it('does nothing to a light that was off when the automation started', async () => {
-    mockLights['Off Light'] = { isOn: false };
+  it('does nothing once the light has been turned off', async () => {
+    await setLight('Light A', true);
+    await setLight('Light A', false);
+    mockLights['Light A'].isOn = true;
 
-    lightAutoOff({ lights: [{ lightName: 'Off Light', offDelayMinutes: 15 }] });
+    await advanceMinutes(15);
+    expect(mockLights['Light A'].isOn).toBe(true);
+    expect(mockNotify).not.toHaveBeenCalled();
+  });
 
-    await jest.advanceTimersByTimeAsync(15 * 60 * 1000);
-    expect(mockSetIsOn).not.toHaveBeenCalledWith('Off Light', expect.anything());
+  it('still turns the light off when Karen restarts during the delay', async () => {
+    await setLight('Light A', true);
+    await advanceMinutes(10);
+
+    stopKaren();
+    startKaren();
+
+    await advanceMinutes(4);
+    expect(mockLights['Light A'].isOn).toBe(true);
+
+    await advanceMinutes(1);
+    expect(mockLights['Light A'].isOn).toBe(false);
   });
 });

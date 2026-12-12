@@ -1,48 +1,63 @@
-import { readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 
-function readValues(path: string): Record<string, string> {
-  try {
-    return JSON.parse(readFileSync(path, 'utf8'));
-  } catch (e) {
-    // The file is only created by the first set(), so its absence just means nothing's been stored yet.
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
-      return {};
-    }
-
-    throw e;
-  }
+function toFileName(key: string): string {
+  return key.replace(/[%/]/g, char => char === '%' ? '%25' : '%2F');
 }
 
+function fromFileName(fileName: string): string {
+  return fileName.replace(/%(25|2F)/g, (_, code) => code === '25' ? '%' : '/');
+}
+
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+// One file per key, so a write cut short by the process dying can only damage that key.
 export class StateStore {
-  #path: string;
-  #values: Record<string, string>;
+  #directory: string;
 
-  constructor(path: string) {
-    this.#path = path;
-    this.#values = readValues(path);
+  constructor(directory: string) {
+    this.#directory = directory;
   }
 
-  get(key: string): string | undefined {
-    return this.#values[key];
+  // The value is whatever JSON was stored; T only asserts its shape.
+  get<T extends JsonValue = JsonValue>(key: string): T | undefined {
+    try {
+      return JSON.parse(readFileSync(join(this.#directory, toFileName(key)), 'utf8'));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
+        return undefined;
+      }
+
+      throw e;
+    }
   }
 
-  getOrThrow(key: string): string {
-    const value = this.#values[key];
+  getOrThrow<T extends JsonValue = JsonValue>(key: string): T {
+    const value = this.get<T>(key);
 
     if (value === undefined) {
-      throw new Error(`${key} has not been set in ${this.#path}`);
+      throw new Error(`${key} has not been set in ${this.#directory}`);
     }
 
     return value;
   }
 
-  set(key: string, value: string): void {
-    const values = { ...this.#values, [key]: value };
+  set(key: string, value: JsonValue): void {
+    mkdirSync(this.#directory, { recursive: true, mode: 0o700 });
+    writeFileSync(join(this.#directory, toFileName(key)), JSON.stringify(value), { mode: 0o600 });
+  }
 
-    writeFileSync(this.#path, JSON.stringify(values, null, 2));
-    this.#values = values;
+  delete(key: string): void {
+    rmSync(join(this.#directory, toFileName(key)), { force: true });
+  }
+
+  keysStartingWith(prefix: string): string[] {
+    if (!existsSync(this.#directory)) {
+      return [];
+    }
+
+    return readdirSync(this.#directory).map(fromFileName).filter(key => key.startsWith(prefix));
   }
 }
 
-export default new StateStore(join(__dirname, '../config/state.json'));
+export default new StateStore(join(__dirname, '../config/state'));

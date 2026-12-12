@@ -1,13 +1,22 @@
 import { z } from 'zod';
+import dayjs from '../dayjs';
 import { timeRange } from './schema';
 import { BooleanEvent, Device } from '../models';
 import { isWithinTime } from '../helpers/time';
 import { DeviceCapabilityEvents } from '../models/capabilities';
 import { createBackgroundTransaction } from '../helpers/newrelic';
-import logger from '../logger';
+import durableTimer from '../helpers/durable-timer';
+import state from '../state';
 
-const offDelays = new Map();
-const lightsTurnedOnByMotion = new Set<string>();
+const offTimer = durableTimer('control-light-on-motion', async (lightName: string) => {
+  const light = await Device.findByNameOrError(lightName);
+
+  await light.getLightCapability().setIsOn(false);
+});
+
+function turnedOnByMotionKey(lightName: string): string {
+  return `control-light-on-motion.turned-on-by-motion.${lightName}`;
+}
 
 // Two sensors in the same group can each fire a motion-changed event around the same time
 // (e.g. one motion-end and one motion-start). Every read leading up to the decision is
@@ -52,40 +61,13 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
     return states.some(Boolean);
   }
 
-  async function adoptLightLeftOnOverRestart() {
-    const myInvocation = Symbol();
-    latestInvocationForLight.set(lightName, myInvocation);
-
-    const light = await Device.findByNameOrError(lightName);
-
-    if (!await light.getLightCapability().getIsOn()) {
-      return;
-    }
-
-    lightsTurnedOnByMotion.add(lightName);
-
-    const shouldTurnOff = between.some(({ start, end }) => isWithinTime(start, end)) && !await isAnySensorOccupied();
-
-    if (shouldTurnOff && latestInvocationForLight.get(lightName) === myInvocation) {
-      clearTimeout(offDelays.get(lightName));
-
-      offDelays.set(lightName, setTimeout(() => {
-        light.getLightCapability().setIsOn(false);
-      }, offDelaySeconds * 1000));
-    }
-  }
-
   DeviceCapabilityEvents.onLightIsOnEnd(
     device => device.name === lightName,
     createBackgroundTransaction('automations:control-light-on-motion:light-turned-off', async () => {
-      lightsTurnedOnByMotion.delete(lightName);
+      offTimer.cancel(lightName);
+      state.delete(turnedOnByMotionKey(lightName));
     })
   );
-
-  // Who turned a light on doesn't survive a restart, so treat any light left on as turned on by motion.
-  adoptLightLeftOnOverRestart().catch((e) => {
-    logger.error(e, `control-light-on-motion: failed to check ${lightName} on startup`);
-  });
 
   for (const { name, zone = null } of sensors) {
     DeviceCapabilityEvents.onMotionSensorHasMotionChanged(
@@ -112,15 +94,13 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
               return;
             }
 
-            clearTimeout(offDelays.get(lightName));
+            offTimer.cancel(lightName);
 
             if (lightDesiredOn && !lightIsOn) {
-              lightsTurnedOnByMotion.add(lightName);
+              state.set(turnedOnByMotionKey(lightName), true);
               light.getLightCapability().setBrightness(brightness);
-            } else if (!lightDesiredOn && lightIsOn && lightsTurnedOnByMotion.has(lightName)) {
-              offDelays.set(lightName, setTimeout(() => {
-                light.getLightCapability().setIsOn(false);
-              }, offDelaySeconds * 1000));
+            } else if (!lightDesiredOn && lightIsOn && state.get<boolean>(turnedOnByMotionKey(lightName)) === true) {
+              offTimer.start(lightName, dayjs.duration(offDelaySeconds, 'second'), null);
             }
 
             break;
