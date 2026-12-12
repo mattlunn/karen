@@ -131,7 +131,7 @@ describe('durableTimer', () => {
     startKaren().default('auto-relock', handler);
 
     await jest.advanceTimersByTimeAsync(0);
-    expect(handler).toHaveBeenCalledWith('Lock A', undefined);
+    expect(handler).toHaveBeenCalledWith('Lock A', null);
   });
 
   it('discards a stored timer it cannot read', async () => {

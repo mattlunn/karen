@@ -21,7 +21,7 @@ function hasAlertedKey(deviceName: string): string {
 const alertTimer = durableTimer('device-offline-alert', async (deviceName: string, payload: { offlineSince: string; audience: 'all' | 'admins' }) => {
   const device = await Device.findByNameOrError(deviceName);
 
-  state.set(hasAlertedKey(deviceName), 'true');
+  state.set(hasAlertedKey(deviceName), true);
 
   await Log.notify({
     severity: 'warning',
@@ -48,7 +48,7 @@ export default function ({ devices }: z.infer<typeof parameters>) {
       createBackgroundTransaction('automations:device-offline-alert:connected', async (event: BooleanEvent) => {
         alertTimer.cancel(deviceName);
 
-        if (state.has(hasAlertedKey(deviceName))) {
+        if (state.get<boolean>(hasAlertedKey(deviceName)) === true) {
           state.delete(hasAlertedKey(deviceName));
 
           await Log.notify({

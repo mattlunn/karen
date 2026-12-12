@@ -9,6 +9,8 @@ function fromFileName(fileName: string): string {
   return fileName.replace(/%(25|2F)/g, (_, code) => code === '25' ? '%' : '/');
 }
 
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
 // One file per key, so a write cut short by the process dying can only damage that key.
 export class StateStore {
   #directory: string;
@@ -17,9 +19,10 @@ export class StateStore {
     this.#directory = directory;
   }
 
-  get(key: string): string | undefined {
+  // The value is whatever JSON was stored; T only asserts its shape.
+  get<T extends JsonValue = JsonValue>(key: string): T | undefined {
     try {
-      return readFileSync(join(this.#directory, toFileName(key)), 'utf8');
+      return JSON.parse(readFileSync(join(this.#directory, toFileName(key)), 'utf8'));
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
         return undefined;
@@ -29,12 +32,8 @@ export class StateStore {
     }
   }
 
-  has(key: string): boolean {
-    return existsSync(join(this.#directory, toFileName(key)));
-  }
-
-  getOrThrow(key: string): string {
-    const value = this.get(key);
+  getOrThrow<T extends JsonValue = JsonValue>(key: string): T {
+    const value = this.get<T>(key);
 
     if (value === undefined) {
       throw new Error(`${key} has not been set in ${this.#directory}`);
@@ -43,9 +42,9 @@ export class StateStore {
     return value;
   }
 
-  set(key: string, value: string): void {
+  set(key: string, value: JsonValue): void {
     mkdirSync(this.#directory, { recursive: true, mode: 0o700 });
-    writeFileSync(join(this.#directory, toFileName(key)), value, { mode: 0o600 });
+    writeFileSync(join(this.#directory, toFileName(key)), JSON.stringify(value), { mode: 0o600 });
   }
 
   delete(key: string): void {

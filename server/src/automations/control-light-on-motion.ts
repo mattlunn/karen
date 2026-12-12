@@ -97,9 +97,9 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
             offTimer.cancel(lightName);
 
             if (lightDesiredOn && !lightIsOn) {
-              state.set(turnedOnByMotionKey(lightName), 'true');
+              state.set(turnedOnByMotionKey(lightName), true);
               light.getLightCapability().setBrightness(brightness);
-            } else if (!lightDesiredOn && lightIsOn && state.has(turnedOnByMotionKey(lightName))) {
+            } else if (!lightDesiredOn && lightIsOn && state.get<boolean>(turnedOnByMotionKey(lightName)) === true) {
               offTimer.start(lightName, dayjs.duration(offDelaySeconds, 'second'));
             }
 

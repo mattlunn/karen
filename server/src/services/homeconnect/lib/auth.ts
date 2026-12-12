@@ -42,7 +42,7 @@ export async function exchangeAuthorizationCode(code: string): Promise<void> {
 
 export async function getAccessToken(): Promise<string> {
   if (accessToken === null || dayjs().add(5, 'minute').isAfter(accessToken.expiresAt)) {
-    await requestToken({ grant_type: 'refresh_token', refresh_token: state.getOrThrow('homeconnect.refresh_token') });
+    await requestToken({ grant_type: 'refresh_token', refresh_token: state.getOrThrow<string>('homeconnect.refresh_token') });
   }
 
   return accessToken!.value;

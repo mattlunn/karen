@@ -1,15 +1,15 @@
 import type { Duration } from 'dayjs/plugin/duration';
 import dayjs, { Dayjs } from '../dayjs';
-import state from '../state';
+import state, { type JsonValue } from '../state';
 import logger from '../logger';
 import { createBackgroundTransaction } from './newrelic';
 
 const definedNames = new Set<string>();
 
-type StoredTimer<P> = { fireAt: string; payload: P };
+type StoredTimer = { fireAt: string; payload: JsonValue };
 
 // Only the key and the JSON payload survive a restart, so define timers at module scope, and have the handler fetch what it needs afresh.
-export default function durableTimer<P = void>(name: string, handler: (key: string, payload: P) => Promise<void>) {
+export default function durableTimer<P extends JsonValue | void = void>(name: string, handler: (key: string, payload: P) => Promise<void>) {
   if (definedNames.has(name)) {
     throw new Error(`Durable timer '${name}' is already defined`);
   }
@@ -33,9 +33,9 @@ export default function durableTimer<P = void>(name: string, handler: (key: stri
 
   for (const stateKey of state.keysStartingWith(prefix)) {
     try {
-      const { fireAt, payload }: StoredTimer<P> = JSON.parse(state.getOrThrow(stateKey));
+      const { fireAt, payload } = state.getOrThrow<StoredTimer>(stateKey);
 
-      arm(stateKey.slice(prefix.length), dayjs(fireAt), payload);
+      arm(stateKey.slice(prefix.length), dayjs(fireAt), payload as P);
     } catch (e) {
       logger.error(e, `Discarding unreadable durable timer ${stateKey}`);
       state.delete(stateKey);
@@ -45,9 +45,9 @@ export default function durableTimer<P = void>(name: string, handler: (key: stri
   return {
     start(key: string, delay: Duration, payload: P) {
       const fireAt = dayjs().add(delay.asMilliseconds(), 'millisecond');
-      const stored: StoredTimer<P> = { fireAt: fireAt.toISOString(), payload };
+      const stored: StoredTimer = { fireAt: fireAt.toISOString(), payload: payload ?? null };
 
-      state.set(prefix + key, JSON.stringify(stored));
+      state.set(prefix + key, stored);
       arm(key, fireAt, payload);
     },
 

@@ -123,7 +123,7 @@ type MotionEnd = { cameraId: string; startOfDetectedMotion: string; eventId: num
 const motionEndTimer = durableTimer('synology-motion-end', async (_key: string, { cameraId, startOfDetectedMotion, eventId, eventStart }: MotionEnd) => {
   const now = new Date();
 
-  if (state.get(latestMotionKey(cameraId)) === startOfDetectedMotion) {
+  if (state.get<string>(latestMotionKey(cameraId)) === startOfDetectedMotion) {
     const device = await Device.findByProviderIdOrError('synology', cameraId);
 
     await device.getMotionSensorCapability().setHasMotionState(false, now);

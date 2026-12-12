@@ -22,8 +22,8 @@ describe('StateStore', () => {
     state.set('tado.refresh_token', 'abc');
     state.set('alexa.refresh_token', 'xyz');
 
-    expect(readFileSync(join(directory, 'tado.refresh_token'), 'utf8')).toBe('abc');
-    expect(readFileSync(join(directory, 'alexa.refresh_token'), 'utf8')).toBe('xyz');
+    expect(readFileSync(join(directory, 'tado.refresh_token'), 'utf8')).toBe('"abc"');
+    expect(readFileSync(join(directory, 'alexa.refresh_token'), 'utf8')).toBe('"xyz"');
   });
 
   it('makes its files readable only by their owner', () => {
@@ -53,13 +53,14 @@ describe('StateStore', () => {
     expect(state.get('tado.refresh_token')).toBeUndefined();
   });
 
-  it('says whether a key has been set', () => {
-    const state = new StateStore(tempDirectory());
+  it('stores any JSON value', () => {
+    const directory = tempDirectory();
 
-    state.set('device-offline-alert.has-alerted.Device A', 'true');
+    new StateStore(directory).set('flag', true);
+    new StateStore(directory).set('timer', { fireAt: '2026-12-12T08:00:00.000Z', payload: [1, null] });
 
-    expect(state.has('device-offline-alert.has-alerted.Device A')).toBe(true);
-    expect(state.has('device-offline-alert.has-alerted.Device B')).toBe(false);
+    expect(new StateStore(directory).get('flag')).toBe(true);
+    expect(new StateStore(directory).get('timer')).toEqual({ fireAt: '2026-12-12T08:00:00.000Z', payload: [1, null] });
   });
 
   it('getOrThrow names the missing key', () => {
