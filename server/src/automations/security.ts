@@ -1,7 +1,5 @@
 import { z } from 'zod';
-import { Device, Arming, User, AlarmActivation, BooleanEvent } from '../models';
-import { callWithKarenMessage } from '../services/twilio';
-import bus, { NOTIFICATION_TO_ALL } from '../bus';
+import { Device, Arming, AlarmActivation, BooleanEvent, Log } from '../models';
 import dayjs from '../dayjs';
 import sleep from '../helpers/sleep';
 import { createBackgroundTransaction } from '../helpers/newrelic';
@@ -19,7 +17,11 @@ const silencingWindow = z.object({
   anchor_date: z.iso.date(),          // e.g. "2026-06-17" (a Wednesday)
   interval_weeks: z.int().positive(), // e.g. 2 for every other week
   start: timeString,                  // e.g. "08:00" (also supports "sunrise"/"sunset")
-  end: timeString                     // e.g. "12:00"
+  end: timeString,                    // e.g. "12:00"
+  overrides: z.array(z.object({
+    original_date: z.iso.date(),
+    new_date: z.iso.date().nullable() // null cancels the occurrence
+  }))
 }) satisfies z.ZodType<SilencingWindow>;
 
 export const parameters = z.object({
@@ -36,14 +38,6 @@ async function turnOnAllTheLights() {
 
   for (const light of lights) {
     light.getLightCapability().setIsOn(true);
-  }
-}
-
-async function notifyAbsentUsersOfEvent(message: string) {
-  const usersWithNumber = await User.getAbsentUsersWithMobileNumber();
-
-  for (const user of usersWithNumber) {
-    callWithKarenMessage(user, message);
   }
 }
 
@@ -99,12 +93,17 @@ async function soundTheAlarm(alarmAlexa: string, activation: AlarmActivation) {
   }
 }
 
-function isExcludedDevice(mode: ArmingMode, deviceName: string, excludedDevices: string[], nightExcludedDevices: string[]): boolean {
-  if (excludedDevices.includes(deviceName)) {
+function isExcludedDevice(mode: ArmingMode, device: Device, excludedDevices: string[], nightExcludedDevices: string[]): boolean {
+  // Camera motion detection fires on passers-by and wildlife; dedicated motion sensors cover indoors.
+  if (device.getCapabilities().includes('CAMERA')) {
     return true;
   }
 
-  if (mode === ArmingMode.NIGHT && nightExcludedDevices.includes(deviceName)) {
+  if (excludedDevices.includes(device.name)) {
+    return true;
+  }
+
+  if (mode === ArmingMode.NIGHT && nightExcludedDevices.includes(device.name)) {
     return true;
   }
 
@@ -128,7 +127,7 @@ export default async function ({
       event.getDevice()
     ]);
 
-    if (arming && !isExcludedDevice(arming.mode, device.name, excludedDevices, nightExcludedDevices)) {
+    if (arming && !isExcludedDevice(arming.mode, device, excludedDevices, nightExcludedDevices)) {
       const mostRecentActivation = await arming.getMostRecentActivation();
 
       // The most recent alert is still suppressing further ones (the alarm cooldown, or an
@@ -153,7 +152,10 @@ export default async function ({
           triggeringDeviceId: device.id
         });
 
-        bus.emit(NOTIFICATION_TO_ALL, {
+        await Log.notify({
+          severity: 'notice',
+          audience: 'all',
+          devices: [device],
           message: `🔕 ${description}. Further alerts will be suppressed until ${dayjs(suppressFurtherAlertsUntil).format('HH:mm')}.`
         });
 
@@ -167,7 +169,7 @@ export default async function ({
         triggeringDeviceId: device.id
       });
 
-      notifyAbsentUsersOfEvent(description);
+      Log.notify({ severity: 'critical', audience: 'absent', devices: [device], message: description });
       turnOnAllTheLights();
 
       if (arming.mode === ArmingMode.NIGHT) {

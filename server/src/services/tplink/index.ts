@@ -1,4 +1,5 @@
-import { Bulb, Client, Plug } from 'tplink-smarthome-api';
+import { Client, Plug } from 'tplink-smarthome-api';
+import { Tapo } from 'tapo-lan';
 import { Device } from '../../models';
 import config from '../../config';
 import sleep from '../../helpers/sleep';
@@ -6,11 +7,56 @@ import newrelic from 'newrelic';
 import logger from '../../logger';
 import nowAndSetCron from '../../helpers/now-and-set-cron';
 
+interface TpLinkPlug {
+  model: string;
+  alias: string;
+  getIsOn(): Promise<boolean>;
+  setIsOn(isOn: boolean): Promise<void>;
+}
+
 const client = new Client();
 
-function getTpLinkDeviceFromDevice(device: Device): Promise<Plug | Bulb | null> {
+async function connectKasa(device: Device): Promise<TpLinkPlug> {
+  const plug = await client.getDevice({ host: device.providerId }) as Plug;
+
+  return {
+    model: plug.model,
+    alias: plug.alias,
+    getIsOn: () => plug.getPowerState(),
+    setIsOn: async (isOn) => {
+      await plug.setPowerState(isOn);
+    }
+  };
+}
+
+async function connectTapo(device: Device): Promise<TpLinkPlug> {
+  const hub = new Tapo({ user: config.tplink.tapo_email, pass: config.tplink.tapo_password });
+  const plug = await hub.connect(device.providerId);
+
+  return {
+    model: plug.model!,
+    alias: plug.last.info!.nickname,
+    getIsOn: () => plug.getState(),
+    setIsOn: async (isOn) => {
+      await plug.setState(isOn);
+    }
+  };
+}
+
+async function connectByType(device: Device): Promise<TpLinkPlug> {
+  switch (device.meta.type) {
+    case 'kasa':
+      return connectKasa(device);
+    case 'tapo':
+      return connectTapo(device);
+    default:
+      throw new Error(`TPLink device ${device.id} has unknown meta.type ${JSON.stringify(device.meta.type)}`);
+  }
+}
+
+function connect(device: Device): Promise<TpLinkPlug | null> {
   return Promise.race([
-    client.getDevice({ host: device.providerId }),
+    connectByType(device),
     sleep(Math.max(config.tplink.connect_timeout_milliseconds, 1)).then(() => null)
   ]).catch(e => {
     // A powered-off plug has no route on the network; the caller already
@@ -27,14 +73,14 @@ nowAndSetCron(async () => {
   const devices = await Device.findByProvider('tplink');
 
   for (const device of devices) {
-    const tpLinkDevice = await getTpLinkDeviceFromDevice(device) as Plug | null;
+    const plug = await connect(device);
 
-    if (tpLinkDevice === null) {
+    if (plug === null) {
       await device.getConnectivityCapability().setIsConnectedState(false);
       continue;
     }
 
-    await device.getLightCapability().setIsOnState(await tpLinkDevice.getPowerState());
+    await device.getLightCapability().setIsOnState(await plug.getIsOn());
     await device.getConnectivityCapability().setIsConnectedState(true);
   }
 }, config.tplink.sync_cron);
@@ -51,10 +97,10 @@ Device.registerProvider('tplink', {
       },
 
       async setIsOn(device: Device, isOn: boolean) {
-        const tpLinkDevice = await getTpLinkDeviceFromDevice(device);
+        const plug = await connect(device);
 
-        if (tpLinkDevice) {
-          await tpLinkDevice.setPowerState(isOn);
+        if (plug) {
+          await plug.setIsOn(isOn);
           await device.getLightCapability().setIsOnState(isOn);
         }
       }
@@ -62,31 +108,19 @@ Device.registerProvider('tplink', {
   },
 
   async synchronize() {
-    const discoveryDuration = Math.max(5, config.tplink.discovery_duration_seconds) * 1000;
-    const newDevices: (Bulb | Plug)[] = [];
+    const devices = await Device.findByProvider('tplink');
 
-    client.startDiscovery({
-      discoveryTimeout: discoveryDuration
-    }).on('device-new', device => {
-      logger.info(`Discovered TPLink device: ${device.alias} (${device.host})`);
+    for (const device of devices) {
+      const plug = await connect(device);
 
-      newDevices.push(device);
-    });
-    await sleep(discoveryDuration);
-
-    for (const newDevice of newDevices) {
-      let device = await Device.findByProviderId('tplink', newDevice.host);
-
-      if (device === null) {
-        device = Device.build({
-          provider: 'tplink',
-          providerId: newDevice.host
-        });
+      if (plug === null) {
+        logger.info(`TPLink device ${device.id} (${device.providerId}) is unreachable; not synchronizing it`);
+        continue;
       }
 
       device.manufacturer = 'TP-Link';
-      device.model = newDevice.model || 'Unknown';
-      device.name = newDevice.alias;
+      device.model = plug.model;
+      device.name = plug.alias;
 
       await device.save();
     }

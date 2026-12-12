@@ -1,7 +1,8 @@
 import dayjs from '../../../dayjs';
 import { parse, end } from 'iso8601-duration';
 import logger from '../../../logger';
-import { Stay } from '../../../models';
+import { Device, Log, Stay } from '../../../models';
+import { ElectricVehicleCapability } from '../../../models/capabilities';
 import { messages } from '../index';
 import { AlexaIntent } from './types';
 
@@ -65,30 +66,17 @@ async function GoingOut(intent: GoingOutIntent) {
 
 // WhatsTheMessage intent — retrieves and returns the queued TTS message
 
-interface SlotResolutionValue {
-  value: { name: string; id?: string };
-}
-
-interface SlotResolution {
-  values?: SlotResolutionValue[];
-}
-
-interface DeviceSlot {
-  resolutions: {
-    resolutionsPerAuthority: SlotResolution[];
-  };
-}
-
 interface WhatsTheMessageIntent {
-  slots: { device: DeviceSlot };
+  slots: { device: { value?: string } };
 }
 
 async function WhatsTheMessage({ slots: { device } }: WhatsTheMessageIntent) {
-  const deviceName = device.resolutions.resolutionsPerAuthority[0]?.values?.[0]?.value.name;
+  // The routines' text is "whats the mesage for the <device>", which Alexa only matches as "whats the {device}".
+  const deviceName = [...messages.keys()].find((name) => device.value?.toLowerCase().endsWith(name.toLowerCase()));
   const message = messages.get(deviceName)?.getMessageToSend();
 
   if (!message) {
-    logger.error(`"${deviceName}" asked for messages, but there was none.`);
+    logger.error(`"${device.value}" asked for messages, but there was none.`);
 
     // Alexa rejects a response with no `response` key as malformed, so end the session silently
     // rather than returning nothing.
@@ -106,9 +94,76 @@ async function WhatsTheMessage({ slots: { device } }: WhatsTheMessageIntent) {
   };
 }
 
+async function changeCarClimate(change: (ev: ElectricVehicleCapability) => Promise<void>, confirmation: string, failure: string) {
+  const [device] = await Device.findByCapability('ELECTRIC_VEHICLE');
+
+  if (!device) {
+    throw new Error('No electric vehicle device found');
+  }
+
+  // Not awaited: the car takes ~35s to act, and Alexa gives up on a response after 8s.
+  change(device.getElectricVehicleCapability()).catch((error) => {
+    logger.error(error);
+
+    return Log.notify({
+      severity: 'warning',
+      devices: [device],
+      message: failure,
+    });
+  });
+
+  return {
+    outputSpeech: {
+      type: 'PlainText',
+      text: confirmation
+    },
+    shouldEndSession: true
+  };
+}
+
+function PreheatCar() {
+  return changeCarClimate((ev) => ev.setIsPreheating(true), 'Karen is warming up the car', 'Alexa couldn\'t start preheating the car');
+}
+
+function PrecoolCar() {
+  return changeCarClimate((ev) => ev.setIsPrecooling(true), 'Karen is cooling down the car', 'Alexa couldn\'t start precooling the car');
+}
+
+function StopCarClimate() {
+  return changeCarClimate(async (ev) => {
+    if (await ev.getIsPrecooling()) {
+      await ev.setIsPrecooling(false);
+    } else {
+      await ev.setIsPreheating(false);
+    }
+  }, 'Karen is turning off the car\'s climate control', 'Alexa couldn\'t stop the car\'s climate control');
+}
+
+async function endSession() {
+  return { shouldEndSession: true };
+}
+
+async function Fallback() {
+  return {
+    outputSpeech: {
+      type: 'PlainText',
+      text: 'Karen didn\'t understand that'
+    },
+    shouldEndSession: true
+  };
+}
+
 // Dispatch
 
 export const intentHandlers: Record<string, (intent: AlexaIntent) => Promise<unknown>> = {
   GoingOut: GoingOut as unknown as (intent: AlexaIntent) => Promise<unknown>,
-  WhatsTheMessage: WhatsTheMessage as unknown as (intent: AlexaIntent) => Promise<unknown>
+  WhatsTheMessage: WhatsTheMessage as unknown as (intent: AlexaIntent) => Promise<unknown>,
+  'AMAZON.CancelIntent': endSession,
+  'AMAZON.StopIntent': endSession,
+  'AMAZON.NavigateHomeIntent': endSession,
+  'AMAZON.HelpIntent': endSession,
+  'AMAZON.FallbackIntent': Fallback,
+  PreheatCar,
+  PrecoolCar,
+  StopCarClimate
 };

@@ -42,9 +42,11 @@ import {
   faSterlingSign,
   faRotate,
   faSoap,
+  faBottleDroplet,
+  faJar,
 } from '@fortawesome/free-solid-svg-icons';
 import { useQueryClient, QueryClient } from '@tanstack/react-query';
-import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest } from '../../api/types';
+import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../../api/types';
 import ThermostatModal from '../modals/thermostat-modal';
 import ChargeScheduleModal from '../modals/charge-schedule-modal';
 import dayjs from '../../dayjs';
@@ -109,6 +111,16 @@ async function updateSwitch(deviceId: number, data: SwitchUpdateRequest): Promis
     body: JSON.stringify(data),
   });
   if (!res.ok) throw new Error('Failed to update switch');
+  return res.json();
+}
+
+async function updateVehicle(deviceId: number, data: VehicleUpdateRequest): Promise<DeviceApiResponse> {
+  const res = await fetch(`/api/device/${deviceId}/vehicle`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error('Failed to update vehicle');
   return res.json();
 }
 
@@ -348,6 +360,12 @@ export const registry: CapabilityUIRegistry = {
         title: 'Mileage',
         value: (e) => `${Math.round(e.value).toLocaleString()} mi`,
       }),
+      createCapability(null, {
+        icon: faSterlingSign,
+        title: 'Cost per Mile',
+        value: v(cap.pencePerMile, (pence) => `${pence.toFixed(1)}p/mi`),
+        footer: `since ${dayjs(cap.pencePerMileSince).format('D MMM')}`,
+      }),
       createCapability(cap.chargePercentage, {
         icon: (e) => {
           if (e.value === null || e.value <= 25) return faBatteryEmpty;
@@ -386,21 +404,6 @@ export const registry: CapabilityUIRegistry = {
         iconHighlighted: (e) => e.value,
       }),
       createCapability(null, {
-        icon: faGauge,
-        title: 'Charge Type',
-        value: cap.chargeType === null
-          ? 'None'
-          : { BAU: 'BAU', DEADLINE: 'Deadline', PLUNGE: 'Plunge' }[cap.chargeType],
-        footer: cap.chargeSchedule && cap.chargeType !== null && cap.chargeType !== 'DEADLINE'
-          ? `deadline from ${dayjs(cap.chargeSchedule.startsAt).format('HH:mm')} ${humanDate(dayjs(cap.chargeSchedule.startsAt))}`
-          : undefined,
-      }),
-      createCapability(null, {
-        icon: faSterlingSign,
-        title: 'Charge Price Cap',
-        value: v(cap.chargePriceCap, (pence) => `${pence.toFixed(1)}p/kWh`),
-      }),
-      createCapability(null, {
         icon: faCalendarCheck,
         title: 'Schedule',
         value: cap.chargeSchedule
@@ -414,14 +417,44 @@ export const registry: CapabilityUIRegistry = {
           );
         },
       }),
+      createCapability(cap.isPreheating, {
+        icon: faFire,
+        title: 'Preheating',
+        value: (e) => e.value ? 'On' : 'Off',
+        iconColor: '#ff6f22',
+        iconHighlighted: (e) => e.value,
+        onIconClick: async ({ queryClient }) => {
+          const data = await updateVehicle(device.id, { isPreheating: !cap.isPreheating.value });
+          updateDeviceCache(queryClient, device.id, data);
+        },
+      }),
+      createCapability(cap.isPrecooling, {
+        icon: faSnowflake,
+        title: 'Precooling',
+        value: (e) => e.value ? 'On' : 'Off',
+        iconColor: '#04A7F4',
+        iconHighlighted: (e) => e.value,
+        onIconClick: async ({ queryClient }) => {
+          const data = await updateVehicle(device.id, { isPrecooling: !cap.isPrecooling.value });
+          updateDeviceCache(queryClient, device.id, data);
+        },
+      }),
     ],
-    getGraphSections: () => [
+    getGraphSections: (cap) => [
       {
         title: 'Charge',
         overridePreset: 'custom',
-        overrideStart: dayjs().subtract(1, 'week').toISOString(),
-        overrideEnd: dayjs().toISOString(),
-        graphs: [{ id: 'vehicle-charge', yMin: 0, yMax: 100 }],
+        overrideStart: dayjs().startOf('day').toISOString(),
+        overrideEnd: cap.chargeSchedule && dayjs().isAfter(cap.chargeSchedule.startsAt)
+          ? cap.chargeSchedule.targetTime
+          : dayjs().endOf('day').toISOString(),
+        graphs: [{
+          id: 'vehicle-charge',
+          yAxis: {
+            y: { position: 'left', min: 0, max: 100 },
+            yRate: { position: 'right' },
+          },
+        }],
       },
       {
         title: 'Monthly Mileage & Efficiency',
@@ -572,7 +605,7 @@ export const registry: CapabilityUIRegistry = {
           ? `${humanDate(dayjs(cap.plannedDhwRun.start))} at ${dayjs(cap.plannedDhwRun.start).format('HH:mm')}`
           : 'None planned',
         footer: cap.plannedDhwRun
-          ? `${cap.plannedDhwRun.reason[0]}${cap.plannedDhwRun.reason.slice(1).toLowerCase()} · to ${cap.plannedDhwRun.targetTemp}°C`
+          ? `${cap.plannedDhwRun.reason.toLowerCase()} · to ${cap.plannedDhwRun.targetTemp}°C`
           : undefined,
       }),
       createCapability(cap.actualFlowTemperature, {
@@ -593,9 +626,28 @@ export const registry: CapabilityUIRegistry = {
     ],
     getGraphSections: () => [
       { title: 'Power', graphs: [{ id: 'heatpump-power' }] },
-      { title: 'Compressor Power', graphs: [{ id: 'heatpump-compressor-power', yMin: 0 }] },
-      { title: 'Compressor Modulation', graphs: [{ id: 'heatpump-compressor-modulation', yMin: 0, yMax: 100 }] },
-      { title: 'Cumulative Energy (kWh)', graphs: [{ id: 'heatpump-cumulative-energy', yMin: 0 }] },
+      {
+        title: 'Usage vs price',
+        overridePreset: 'custom',
+        overrideStart: dayjs().startOf('day').toISOString(),
+        overrideEnd: dayjs().endOf('day').toISOString(),
+        graphs: [{
+          id: 'heatpump-usage-price',
+          yAxis: {
+            y: { position: 'left', min: 0 },
+            yRate: { position: 'right' },
+          },
+        }],
+      },
+      {
+        title: 'Compressor Modulation',
+        graphs: [{
+          id: 'heatpump-compressor-modulation',
+          yMin: 0,
+          yMax: 100,
+          zones: [{ min: 0, max: 33.5, color: 'rgba(134, 142, 150, 0.15)' }],
+        }],
+      },
       { title: 'Outside Temperature', graphs: [{ id: 'heatpump-outside-temp', yMin: -10 }] },
       { title: 'DHW Temperature', graphs: [{ id: 'heatpump-dhw-temp' }] },
       { title: 'Flow/ Return Temperatures', graphs: [{ id: 'heatpump-flow-temp' }] },
@@ -696,22 +748,59 @@ export const registry: CapabilityUIRegistry = {
 
   APPLIANCE: {
     priority: 105,
-    getCapabilityMetrics: (cap, device) => [
+    getCapabilityMetrics: (cap, device) => {
+      let tabletsFooter: string | undefined;
+
+      if (cap.tabletsRemaining !== null && cap.tabletsRemaining > 0 && cap.runsPerWeek > 0) {
+        tabletsFooter = `until ${dayjs().add(cap.tabletsRemaining / cap.runsPerWeek, 'week').format('ddd D MMM')}`;
+      }
+
+      return [
+        createCapability(null, {
+          icon: faRotate,
+          title: 'Runs / week',
+          value: cap.runsPerWeek.toFixed(1),
+          footer: '28-day average',
+          iconColor: '#04A7F4',
+          iconHighlighted: !!cap.isRunning.value,
+        }),
+        {
+          icon: faSoap,
+          title: 'Tablets Left',
+          // Keyed on the value so the input picks up server-side decrements.
+          value: <NumberInputControl key={cap.tabletsRemaining} deviceId={device.id} initialValue={cap.tabletsRemaining} onSubmit={(value) => updateAppliance(device.id, { tabletsRemaining: value })} />,
+          footer: tabletsFooter,
+          isIssue: cap.tabletsRemaining !== null && cap.tabletsRemaining < cap.runsPerWeek,
+        },
+      ];
+    },
+  },
+
+  DISHWASHER: {
+    priority: 104,
+    getCapabilityMetrics: (cap) => [
       createCapability(null, {
-        icon: faRotate,
-        title: 'Runs / week',
-        value: cap.runsPerWeek.toFixed(1),
-        footer: '28-day average',
+        icon: faCalendarCheck,
+        title: 'Scheduled Start',
+        value: cap.scheduledRun
+          ? `${humanDate(dayjs(cap.scheduledRun.start))} at ${dayjs(cap.scheduledRun.start).format('HH:mm')}`
+          : 'None',
+        footer: cap.scheduledRun ? `done at ${dayjs(cap.scheduledRun.end).format('HH:mm')}` : undefined,
         iconColor: '#04A7F4',
-        iconHighlighted: !!cap.isRunning.value,
+        iconHighlighted: cap.scheduledRun !== null,
       }),
-      {
-        icon: faSoap,
-        title: 'Tablets Left',
-        // Keyed on the value so the input picks up server-side decrements.
-        value: <NumberInputControl key={cap.tabletsRemaining} deviceId={device.id} initialValue={cap.tabletsRemaining} onSubmit={(value) => updateAppliance(device.id, { tabletsRemaining: value })} />,
-        isIssue: cap.tabletsRemaining !== null && cap.tabletsRemaining < cap.runsPerWeek,
-      },
+      createCapability(cap.isRinseAidLow, {
+        icon: faBottleDroplet,
+        title: 'Rinse Aid',
+        value: (e) => e.value ? 'LOW' : 'OK',
+        isIssue: (e) => e.value,
+      }),
+      createCapability(cap.isSaltLow, {
+        icon: faJar,
+        title: 'Salt',
+        value: (e) => e.value ? 'LOW' : 'OK',
+        isIssue: (e) => e.value,
+      }),
     ],
   },
 
@@ -725,7 +814,7 @@ export const registry: CapabilityUIRegistry = {
         const nextDateStr = next.format('YYYY-MM-DD');
         const originalDate = cap.overrides.find(o => o.newDate === nextDateStr)!.originalDate;
 
-        footer = `Rescheduled from ${dayjs(originalDate).format('ddd D MMM')}`;
+        footer = `rescheduled from ${dayjs(originalDate).format('ddd D MMM')}`;
       }
 
       return [
@@ -783,8 +872,8 @@ export const registry: CapabilityUIRegistry = {
       if (cap.lastTriggered) {
         const start = dayjs(cap.lastTriggered.start);
         const footer = cap.lastTriggered.durationSeconds === null
-          ? 'Still active'
-          : `Triggered for ${formatDuration(cap.lastTriggered.durationSeconds)}`;
+          ? 'still active'
+          : `triggered for ${formatDuration(cap.lastTriggered.durationSeconds)}`;
 
         metrics.push(createCapability(null, {
           icon: faBell,
@@ -936,8 +1025,9 @@ export const registry: CapabilityUIRegistry = {
       }),
       createCapability(null, {
         icon: faSterlingSign,
-        title: 'Agile Avg Price',
-        value: v(cap.agileAvgPrice, (rate) => `${rate.toFixed(1)}p/kWh`),
+        title: 'Avg Unit Price',
+        value: v(cap.avgUnitPrice, (rate) => `${rate.toFixed(1)}p/kWh`),
+        footer: `since ${dayjs(cap.avgUnitPriceSince).format('D MMM YYYY')}`,
       }),
     ],
     getGraphSections: () => [

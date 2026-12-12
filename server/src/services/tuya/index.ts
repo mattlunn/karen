@@ -30,15 +30,19 @@ async function withConnection<T>(device: Device, fn: (client: TuyaDevice) => Pro
     version: entry.version,
   });
 
-  await Promise.race([
-    client.connect(),
-    sleep(config.tuya.connect_timeout_milliseconds).then(() => {
-      throw new Error(`Timed out connecting to tuya device ${device.providerId}`);
-    })
-  ]);
+  // tuyapi emits 'error' on top of rejecting the pending call, and an unhandled
+  // 'error' event crashes the process.
+  client.on('error', (e: unknown) => {
+    logger.debug(e, `tuya device ${device.providerId} emitted an error`);
+  });
 
   try {
-    return await fn(client);
+    return await Promise.race([
+      client.connect().then(() => fn(client)),
+      sleep(config.tuya.connect_timeout_milliseconds).then(() => {
+        throw new Error(`Timed out talking to tuya device ${device.providerId}`);
+      })
+    ]);
   } finally {
     client.disconnect();
   }

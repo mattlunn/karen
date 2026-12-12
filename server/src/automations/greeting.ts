@@ -27,6 +27,13 @@ export default async function ({
   let unannouncedStay: Stay | null = null;
 
   DeviceCapabilityEvents.onMotionSensorHasMotionStart(createBackgroundTransaction('automations:greeting', async (event) => {
+    const device = await event.getDevice();
+
+    // Cameras see people approaching, before they're inside to hear the greeting.
+    if (device.getCapabilities().includes('CAMERA')) {
+      return;
+    }
+
     if (unannouncedStay !== null) {
       const stay = unannouncedStay;
       unannouncedStay = null;
@@ -37,12 +44,12 @@ export default async function ({
         return;
       }
 
-      const [device, user] = await Promise.all([
+      const [alexa, user] = await Promise.all([
         Device.findByNameOrError(alexaName),
         stay.getUser()
       ]);
 
-      await device.getSpeakerCapability().emitSound(greetings[Math.floor(Math.random() * greetings.length)](user.handle));
+      await alexa.getSpeakerCapability().emitSound(greetings[Math.floor(Math.random() * greetings.length)](user.handle));
     }
   }));
 

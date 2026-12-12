@@ -1,18 +1,18 @@
-import { Device } from '../../models';
-import { ElectricVehicleCapability, ScheduleChargeRequest, ScheduledCharge, ChargeType } from '../../models/capabilities';
+import { Device, Log } from '../../models';
+import { ElectricVehicleCapability, ScheduleChargeRequest, ScheduledCharge, ChargeType, PlannedChargeBlock } from '../../models/capabilities';
 import config from '../../config';
-import state from '../../state';
 import nowAndSetCron from '../../helpers/now-and-set-cron';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 import * as client from './client';
-import { processSignal, isAtHome } from './signals';
+import { processVehicle, isAtHome } from './vehicle-state';
+import type { BridgeCommandResponse, BridgeVehicle } from './types';
 import { ensureHistoricalMonthly, storeMonthlyAggregates } from './mileage';
+import { buildClimateOptions, PreconditioningMode } from './preconditioning';
 import { pickNextChargeSchedule, buildChargingFailureNotification } from './schedule';
-import { planCharge, isDeadlineEngaged, deadlineEngagesAt, isWithinSlots, ChargePlan } from './price-plan';
-import { toPriceSlots, groupIntoBlocks, PriceSlot } from '../../helpers/prices';
+import { planCharge, isDeadlineEngaged, deadlineEngagesAt, findActiveSlot, ChargePlan } from './price-plan';
+import { groupIntoBlocks, PriceSlot } from '../../helpers/prices';
 import dayjs, { Dayjs } from '../../dayjs';
 import logger from '../../logger';
-import bus, { NOTIFICATION_TO_ADMINS } from '../../bus';
 
 // The current plan, persisted on device.meta.chargePlan (separately from
 // device.meta.chargeSchedule, which is just the target). It is fixed for a
@@ -21,8 +21,7 @@ import bus, { NOTIFICATION_TO_ADMINS } from '../../bus';
 interface StoredChargePlan {
   end: string;
   publishedEnd: string;
-  slots: { start: string; end: string; isEstimated: boolean }[];
-  target: number;
+  slots: { start: string; end: string; isEstimated: boolean; type: ChargeType }[];
   deadline: string | null;
 }
 
@@ -32,8 +31,12 @@ function getPlan(device: Device): ChargePlan | null {
   return stored === undefined ? null : {
     end: new Date(stored.end),
     publishedEnd: new Date(stored.publishedEnd),
-    slots: stored.slots.map(s => ({ start: new Date(s.start), end: new Date(s.end), isEstimated: s.isEstimated })),
-    target: stored.target,
+    slots: stored.slots.map(s => ({
+      start: new Date(s.start),
+      end: new Date(s.end),
+      isEstimated: s.isEstimated,
+      type: s.type,
+    })),
     deadline: stored.deadline === null ? null : new Date(stored.deadline),
   };
 }
@@ -53,59 +56,119 @@ function resolveNextChargeSchedule(device: Device): ScheduleChargeRequest | null
     return stored;
   }
 
-  const next = pickNextChargeSchedule(config.smartcar.charge_schedules ?? [], dayjs());
+  const next = pickNextChargeSchedule(config.vehicle.charge_schedules ?? [], dayjs());
 
   return next ? { targetPercentage: next.targetPercentage, targetTime: next.targetTime.toISOString() } : null;
 }
 
-// A deadline plan is active and we've commanded charging, but the car still
-// isn't charging after this long - raise one alert (cable / car-asleep).
+// A deadline slot is active but the car still isn't charging after this long -
+// raise one alert (cable / car asleep / bridge unreachable).
 const NOT_CHARGING_ALERT_MINUTES = 15;
 
-export async function synchronize() {
-  const vehicleId = state.getOrThrow('smartcar.vehicle_id');
-  let device = await Device.findByProviderId('vehicle', vehicleId);
+// Three of the bridge's 10-minute refreshes.
+const BRIDGE_STALE_AFTER_MINUTES = 30;
+
+// Karen supports a single car, so the device is found by provider rather than
+// by Kia's vehicle id, which syncCarState keeps up to date.
+async function findVehicleDevice(): Promise<Device | undefined> {
+  const [device] = await Device.findByProvider('vehicle');
+
+  return device;
+}
+
+async function findVehicleDeviceOrError(): Promise<Device> {
+  const device = await findVehicleDevice();
+
+  if (device === undefined) {
+    throw new Error('No vehicle device found');
+  }
+
+  return device;
+}
+
+async function fetchVehicle(): Promise<BridgeVehicle | null> {
+  let vehicles: BridgeVehicle[];
 
   try {
-    const signals = await client.getSignals();
-    const { make, model, year } = signals.included.vehicle.attributes;
+    vehicles = await client.listVehicles();
+  } catch (e: any) {
+    logger.warn(`kia-connect-bridge unreachable: ${e.message}`);
+    return null;
+  }
 
-    if (!device) {
-      device = Device.build({
-        provider: 'vehicle',
-        providerId: vehicleId,
-        name: `${make} ${model}`,
-      });
+  if (vehicles.length !== 1) {
+    throw new Error(`Expected exactly one vehicle from kia-connect-bridge, got ${vehicles.length}`);
+  }
+
+  const [vehicle] = vehicles;
+
+  // The bridge keeps serving its last copy of the car when it can't reach Kia.
+  if (vehicle.last_scanned_at === null || dayjs().diff(vehicle.last_scanned_at, 'minute') >= BRIDGE_STALE_AFTER_MINUTES) {
+    logger.warn(`kia-connect-bridge hasn't refreshed from Kia since ${vehicle.last_scanned_at}`);
+    return null;
+  }
+
+  return vehicle;
+}
+
+// An unreachable car is marked disconnected, leaving its last known state in place.
+async function syncCarState(): Promise<Device> {
+  let device = await findVehicleDevice();
+  const vehicle = await fetchVehicle();
+
+  if (vehicle === null) {
+    if (device === undefined) {
+      throw new Error('kia-connect-bridge unavailable, and no vehicle device to mark disconnected');
     }
 
-    device.manufacturer = make;
-    device.model = `${model} (${year})`;
+    await device.getConnectivityCapability().setIsConnectedState(false);
 
-    await device.save();
+    return device;
+  }
 
-    const ev = device.getElectricVehicleCapability();
+  device ??= Device.build({
+    provider: 'vehicle',
+    providerId: vehicle.id,
+    name: vehicle.name ?? 'Car',
+  });
 
-    for (const signal of signals.data) {
-      try {
-        await processSignal(device, signal.attributes);
-      } catch (error) {
-        logger.error(error, `Error processing signal ${signal.attributes.code}`);
-      }
-    }
+  device.providerId = vehicle.id;
 
-    // The scheduler owns start/stop; the car's own limit is pinned at 100 so a
-    // start command always takes effect (and if Karen is down it charges to
-    // full rather than being stuck at a stale lower limit).
-    if ((await ev.getChargeLimitEvent())?.value !== 100) {
-      await ev.setChargeLimit(100);
-    }
+  if (vehicle.model !== null) {
+    device.model = vehicle.model;
+  }
 
-    await device.getConnectivityCapability().setIsConnectedState(true);
-  } catch (e) {
-    if (device) {
-      await device.getConnectivityCapability().setIsConnectedState(false);
-    }
-    throw e;
+  await device.save();
+  await processVehicle(device, vehicle);
+  await device.getConnectivityCapability().setIsConnectedState(true);
+
+  return device;
+}
+
+// Kia's own action status is usually UNKNOWN even when the command worked, so
+// the refreshed vehicle is what says whether it took effect.
+async function processCommandResponse(device: Device, response: BridgeCommandResponse): Promise<void> {
+  logger.info(`kia-connect-bridge: action ${response.action_id} finished with status ${response.action_status}`);
+
+  await processVehicle(device, response.vehicle);
+}
+
+async function setPreconditioning(device: Device, mode: PreconditioningMode, value: boolean): Promise<void> {
+  const { preconditioning } = config.vehicle;
+
+  if (value) {
+    const preset = mode === 'HEAT' ? preconditioning.heat : preconditioning.cool;
+
+    await processCommandResponse(device, await client.startClimate(device.providerId, buildClimateOptions(preset, preconditioning.duration_minutes)));
+    return;
+  }
+
+  // Turning one mode off mustn't stop the other.
+  const ev = device.getElectricVehicleCapability();
+  const isOtherModeOn = mode === 'HEAT' ? await ev.getIsPrecooling() : await ev.getIsPreheating();
+
+  if (!isOtherModeOn) {
+    await processCommandResponse(device, await client.stopClimate(device.providerId));
   }
 }
 
@@ -117,16 +180,23 @@ Device.registerProvider('vehicle', {
   provideElectricVehicleCapability() {
     return {
       async setChargeLimit(device: Device, value: number) {
-        await client.setChargeLimit(value);
-        await device.getElectricVehicleCapability().setChargeLimitState(value);
+        await processCommandResponse(device, await client.setChargeLimits(device.providerId, value));
       },
 
-      async setIsCharging(_device: Device, value: boolean) {
+      async setIsCharging(device: Device, value: boolean) {
         if (value) {
-          await client.startCharge();
+          await processCommandResponse(device, await client.startCharge(device.providerId));
         } else {
-          await client.stopCharge();
+          await processCommandResponse(device, await client.stopCharge(device.providerId));
         }
+      },
+
+      setIsPreheating(device: Device, value: boolean) {
+        return setPreconditioning(device, 'HEAT', value);
+      },
+
+      setIsPrecooling(device: Device, value: boolean) {
+        return setPreconditioning(device, 'COOL', value);
       },
 
       getNextChargeSchedule(device: Device): ScheduledCharge | null {
@@ -138,7 +208,7 @@ Device.registerProvider('vehicle', {
 
         const startsAt = deadlineEngagesAt({
           schedule: { ...schedule, targetTime: new Date(schedule.targetTime) },
-          deadlineEngageDays: config.smartcar.charge_deadline_engage_days,
+          deadlineEngageDays: config.vehicle.charge_deadline_engage_days,
         });
 
         return { ...schedule, startsAt: startsAt.toISOString() };
@@ -154,58 +224,40 @@ Device.registerProvider('vehicle', {
         await device.save();
       },
 
-      getPlannedChargeBlocks(device: Device): { start: string; end: string }[] {
+      getPlannedChargeBlocks(device: Device): PlannedChargeBlock[] {
         const plan = getPlan(device);
 
         if (plan === null) {
           return [];
         }
 
+        const types: ChargeType[] = ['BAU', 'DEADLINE', 'PLUNGE'];
+
         // Coalesced purely for display - the plan itself is half-hour slots.
-        return groupIntoBlocks(plan.slots, 0).map(b => ({
+        return types.flatMap(type => groupIntoBlocks(plan.slots.filter(s => s.type === type), 0).map(b => ({
           start: b.start.toISOString(),
           end: b.end.toISOString(),
-        }));
-      },
-
-      getChargeType(device: Device): ChargeType | null {
-        const plan = getPlan(device);
-
-        if (plan === null) {
-          return null;
-        }
-
-        if (plan.deadline !== null) {
-          return 'DEADLINE';
-        }
-
-        if (plan.target > config.smartcar.default_charge_limit) {
-          return 'PLUNGE';
-        }
-
-        return 'BAU';
-      },
-
-      async getChargePriceCap(device: Device): Promise<number | null> {
-        const chargePercentage = await device.getElectricVehicleCapability().getChargePercentage();
-        const baselinePenceFor = await getBaselinePenceFor(new Date());
-
-        return baselinePenceFor(chargePercentage);
-      },
-
-      async getChargePriceCapCurve(): Promise<{ chargePercentage: number; pence: number }[]> {
-        const baselinePenceFor = await getBaselinePenceFor(new Date());
-
-        return Array.from({ length: 101 }, (_, chargePercentage) => chargePercentage).flatMap((chargePercentage) => {
-          const pence = baselinePenceFor(chargePercentage);
-
-          return pence === null ? [] : [{ chargePercentage, pence }];
-        });
+          type,
+        })));
       },
     };
   },
 
-  synchronize,
+  async synchronize() {
+    const device = await syncCarState();
+    const ev = device.getElectricVehicleCapability();
+    const [isCarReachable, chargeLimit] = await Promise.all([
+      device.getConnectivityCapability().getIsConnected(),
+      ev.getChargeLimitEvent(),
+    ]);
+
+    // The scheduler owns start/stop; the car's own limit is pinned at 100 so a
+    // start command always takes effect (and if Karen is down it charges to
+    // full rather than being stuck at a stale lower limit).
+    if (!isReadOnly() && isCarReachable && chargeLimit !== null && chargeLimit.value !== 100) {
+      await ev.setChargeLimit(100);
+    }
+  },
 });
 
 async function clearNextChargeIfExpired(device: Device, now: Dayjs) {
@@ -228,7 +280,7 @@ async function chooseNextCharge(device: Device, now: Dayjs) {
     return;
   }
 
-  const next = pickNextChargeSchedule(config.smartcar.charge_schedules ?? [], now);
+  const next = pickNextChargeSchedule(config.vehicle.charge_schedules ?? [], now);
 
   if (!next) {
     return;
@@ -259,34 +311,8 @@ async function getEnergyCostCapability() {
   return device.getEnergyCostCapability();
 }
 
-async function getBaselinePenceFor(now: Date): Promise<(chargePercentage: number) => number | null> {
-  const energyCost = await getEnergyCostCapability();
-  const since = dayjs(now).subtract(config.smartcar.charge_baseline_history_days, 'day').toDate();
-  const events = await energyCost.getUnitRateHistory({ since, until: now });
-  // Sorted here rather than per call, since the plan asks for a bar once a slot.
-  const pences = toPriceSlots(events, since, now).map(s => s.pence).sort((a, b) => a - b);
-  const { charge_baseline_min_percentile: minP, charge_baseline_max_percentile: maxP, default_charge_limit: limit } = config.smartcar;
-
-  // The percentile scales linearly from charge_baseline_max_percentile at 0% to
-  // charge_baseline_min_percentile at default_charge_limit, so BAU accepts more
-  // mediocre prices while the battery is low and holds out for genuine bargains
-  // as it nears the limit. Clamped there since BAU never charges past the limit.
-  return (chargePercentage: number) => {
-    if (pences.length === 0) {
-      return null;
-    }
-
-    const progress = Math.min(chargePercentage, limit) / limit;
-    const rank = (maxP - (maxP - minP) * progress) / 100 * (pences.length - 1);
-    const lo = Math.floor(rank);
-    const hi = Math.ceil(rank);
-
-    return pences[lo] + (pences[hi] - pences[lo]) * (rank - lo);
-  };
-}
-
 function chargeRatePercentPerHour(): number {
-  return (config.smartcar.charge_power_watts / 1000) / config.smartcar.battery_capacity_kwh * 100;
+  return (config.vehicle.charge_power_watts / 1000) / config.vehicle.battery_capacity_kwh * 100;
 }
 
 function getSchedule(device: Device): { targetPercentage: number; targetTime: Date } | null {
@@ -298,89 +324,118 @@ function getSchedule(device: Device): { targetPercentage: number; targetTime: Da
   };
 }
 
+function targetPercentageFor(device: Device, type: ChargeType): number {
+  switch (type) {
+    case 'BAU':
+      return config.vehicle.default_charge_limit;
+    case 'PLUNGE':
+      return config.vehicle.charge_plunge_limit;
+    case 'DEADLINE': {
+      const schedule = getSchedule(device);
+
+      if (schedule === null) {
+        throw new Error('Deadline slot planned without a charge schedule');
+      }
+
+      return schedule.targetPercentage;
+    }
+  }
+}
+
 // charge_plan_mode=readonly: a non-prod instance against the shared physical car
 // still plans and populates the UI / insights, it just doesn't command the car.
 function isReadOnly(): boolean {
-  return config.smartcar.charge_plan_mode === 'readonly';
+  return config.vehicle.charge_plan_mode === 'readonly';
 }
 
 // The scheduler owns start/stop; the car's own limit is pinned at 100 (see
 // synchronize), so a start command always takes effect and this is just:
-// charge while inside a planned slot and below target, otherwise stop. Re-issued
-// each tick until the charge-ischarging webhook confirms it stuck.
-async function applyPlan(ev: ElectricVehicleCapability, now: Dayjs, plan: ChargePlan | null, chargePercentage: number) {
-  const isCharging = await ev.getIsCharging();
-  const desired = plan !== null && isWithinSlots(plan.slots, now.toDate()) && chargePercentage < plan.target;
+// charge while inside a planned slot and below its target, otherwise stop. Re-issued
+// each tick until the car reports it stuck.
+async function applyPlan(device: Device, now: Dayjs, plan: ChargePlan | null, chargePercentage: number) {
+  const ev = device.getElectricVehicleCapability();
+  const [isCarReachable, isCharging] = await Promise.all([
+    device.getConnectivityCapability().getIsConnected(),
+    ev.getIsCharging(),
+  ]);
+  const activeSlot = plan === null ? undefined : findActiveSlot(plan.slots, now.toDate());
+  const activeTarget = activeSlot === undefined ? null : targetPercentageFor(device, activeSlot.type);
+  const desired = activeTarget !== null && chargePercentage < activeTarget;
 
   if (isReadOnly()) {
     logger.info(`Price-aware charging: [readonly] would set isCharging=${desired}`);
     return;
   }
 
-  if (desired !== isCharging) {
-    logger.info(`Price-aware charging: setting isCharging=${desired}`);
-    await ev.setIsCharging(desired);
-  }
+  // Only a deadline slot alerts: a charge that's merely opportunistic failing to
+  // start isn't worth waking anybody for. Ahead of the command, so a command that
+  // throws can't skip it.
+  const isFailingDeadlineCharge = plan !== null && activeSlot?.type === 'DEADLINE' && desired && !(isCarReachable && isCharging);
 
-  // Only a deadline plan alerts: a charge that's merely opportunistic failing to
-  // start isn't worth waking anybody for.
-  if (plan === null || plan.deadline === null || !(desired && !isCharging)) {
+  if (isFailingDeadlineCharge) {
+    deadlineNotChargingSince ??= now;
+
+    if (!deadlineAlertSent && now.diff(deadlineNotChargingSince, 'minute') >= NOT_CHARGING_ALERT_MINUTES) {
+      deadlineAlertSent = true;
+
+      await Log.notify({
+        severity: 'warning',
+        devices: [device],
+        message: buildChargingFailureNotification(targetPercentageFor(device, 'DEADLINE'), dayjs(plan.deadline), isCarReachable),
+      });
+    }
+  } else {
     deadlineNotChargingSince = null;
     deadlineAlertSent = false;
-    return;
   }
 
-  deadlineNotChargingSince ??= now;
-
-  if (!deadlineAlertSent && now.diff(deadlineNotChargingSince, 'minute') >= NOT_CHARGING_ALERT_MINUTES) {
-    deadlineAlertSent = true;
-
-    bus.emit(NOTIFICATION_TO_ADMINS, {
-      message: buildChargingFailureNotification(plan.target, dayjs(plan.deadline)),
-      priority: 1,
-    });
+  if (isCarReachable && desired !== isCharging) {
+    logger.info(`Price-aware charging: setting isCharging=${desired}`);
+    await ev.setIsCharging(desired);
   }
 }
 
 async function createPlan(device: Device, slots: PriceSlot[], now: Dayjs, chargePercentage: number): Promise<ChargePlan> {
-  const baselinePenceFor = await getBaselinePenceFor(now.toDate());
-
   // With no forward prices this yields an empty plan and nothing charges until
   // they arrive, pending the admin acting on the Octopus alert.
   const plan = planCharge({
     slots,
     now: now.toDate(),
     chargePercentage,
-    baselinePenceFor,
     schedule: getSchedule(device),
     chargeRatePercentPerHour: chargeRatePercentPerHour(),
-    defaultLimit: config.smartcar.default_charge_limit,
-    plungeLimit: config.smartcar.charge_plunge_limit,
-    deadlineEngageDays: config.smartcar.charge_deadline_engage_days,
-    startBufferHours: config.smartcar.charge_start_buffer_hours,
+    defaultLimit: config.vehicle.default_charge_limit,
+    plungeLimit: config.vehicle.charge_plunge_limit,
+    deadlineEngageDays: config.vehicle.charge_deadline_engage_days,
+    startBufferHours: config.vehicle.charge_start_buffer_hours,
   });
 
   device.meta.chargePlan = {
     end: plan.end.toISOString(),
     publishedEnd: plan.publishedEnd.toISOString(),
-    slots: plan.slots.map(s => ({ start: s.start.toISOString(), end: s.end.toISOString(), isEstimated: s.isEstimated })),
-    target: plan.target,
+    slots: plan.slots.map(s => ({
+      start: s.start.toISOString(),
+      end: s.end.toISOString(),
+      isEstimated: s.isEstimated,
+      type: s.type,
+    })),
     deadline: plan.deadline === null ? null : plan.deadline.toISOString(),
   } satisfies StoredChargePlan;
 
   await device.save();
 
-  logger.info(`Price-aware charging: planned ${plan.slots.length} slot(s) to ${plan.target}%${plan.deadline === null ? '' : ` for ${plan.deadline.toISOString()}`}`);
+  logger.info(`Price-aware charging: planned ${plan.slots.length} slot(s)${plan.deadline === null ? '' : ` for ${plan.deadline.toISOString()}`}`);
 
   return plan;
 }
 
 // A plan is fixed so it can't jitter as prices are restated, with two exceptions.
 //
-// Prices reaching past where the plan's ran out - published or forecast - are
-// strictly more information than it was built from. Agile publishes early
-// afternoon, and business as usual only plans on published prices, so holding
-// the old plan spends the evening on slots the new day beats outright.
+// Prices published past where the plan's ran out are strictly more information
+// than it was built from. Agile publishes early afternoon, and business as usual
+// only plans on published prices, so holding the old plan spends the evening on
+// slots the new day beats outright. The forecast beyond them is the latest
+// published day repeated, so its far end advancing with the clock adds nothing.
 //
 // And a plan made while a deadline was still far off must not sit frozen while
 // that deadline creeps into engagement range, or it is missed outright. A
@@ -391,10 +446,9 @@ function needsReplan(device: Device, plan: ChargePlan, slots: PriceSlot[], now: 
     return true;
   }
 
-  const forecastEnd = slots.at(-1)?.end;
   const publishedEnd = slots.findLast(s => !s.isEstimated)?.end;
 
-  if ((forecastEnd !== undefined && forecastEnd > plan.end) || (publishedEnd !== undefined && publishedEnd > plan.publishedEnd)) {
+  if (publishedEnd !== undefined && publishedEnd > plan.publishedEnd) {
     return true;
   }
 
@@ -409,8 +463,8 @@ function needsReplan(device: Device, plan: ChargePlan, slots: PriceSlot[], now: 
     now: now.toDate(),
     chargePercentage,
     chargeRatePercentPerHour: chargeRatePercentPerHour(),
-    deadlineEngageDays: config.smartcar.charge_deadline_engage_days,
-    startBufferHours: config.smartcar.charge_start_buffer_hours,
+    deadlineEngageDays: config.vehicle.charge_deadline_engage_days,
+    startBufferHours: config.vehicle.charge_start_buffer_hours,
   });
 }
 
@@ -435,7 +489,7 @@ async function runPriceAwareCharging(device: Device, ev: ElectricVehicleCapabili
   // rebuilt from live SoC when the cable goes back in.
   if (!isCableConnected) {
     await clearPlan(device);
-    await applyPlan(ev, now, null, chargePercentage);
+    await applyPlan(device, now, null, chargePercentage);
     return;
   }
 
@@ -443,7 +497,7 @@ async function runPriceAwareCharging(device: Device, ev: ElectricVehicleCapabili
   // The deadline pass can engage up to this many days out, well past where
   // published prices reach, so the tail comes back forecast.
   const slots = await energyCost.getForwardUnitRates(
-    dayjs(now).add(config.smartcar.charge_deadline_engage_days, 'day').toDate()
+    dayjs(now).add(config.vehicle.charge_deadline_engage_days, 'day').toDate()
   );
 
   let plan = getPlan(device);
@@ -452,14 +506,14 @@ async function runPriceAwareCharging(device: Device, ev: ElectricVehicleCapabili
     plan = await createPlan(device, slots, now, chargePercentage);
   }
 
-  await applyPlan(ev, now, plan, chargePercentage);
+  await applyPlan(device, now, plan, chargePercentage);
 }
 
 // Aligned ticks hit the half-hour slot boundaries exactly, so the 5-minute cadence
 // is for what isn't aligned: reacting to the cable being plugged in, and stopping
 // within five minutes of the charge limit rather than thirty.
-nowAndSetCron(createBackgroundTransaction('vehicle:charge-schedule', async () => {
-  const device = await Device.findByProviderIdOrError('vehicle', state.getOrThrow('smartcar.vehicle_id'));
+nowAndSetCron(createBackgroundTransaction('vehicle:poll', async () => {
+  const device = await syncCarState();
   const ev = device.getElectricVehicleCapability();
   const now = dayjs();
 
@@ -469,7 +523,7 @@ nowAndSetCron(createBackgroundTransaction('vehicle:charge-schedule', async () =>
 }), '*/5 * * * *');
 
 nowAndSetCron(createBackgroundTransaction('vehicle:monthly-mileage', async () => {
-  const device = await Device.findByProviderIdOrError('vehicle', state.getOrThrow('smartcar.vehicle_id'));
+  const device = await findVehicleDeviceOrError();
   const capability = device.getElectricVehicleCapability();
   const startOfMonth = dayjs().startOf('month').toDate();
   const now = new Date();

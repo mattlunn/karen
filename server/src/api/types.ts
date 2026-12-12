@@ -91,11 +91,12 @@ export type CapabilityApiResponseBase = {
   isCharging: BooleanStateApiResponse;
   isCableConnected: BooleanStateApiResponse;
   isAtHome: BooleanStateApiResponse;
+  isPreheating: BooleanStateApiResponse;
+  isPrecooling: BooleanStateApiResponse;
   odometer: NumericStateApiResponse;
   chargeSchedule: { targetPercentage: number; targetTime: string; startsAt: string } | null;
-  chargeType: 'BAU' | 'DEADLINE' | 'PLUNGE' | null;
-  chargePriceCap: number | null;
-  chargePriceCapCurve: { chargePercentage: number; pence: number }[];
+  pencePerMile: number | null;
+  pencePerMileSince: string;
 } | {
   type: 'ALARM_SENSOR';
   isTriggered: BooleanStateApiResponse;
@@ -118,7 +119,8 @@ export type CapabilityApiResponseBase = {
   currentPower: NumericStateApiResponse;
   dayEnergy: NumericStateApiResponse;
   dayCost: NumericStateApiResponse;
-  agileAvgPrice: number | null;
+  avgUnitPrice: number | null;
+  avgUnitPriceSince: string;
 } | {
   type: 'ENERGY_COST';
   standingCharge: NumericStateApiResponse;
@@ -127,6 +129,11 @@ export type CapabilityApiResponseBase = {
   isRunning: BooleanStateApiResponse;
   runsPerWeek: number;
   tabletsRemaining: number | null;
+} | {
+  type: 'DISHWASHER';
+  scheduledRun: DishwasherScheduledRunApiResponse | null;
+  isRinseAidLow: BooleanStateApiResponse;
+  isSaltLow: BooleanStateApiResponse;
 } | {
   type: null;
 };
@@ -151,6 +158,7 @@ export type BooleanStateApiResponse = {
   end: string | null;
   lastReported: string;
   value: boolean | null;
+  isComputed: boolean;
 };
 
 export type NumericStateApiResponse = {
@@ -158,6 +166,7 @@ export type NumericStateApiResponse = {
   end: string | null;
   lastReported: string;
   value: number | null;
+  isComputed: boolean;
 };
 
 export type EnumStateApiResponse = {
@@ -165,6 +174,7 @@ export type EnumStateApiResponse = {
   end: string | null;
   lastReported: string;
   value: string | null;
+  isComputed: boolean;
 };
 
 export type TelevisionSourceApiResponse = {
@@ -211,6 +221,7 @@ export type HistoryLineApiResponse = {
   yAxisID?: string;
   borderDash?: number[];
   period?: 'day' | 'month';
+  filled?: boolean;
   // A computed catch-all (whole-house total minus everything individually
   // metered), drawn with a diagonal hatch so it reads as different in kind.
   role?: 'residual';
@@ -231,36 +242,104 @@ export type HistoryBarApiResponse = {
   data: HistoryDetailsApiResponse<NumericEventApiResponse>;
   label: string;
   yAxisID?: string;
-  period?: 'day' | 'month';
+  period: 'day' | 'month';
   role?: 'residual';
+};
+
+export type HistoryMarkerApiResponse = {
+  at: string;
+  label?: string;
+  color: string;
 };
 
 export type HistoryApiResponse = {
   lines: HistoryLineApiResponse[];
   modes?: HistoryModesApiResponse[];
   bars?: HistoryBarApiResponse[];
+  markers?: HistoryMarkerApiResponse[];
 };
 
+export type LogSeverity = 'info' | 'notice' | 'warning' | 'critical';
+export type LogAudience = 'admins' | 'all' | 'absent' | 'user';
+
 // Device Timeline API response types (/api/device/:id/timeline)
-export type DeviceTimelineEventApiResponse = {
-  type: 'light-on' | 'light-off' | 'motion-start' | 'motion-end' | 'heatpump-mode' | 'button-press' | 'connectivity-online' | 'connectivity-offline' | 'switch-on' | 'appliance-started';
+export type TimelineCapability = 'LIGHT' | 'MOTION_SENSOR' | 'BUTTON' | 'CONNECTIVITY' | 'CONTACT_SENSOR' | 'LOCK' | 'DOORBELL' | 'SWITCH' | 'APPLIANCE' | 'ELECTRIC_VEHICLE' | 'HEAT_PUMP';
+
+export type CapabilityTimelineEventPayload = {
+  type: 'light-on' | 'light-off' | 'motion-end' | 'button-press' | 'connectivity-online' | 'connectivity-offline' | 'switch-on' | 'appliance-started' | 'preheating-started' | 'precooling-started' | 'lock-locked' | 'lock-unlocked';
   timestamp: string;
-  value?: string;
-  instanceName?: string | null;
+} | {
+  type: 'heatpump-mode';
+  timestamp: string;
+  value: string;
+} | {
+  type: 'motion-start';
+  timestamp: string;
+  recordingId: number | null;
+} | {
+  type: 'doorbell-ring';
+  timestamp: string;
+  eventId: number;
 } | {
   type: 'contact-opened';
   timestamp: string;
   durationSeconds: number | null;
 } | {
-  type: 'switch-off' | 'appliance-finished';
+  type: 'switch-off' | 'appliance-finished' | 'preheating-stopped' | 'precooling-stopped';
   timestamp: string;
   durationSeconds: number;
 };
+
+export type CapabilityTimelineEventApiResponse = CapabilityTimelineEventPayload & {
+  capability: TimelineCapability;
+  instanceId: string | null;
+  instanceName: string | null;
+};
+
+export type LogTimelineEventApiResponse = {
+  type: 'log';
+  timestamp: string;
+  severity: LogSeverity;
+  message: string;
+  audience: LogAudience;
+  userHandle: string | null;
+};
+
+export type DeviceTimelineEventApiResponse = CapabilityTimelineEventApiResponse | LogTimelineEventApiResponse;
 
 export type DeviceTimelineApiResponse = {
   since: string;
   until: string;
   events: DeviceTimelineEventApiResponse[];
+};
+
+// /api/timeline endpoint
+export type HouseTimelineEventApiResponse = {
+  type: 'alarm-armed';
+  timestamp: string;
+  mode: 'NIGHT' | 'AWAY';
+} | {
+  type: 'alarm-disarmed' | 'alarm-activated';
+  timestamp: string;
+} | {
+  type: 'arrival' | 'departure';
+  timestamp: string;
+  userHandle: string;
+};
+
+export type TimelineDevice = {
+  id: number;
+  name: string;
+};
+
+export type TimelineEventApiResponse = (DeviceTimelineEventApiResponse | HouseTimelineEventApiResponse) & {
+  devices: TimelineDevice[];
+};
+
+export type TimelineApiResponse = {
+  since: string;
+  until: string;
+  events: TimelineEventApiResponse[];
 };
 
 // Common types
@@ -331,6 +410,8 @@ export interface ThermostatUpdateRequest {
 // /api/device/:id/vehicle endpoint
 export interface VehicleUpdateRequest {
   manualChargeSchedule?: { targetPercentage: number; targetTime: string } | null;
+  isPreheating?: boolean;
+  isPrecooling?: boolean;
 }
 
 // /api/device/:id/switch endpoint
@@ -350,6 +431,12 @@ export interface ApplianceUpdateRequest {
   tabletsRemaining: number;
 }
 
+export interface DishwasherScheduledRunApiResponse {
+  start: string;
+  end: string;
+  finishBy: string;
+}
+
 // /api/security endpoint
 export interface AlarmStatusResponse {
   alarmMode: AlarmMode;
@@ -364,6 +451,21 @@ export interface AlarmStatusResponse {
 
 export interface AlarmUpdateRequest {
   alarmMode: AlarmMode;
+}
+
+// /api/security/silencing-windows endpoint
+export interface SilencingWindowOccurrenceApiResponse {
+  name: string;
+  status: 'SCHEDULED' | 'RESCHEDULED' | 'CANCELLED';
+  scheduledStart: string;
+  scheduledEnd: string;
+  start: string | null;
+  end: string | null;
+}
+
+export interface SilencingWindowsApiResponse {
+  // In time order, through to the first occurrence that isn't cancelled.
+  upcoming: SilencingWindowOccurrenceApiResponse[];
 }
 
 // /api/heating endpoint
@@ -412,9 +514,12 @@ export interface HeatingInsightsApiResponse {
 }
 
 // /api/insights/energy/power endpoint - one non-stacked instantaneous-power
-// line per ENERGY_MONITOR device (the whole-house meter included as-is).
+// line per ENERGY_MONITOR device (the whole-house meter included as-is), plus
+// the unit rate as a filled line on its own 'yRate' axis, and the highest rate
+// across the whole days the window touches.
 export type EnergyPowerInsightsApiResponse = {
   series: HistoryLineApiResponse[];
+  wholeDaysMaxUnitRate: number | null;
 };
 
 // /api/insights/energy/device-cost-daily and /api/insights/energy/device-energy-daily
@@ -442,75 +547,21 @@ export type EnergyPeriodTotalsApiResponse = {
 };
 
 // /api/insights/energy/device-summary endpoint - per sub-metered entity
-// ("Lights" rolled up) totals since the Agile switchover and over the last
-// month, followed by the "Other" residual and the whole-house "Total".
+// ("Lights" rolled up) totals since the current tariff started and over the
+// last month, followed by the "Other" residual and the whole-house "Total".
 export type EnergyDeviceSummaryApiResponse = {
-  lifetimeSince: string;
+  thisTariffSince: string;
   rows: {
     label: string;
     deviceId: number | null;
     role?: 'residual' | 'total';
-    lifetime: EnergyPeriodTotalsApiResponse;
+    thisTariff: EnergyPeriodTotalsApiResponse;
     lastMonth: EnergyPeriodTotalsApiResponse;
   }[];
 };
 
-// /api/insights/energy/price-schedule endpoint - unit rate as a line with EV
-// and DHW run windows (actual and planned) shaded beneath it. Each band is
-// its own mode series so overlapping EV/DHW windows render honestly.
-export interface EnergyPriceScheduleApiResponse {
-  lines: HistoryLineApiResponse[];
-  modes: HistoryModesApiResponse[];
-  // Where the unit rate line stops being published prices and becomes
-  // forecast; null when the range ends before the published prices do.
-  forecastFrom: string | null;
-}
-
 // /api/insights/security endpoint
 export interface SecurityInsightsApiResponse {
-  armings: Array<{
-    id: number;
-    mode: 'NIGHT' | 'AWAY';
-    start: string;
-    end: string | null;
-    activations: Array<{
-      id: number;
-      startedAt: string;
-      suppressFurtherAlertsUntil: string;
-      triggeringDevice: { id: number; name: string };
-    }>;
-  }>;
-  motionEvents: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    instanceId: string | null;
-    instanceName: string | null;
-    start: string;
-    end: string | null;
-    recordingId: number | null;
-  }>;
-  lockEvents: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    timestamp: string;
-    isLocked: boolean;
-  }>;
-  contactEvents: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    timestamp: string;
-    isOpen: boolean;
-  }>;
-  doorbellRings: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    timestamp: string;
-    hasThumbnail: boolean;
-  }>;
   motionByDeviceHour: Array<{
     deviceId: number;
     instanceId: string | null;
@@ -520,13 +571,6 @@ export interface SecurityInsightsApiResponse {
     // Independent of the selected range - the device's last motion detection full-stop.
     lastMotion: string | null;
   }>;
-  connectivityEvents: Array<{
-    id: number;
-    deviceId: number;
-    deviceName: string;
-    timestamp: string;
-    isConnected: boolean;
-  }>;
 }
 
 export interface DeviceUpdateEvent {
@@ -535,3 +579,21 @@ export interface DeviceUpdateEvent {
 }
 
 export type SSEEvent = DeviceUpdateEvent | { type: 'connected' };
+export interface KioskPhoto {
+  id: string;
+  takenAtLocal: string;
+  people: string[];
+  place: string | null;
+  description: string | null;
+  albumName: string;
+}
+
+export interface KioskRandomPhotoApiResponse {
+  photo: KioskPhoto;
+  imageDataUrl: string;
+}
+
+export type KioskEvent =
+  | { type: 'connected'; buildVersion: string }
+  | { type: 'doorbell_ring'; eventId: number; at: string }
+  | { type: 'screen'; isOn: boolean };

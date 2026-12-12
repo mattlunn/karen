@@ -13,6 +13,7 @@ export { TelevisionCapability } from './television';
 export { BinCollectionCapability } from './bin-collection';
 export { EnergyCostCapability } from './energy-cost';
 export { ApplianceCapability } from './appliance';
+export { DishwasherCapability } from './dishwasher';
 export * from './capabilities.gen';
 
 export type DHWTargetReason = 'STANDARD' | 'PLUNGE' | 'LEGIONELLA';
@@ -38,6 +39,7 @@ export interface ProviderThermostatCapability extends ProviderThermostatCapabili
   getNextScheduledChange(device: Device): Promise<ScheduledChange | null>;
   getScheduledTemperatureAtTime(device: Device, timestamp: Date): Promise<number | null>;
   setTargetTemperatureUntilNextScheduledChange(device: Device, value: number): Promise<void>;
+  setTargetTemperatureUntil(device: Device, value: number, until: Date): Promise<void>;
   getWarmupRate(device: Device): Promise<number>;
 }
 
@@ -47,22 +49,24 @@ export interface ScheduleChargeRequest {
 }
 
 export interface ScheduledCharge extends ScheduleChargeRequest {
-  // When opportunistic charging will hand over to this deadline: charge_deadline_engage_days before targetTime.
+  // When the deadline starts being planned for: charge_deadline_engage_days before targetTime.
   startsAt: string;
 }
 
-// Which pass of the charge planner the committed plan's slots came from: an
-// engaged recurring deadline, a negative-price top-up, or the opportunistic
-// fill toward default_charge_limit.
+// Which pass of the charge planner booked a slot: the opportunistic fill toward
+// default_charge_limit, an engaged deadline's top-up, or a negative-price top-up.
 export type ChargeType = 'BAU' | 'DEADLINE' | 'PLUNGE';
+
+export interface PlannedChargeBlock {
+  start: string;
+  end: string;
+  type: ChargeType;
+}
 
 export interface ProviderElectricVehicleCapability extends ProviderElectricVehicleCapabilityBase {
   getNextChargeSchedule(device: Device): ScheduledCharge | null;
   setManualChargeSchedule(device: Device, schedule: ScheduleChargeRequest | null): Promise<void>;
-  getPlannedChargeBlocks(device: Device): { start: string; end: string }[];
-  getChargeType(device: Device): ChargeType | null;
-  getChargePriceCap(device: Device): Promise<number | null>;
-  getChargePriceCapCurve(): Promise<{ chargePercentage: number; pence: number }[]>;
+  getPlannedChargeBlocks(device: Device): PlannedChargeBlock[];
 }
 
 export interface ProviderMotionSensorSensitivityCapability extends ProviderMotionSensorSensitivityCapabilityBase {
@@ -89,4 +93,15 @@ export type ProviderSpeakerCapability = {
 
 export type ProviderEnergyCostCapability = {
   getForecastSlots(device: Device, since: Date, until: Date): Promise<PriceSlot[]>;
+}
+
+export interface DishwasherScheduledRun {
+  start: Date;
+  end: Date;
+  finishBy: Date;
+}
+
+export type ProviderDishwasherCapability = {
+  getScheduledRun(device: Device): DishwasherScheduledRun | null;
+  scheduleToFinishBy(device: Device, finishBy: Date): Promise<DishwasherScheduledRun>;
 }

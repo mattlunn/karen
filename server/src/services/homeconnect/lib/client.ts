@@ -1,92 +1,127 @@
-import logger from "../../../logger";
-import { EventEmitter } from 'events';
-import { EventSource } from 'eventsource';
+import { ApplianceEvent, EventStreamMessage, parseEventStream } from './event-stream';
 
-enum Events {
-  PROGRAM_START = 'PROGRAM_START',
-}
+const API_BASE = 'https://api.home-connect.com/api';
+// Home Connect sends a KEEP-ALIVE every 55 seconds, so a longer silence means the connection has died.
+const EVENT_STREAM_IDLE_TIMEOUT_MS = 3 * 60 * 1000;
 
-type ApiClientConfig = {
-  access_token: string;
-}
-
-type OnProgramStartPayload = {
-  deviceId: string;
-}
-
-type Appliance = {
+export type Appliance = {
   connected: boolean;
   haId: string;
-  name: 'Oven' | 'Dishwasher' | 'Microwave'
-  type: 'Oven' | 'Dishwasher';
-}
+  name: string;
+  type: string;
+};
+
+export type ProgramOption = {
+  key: string;
+  value: number | string | boolean;
+  unit?: string;
+};
+
+export type Program = {
+  key: string;
+  options: ProgramOption[];
+};
 
 export default class ApiClient {
-  #accessToken: string;
-  #eventEmitter: EventEmitter;
+  #getAccessToken: () => Promise<string>;
 
-  constructor(config: ApiClientConfig) {
-    this.#accessToken = config.access_token;
-    this.#eventEmitter = new EventEmitter();
+  constructor(getAccessToken: () => Promise<string>) {
+    this.#getAccessToken = getAccessToken;
   }
 
-  async #request(path: string) {
-    const req = await fetch(`https://api.home-connect.com/api${path}`, {
+  async #request(path: string, init: RequestInit = {}): Promise<unknown> {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...init,
       headers: {
-        Authorization: `Bearer ${this.#accessToken}`
-      }
+        Authorization: `Bearer ${await this.#getAccessToken()}`,
+        Accept: 'application/vnd.bsh.sdk.v1+json',
+        'Content-Type': 'application/vnd.bsh.sdk.v1+json',
+      },
     });
 
-    const json = await req.json();
-
-    if (req.ok) {
-      return json.data;
-    } else {
-      throw new Error(`${req.status}: ${await req.text()}`);
+    if (res.status === 204) {
+      return null;
     }
+
+    const body = await res.json();
+
+    if (!res.ok) {
+      throw new Error(body.error?.description ?? `Home Connect API returned ${res.status} for ${path}`);
+    }
+
+    return body.data;
   }
 
   async getAppliances(): Promise<Appliance[]> {
-    return (await this.#request('/homeappliances')).homeappliances;
+    const data = await this.#request('/homeappliances') as { homeappliances: Appliance[] };
+
+    return data.homeappliances;
   }
 
-  subscribeToEvents() {
-    const accessToken = this.#accessToken;
-    const sse = new EventSource('https://api.home-connect.com/api/homeappliances/events', {
-      fetch: (url, init) => fetch(url, {
-        ...init,
-        headers: {
-          ...init?.headers as Record<string, string>,
-          Authorization: `Bearer ${accessToken}`
+  async getOperationState(haId: string): Promise<string> {
+    const data = await this.#request(`/homeappliances/${haId}/status/BSH.Common.Status.OperationState`) as { value: string };
+
+    return data.value;
+  }
+
+  async getCurrentEvents(haId: string): Promise<ApplianceEvent[]> {
+    const data = await this.#request(`/homeappliances/${haId}/events`) as { events: ApplianceEvent[] };
+
+    return data.events;
+  }
+
+  async openEventStream(): Promise<AsyncGenerator<EventStreamMessage>> {
+    const accessToken = await this.#getAccessToken();
+    const controller = new AbortController();
+    const idleTimeout = setTimeout(() => controller.abort(), EVENT_STREAM_IDLE_TIMEOUT_MS);
+    let res: Response;
+
+    try {
+      res = await fetch(`${API_BASE}/homeappliances/events`, {
+        headers: { Authorization: `Bearer ${accessToken}`, Accept: 'text/event-stream' },
+        signal: controller.signal,
+      });
+    } catch (err) {
+      clearTimeout(idleTimeout);
+
+      throw err;
+    }
+
+    if (!res.ok) {
+      clearTimeout(idleTimeout);
+
+      throw new Error(`Home Connect event stream returned ${res.status}: ${await res.text()}`);
+    }
+
+    async function* chunks(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+      const decoder = new TextDecoder();
+
+      try {
+        for await (const bytes of body) {
+          idleTimeout.refresh();
+
+          yield decoder.decode(bytes, { stream: true });
         }
-      })
-    });
+      } finally {
+        clearTimeout(idleTimeout);
+        controller.abort();
+      }
+    }
 
-    ['NOTIFY', 'EVENT', 'STATUS'].forEach((type) => {
-      sse.addEventListener(type, (message: MessageEvent) => {
-        const data = JSON.parse(message.data);
-
-        logger.info({
-          type,
-          data
-        });
-      });
-    });
-
-    sse.addEventListener('STATUS', (message: MessageEvent) => {
-      const data = JSON.parse(message.data);
-
-      this.#eventEmitter.emit(Events.PROGRAM_START, {
-        deviceId: data.haId
-      });
-    });
-
-    sse.onmessage = logger.info;
-
-    sse.onerror = logger.info;
+    return parseEventStream(chunks(res.body!));
   }
 
-  onProgramStart(listener: (payload: OnProgramStartPayload) => void) {
-    this.#eventEmitter.addListener(Events.PROGRAM_START, listener);
+  async startProgram(haId: string, program: Program): Promise<void> {
+    await this.#request(`/homeappliances/${haId}/programs/active`, {
+      method: 'PUT',
+      body: JSON.stringify({ data: program }),
+    });
+  }
+
+  async setActiveProgramOption(haId: string, option: ProgramOption): Promise<void> {
+    await this.#request(`/homeappliances/${haId}/programs/active/options/${option.key}`, {
+      method: 'PUT',
+      body: JSON.stringify({ data: option }),
+    });
   }
 }

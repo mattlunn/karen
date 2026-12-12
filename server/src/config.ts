@@ -12,6 +12,14 @@ export interface AutomationConfig {
   parameters?: Record<string, unknown>;
 }
 
+export interface PreconditioningPreset {
+  temperature: number;
+  defrost: boolean;
+  rear_window_heater: boolean;
+  steering_wheel_heater: boolean;
+  front_seat_heaters: boolean;
+}
+
 export interface AppConfig {
   alexa: {
     id: string;
@@ -37,6 +45,13 @@ export interface AppConfig {
   pushover: {
     admin_token: string;
     application_token: string;
+    mode: 'readonly' | 'readwrite' | undefined;
+  };
+  twilio: {
+    account_sid: string;
+    auth_token: string;
+    number: string;
+    mode: 'readonly' | 'readwrite' | undefined;
   };
   database: {
     host: string;
@@ -48,10 +63,10 @@ export interface AppConfig {
     host: string;
     user: string;
     password: string;
+    ping_after_quiet_hours: number;
   };
   tado: {
     home_id: number;
-    secret: string;
     sync_cron: string;
     passive_zone_names: string[];
   };
@@ -76,8 +91,9 @@ export interface AppConfig {
   };
   tplink: {
     sync_cron: string;
-    discovery_duration_seconds: number;
     connect_timeout_milliseconds: number;
+    tapo_email: string;
+    tapo_password: string;
   };
   tuya: {
     devices: {
@@ -114,6 +130,7 @@ export interface AppConfig {
     min_mode_duration_minutes: number | undefined;
     dhw_plan_mode: 'readonly' | 'readwrite' | undefined;
     dhw_planning_horizon_hours: number;
+    dhw_permitted_windows: { start: string; end: string }[];
     dhw_check_cron: string;
     dhw_standard_target_temp: number;
     dhw_plunge_target_temp: number;
@@ -122,12 +139,16 @@ export interface AppConfig {
     dhw_legionella_max_interval_days: number;
     dhw_legionella_alert_grace_days: number;
     dhw_legionella_alert_check_cron: string;
+    system_pressure_check_cron: string;
+    system_pressure_average_minutes: number;
+    system_pressure_low_bar: number;
+    system_pressure_recovered_bar: number;
   };
   homeconnect: {
     client_id: string;
     client_secret: string;
-    secret: string;
-    access_token: string;
+    dishwasher_power_profile_kwh: number[];
+    dishwasher_run_minutes: number;
   };
   raildata: {
     api_key: string;
@@ -141,12 +162,9 @@ export interface AppConfig {
     mpan: string;
     serial_number: string;
   };
-  smartcar: {
-    application_id: string;
-    client_id: string;
-    client_secret: string;
-    application_management_token: string;
-    secret: string;
+  vehicle: {
+    bridge_url: string;
+    bridge_api_token: string;
     charge_plan_mode: 'readonly' | 'readwrite' | undefined;
     default_charge_limit: number;
     charge_power_watts: number;
@@ -158,11 +176,13 @@ export interface AppConfig {
       anchor_date: string;
       interval_weeks: number;
     }[];
-    charge_baseline_history_days: number;
     charge_plunge_limit: number;
     charge_deadline_engage_days: number;
-    charge_baseline_min_percentile: number;
-    charge_baseline_max_percentile: number;
+    preconditioning: {
+      duration_minutes: number;
+      heat: PreconditioningPreset;
+      cool: PreconditioningPreset;
+    };
   };
   eink: {
     secret: string;
@@ -184,6 +204,18 @@ export interface AppConfig {
         label: string;
       };
     };
+  };
+  immich: {
+    url: string;
+    api_key: string;
+  };
+  kiosk: {
+    secret: string;
+    immich_excluded_album_ids: string[];
+    album_cache_minutes: number;
+    photos_without_people_percent: number;
+    hidden_people: string[];
+    wake_light_name: string;
   };
   bins: {
     overrides: {

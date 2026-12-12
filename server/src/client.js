@@ -16,10 +16,12 @@ import Home from './components/pages/home';
 import Devices from './components/pages/devices';
 import Device from './components/pages/device';
 import Login from './components/pages/login';
+import Kiosk from './components/pages/kiosk';
 import HeatingInsights from './components/pages/insights-heating';
 import EnergyInsights from './components/pages/insights-energy';
 import InsightsBins from './components/pages/insights-bins';
 import SecurityInsights from './components/pages/insights-security';
+import TimelinePage from './components/pages/timeline';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -51,14 +53,16 @@ const theme = createTheme({
 
 const router = createBrowserRouter([
   { path: '/login', element: <Login /> },
+  { path: '/kiosk', element: <Kiosk /> },
   {
-    element: <AppLayout />,
+    element: <RealtimeProvider><AppLayout /></RealtimeProvider>,
     children: [
       { path: '/', element: <Home /> },
       { path: '/insights/heating', element: <HeatingInsights /> },
       { path: '/insights/energy', element: <EnergyInsights /> },
       { path: '/device/:id', element: <Device /> },
       { path: '/device', element: <Devices /> },
+      { path: '/timeline', element: <TimelinePage /> },
       { path: '/insights/bins', element: <InsightsBins /> },
       { path: '/insights/security', element: <SecurityInsights /> },
     ],
@@ -72,11 +76,9 @@ window.onload = () => {
     <QueryClientProvider client={queryClient}>
       <MantineProvider theme={theme}>
         <BuildVersionProvider>
-          <RealtimeProvider>
-            <ErrorBoundary>
-              <RouterProvider router={router} />
-            </ErrorBoundary>
-          </RealtimeProvider>
+          <ErrorBoundary>
+            <RouterProvider router={router} />
+          </ErrorBoundary>
         </BuildVersionProvider>
       </MantineProvider>
       {process.env.NODE_ENV === 'development' && <ReactQueryDevtools />}

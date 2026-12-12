@@ -1,14 +1,15 @@
 import { Device, NumericEvent, BooleanEvent, StringEvent } from '../../models';
-import { EnergyMonitorCapability } from '../../models/capabilities';
+import { EnergyMonitorCapability, ElectricVehicleCapability, COMPUTED_EVENT_TYPES } from '../../models/capabilities';
 import { NumericStateApiResponse, BooleanStateApiResponse, EnumStateApiResponse, RestDeviceResponse, CapabilityApiResponse, CapabilityApiResponseBase } from '../../api/types';
 import dayjs from '../../dayjs';
 import { awaitPromises } from '../../helpers/promises';
+import { filterClampAndSortHistory } from '../../helpers/history';
 
-// Scoped to Agile-priced usage only, so a device that predates the switchover
-// doesn't drag in years of standard-tariff history and dilute the average.
-export const AGILE_SWITCHOVER = dayjs.tz('2026-08-30 00:00', 'Europe/London').toDate();
+// Averaging across tariffs would blend unrelated rate structures, so per-device
+// unit prices and totals only cover the tariff the house is on now.
+export const CURRENT_TARIFF_START = dayjs.tz('2026-11-08 00:00', 'Europe/London').toDate();
 
-async function calculateAgileAvgPrice(energyMonitor: EnergyMonitorCapability, since: Date): Promise<number | null> {
+async function calculateAvgUnitPrice(energyMonitor: EnergyMonitorCapability, since: Date): Promise<number | null> {
   const until = new Date();
   const [energyHistory, costHistory] = await Promise.all([
     energyMonitor.getDayEnergyHistory({ since, until }),
@@ -21,18 +22,55 @@ async function calculateAgileAvgPrice(energyMonitor: EnergyMonitorCapability, si
   return totalEnergyKwh > 0 ? totalCostPence / totalEnergyKwh : null;
 }
 
+// Priced per % of battery used rather than per kWh bought, so charge still in the battery isn't spread over the miles.
+async function calculatePencePerMile(ev: ElectricVehicleCapability, energyMonitor: EnergyMonitorCapability, since: Date): Promise<number | null> {
+  const until = new Date();
+  const [odometerHistory, chargeHistory, atHomeHistory, costHistory] = await Promise.all([
+    ev.getOdometerHistory({ since, until }),
+    ev.getChargePercentageHistory({ since, until }),
+    ev.getIsAtHomeHistory({ since, until }),
+    energyMonitor.getDayCostHistory({ since, until })
+  ]);
+
+  const odometer = filterClampAndSortHistory(odometerHistory, since, until, false);
+  const charge = filterClampAndSortHistory(chargeHistory, since, until, false);
+  const miles = odometer.length > 0 ? odometer.at(-1)!.value - odometer[0].value : 0;
+  const totalCostPence = costHistory.reduce((sum, event) => sum + event.value, 0);
+  const isAtHomeAt = (time: Date) => atHomeHistory.some((event) => event.value && event.start <= time && (event.end === null || event.end > time));
+
+  let percentAddedAtHome = 0;
+  let percentUsed = 0;
+
+  for (let i = 1; i < charge.length; i++) {
+    const delta = charge[i].value - charge[i - 1].value;
+
+    if (delta < 0) {
+      percentUsed -= delta;
+    } else if (isAtHomeAt(charge[i].start)) {
+      percentAddedAtHome += delta;
+    }
+  }
+
+  if (miles <= 0 || percentAddedAtHome === 0) {
+    return null;
+  }
+
+  return (totalCostPence / percentAddedAtHome) * percentUsed / miles;
+}
+
 export function mapNumericState(eventPromise: Promise<NumericEvent | null>, device: Device): Promise<NumericStateApiResponse> {
   return eventPromise.then(event => {
     if (!event) {
       const createdAt = device.createdAt.toISOString();
-      return { start: createdAt, end: null, lastReported: createdAt, value: null };
+      return { start: createdAt, end: null, lastReported: createdAt, value: null, isComputed: false };
     }
 
     return {
       start: event.start.toISOString(),
       end: event.end?.toISOString() ?? null,
       lastReported: event.lastReported.toISOString(),
-      value: event.value
+      value: event.value,
+      isComputed: COMPUTED_EVENT_TYPES.includes(event.type)
     };
   });
 }
@@ -41,7 +79,7 @@ export function mapBooleanState(eventPromise: Promise<BooleanEvent | null>, devi
   return eventPromise.then(event => {
     if (!event) {
       const createdAt = device.createdAt.toISOString();
-      return { start: createdAt, end: null, lastReported: createdAt, value: null };
+      return { start: createdAt, end: null, lastReported: createdAt, value: null, isComputed: false };
     }
 
     if (event.end) {
@@ -49,7 +87,8 @@ export function mapBooleanState(eventPromise: Promise<BooleanEvent | null>, devi
         start: event.end.toISOString(),
         end: null,
         lastReported: event.lastReported.toISOString(),
-        value: false
+        value: false,
+        isComputed: COMPUTED_EVENT_TYPES.includes(event.type)
       };
     }
 
@@ -57,7 +96,8 @@ export function mapBooleanState(eventPromise: Promise<BooleanEvent | null>, devi
       start: event.start.toISOString(),
       end: null,
       lastReported: event.lastReported.toISOString(),
-      value: true
+      value: true,
+      isComputed: COMPUTED_EVENT_TYPES.includes(event.type)
     };
   });
 }
@@ -66,14 +106,15 @@ export function mapStringState(eventPromise: Promise<StringEvent | null>, device
   return eventPromise.then(event => {
     if (!event) {
       const createdAt = device.createdAt.toISOString();
-      return { start: createdAt, end: null, lastReported: createdAt, value: null };
+      return { start: createdAt, end: null, lastReported: createdAt, value: null, isComputed: false };
     }
 
     return {
       start: event.start.toISOString(),
       end: event.end?.toISOString() ?? null,
       lastReported: event.lastReported.toISOString(),
-      value: event.value
+      value: event.value,
+      isComputed: COMPUTED_EVENT_TYPES.includes(event.type)
     };
   });
 }
@@ -290,6 +331,11 @@ export async function getCapabilityData(device: Device, capability: string, inst
 
     case 'ELECTRIC_VEHICLE': {
       const ev = device.getElectricVehicleCapability(instanceId);
+      const pencePerMileSince = new Date(Math.max(
+        dayjs().subtract(28, 'day').startOf('day').valueOf(),
+        CURRENT_TARIFF_START.getTime(),
+        device.createdAt.getTime()
+      ));
 
       return awaitPromises({
         type: 'ELECTRIC_VEHICLE' as const,
@@ -297,11 +343,12 @@ export async function getCapabilityData(device: Device, capability: string, inst
         isCharging: mapBooleanState(ev.getIsChargingEvent(), device),
         isCableConnected: mapBooleanState(ev.getIsCableConnectedEvent(), device),
         isAtHome: mapBooleanState(ev.getIsAtHomeEvent(), device),
+        isPreheating: mapBooleanState(ev.getIsPreheatingEvent(), device),
+        isPrecooling: mapBooleanState(ev.getIsPrecoolingEvent(), device),
         odometer: mapNumericState(ev.getOdometerEvent(), device),
         chargeSchedule: ev.getNextChargeSchedule(),
-        chargeType: ev.getChargeType(),
-        chargePriceCap: ev.getChargePriceCap(),
-        chargePriceCapCurve: ev.getChargePriceCapCurve(),
+        pencePerMile: calculatePencePerMile(ev, device.getEnergyMonitorCapability(), pencePerMileSince),
+        pencePerMileSince: pencePerMileSince.toISOString(),
       });
     }
 
@@ -315,14 +362,15 @@ export async function getCapabilityData(device: Device, capability: string, inst
 
     case 'ENERGY_MONITOR': {
       const energyMonitor = device.getEnergyMonitorCapability(instanceId);
-      const agileSince = device.createdAt > AGILE_SWITCHOVER ? device.createdAt : AGILE_SWITCHOVER;
+      const avgUnitPriceSince = device.createdAt > CURRENT_TARIFF_START ? device.createdAt : CURRENT_TARIFF_START;
 
       return awaitPromises({
         type: 'ENERGY_MONITOR' as const,
         currentPower: mapNumericState(energyMonitor.getCurrentPowerEvent(), device),
         dayEnergy: mapNumericState(energyMonitor.getDayEnergyEvent(), device),
         dayCost: mapNumericState(energyMonitor.getDayCostEvent(), device),
-        agileAvgPrice: calculateAgileAvgPrice(energyMonitor, agileSince)
+        avgUnitPrice: calculateAvgUnitPrice(energyMonitor, avgUnitPriceSince),
+        avgUnitPriceSince: avgUnitPriceSince.toISOString()
       });
     }
 
@@ -350,17 +398,38 @@ export async function getCapabilityData(device: Device, capability: string, inst
       };
     }
 
+    case 'DISHWASHER': {
+      const dishwasher = device.getDishwasherCapability(instanceId);
+      const run = dishwasher.getScheduledRun();
+
+      return awaitPromises({
+        type: 'DISHWASHER' as const,
+        scheduledRun: run && {
+          start: run.start.toISOString(),
+          end: run.end.toISOString(),
+          finishBy: run.finishBy.toISOString(),
+        },
+        isRinseAidLow: mapBooleanState(dishwasher.getIsRinseAidLowEvent(), device),
+        isSaltLow: mapBooleanState(dishwasher.getIsSaltLowEvent(), device)
+      });
+    }
+
     default:
       return { type: null };
   }
 }
 
-function getLastSeenFromCapabilities(capabilities: CapabilityApiResponse[], fallback: Date): string {
+export function getLastSeenFromCapabilities(capabilities: CapabilityApiResponse[], fallback: Date): string {
   let latestDate: string = fallback.toISOString();
 
   for (const capability of capabilities) {
+    // A disconnected state is re-confirmed by the broker or provider, not by the device itself.
+    if (capability.type === 'CONNECTIVITY' && !capability.isConnected.value) {
+      continue;
+    }
+
     for (const value of Object.values(capability)) {
-      if (typeof value === 'object' && value !== null && 'lastReported' in value && latestDate < value.lastReported) {
+      if (typeof value === 'object' && value !== null && 'lastReported' in value && !value.isComputed && latestDate < value.lastReported) {
         latestDate = value.lastReported;
       }
     }

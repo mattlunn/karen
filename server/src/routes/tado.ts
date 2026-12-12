@@ -1,5 +1,5 @@
 import express from 'express';
-import config from '../config';
+import auth from '../middleware/auth';
 import state from '../state';
 import { stringify } from 'querystring';
 import sleep from '../helpers/sleep';
@@ -60,13 +60,7 @@ async function tryGetRefreshToken(deviceCode: string) {
   }
 }
 
-router.use((req, res, next) => {
-  if (req.query.secret !== config.tado.secret) {
-    return res.sendStatus(401).end();
-  } else {
-    next();
-  }
-});
+router.use(auth);
 
 router.get('/auth', async (req, res) => {
   const initialData = await initiateAuthFlow();

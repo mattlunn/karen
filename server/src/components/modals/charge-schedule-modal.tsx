@@ -41,10 +41,13 @@ export default function ChargeScheduleModal({ device, capability, closeModal }: 
         <Slider
           value={targetPercentage}
           onChange={setTargetPercentage}
-          min={50}
+          min={20}
           max={100}
           step={5}
           marks={[
+            { value: 20, label: '20%' },
+            { value: 30, label: '30%' },
+            { value: 40, label: '40%' },
             { value: 50, label: '50%' },
             { value: 60, label: '60%' },
             { value: 70, label: '70%' },
@@ -62,7 +65,7 @@ export default function ChargeScheduleModal({ device, capability, closeModal }: 
 
       <Box my="xl">
         <Text size="sm" fw={500} mb="xs">Target Time</Text>
-        <DateTimeSelect value={targetTime} onChange={setTargetTime} minDate={new Date()} />
+        <DateTimeSelect value={targetTime} onChange={setTargetTime} minDate={dayjs()} />
       </Box>
 
       <Group justify="flex-end" mt="xl">

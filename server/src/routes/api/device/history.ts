@@ -1,4 +1,4 @@
-import { Device } from '../../../models';
+import { Device, NumericEvent } from '../../../models';
 import { EnergyMonitorCapability } from '../../../models/capabilities';
 import { TimeRangeSelector } from '../../../models/capabilities/helpers';
 import { Request, Response, NextFunction } from 'express';
@@ -10,6 +10,9 @@ import {
   NumericEventApiResponse
 } from '../../../api/types';
 import { mapBooleanHistoryToResponse, mapNumericHistoryToResponse, mapStringHistoryToResponse, bucketByDay, daysInRange, dailyUnitRate } from '../history-helpers';
+import { PriceSlot } from '../../../helpers/prices';
+import { calculateWattHours } from '../../../helpers/energy';
+import { filterClampAndSortHistory } from '../../../helpers/history';
 
 // Types
 
@@ -18,6 +21,7 @@ export type HistoryLineResponse = {
   label: string;
   yAxisID?: string;
   period?: 'day' | 'month';
+  filled?: boolean;
 };
 
 export type HistoryModeDetail = {
@@ -35,13 +39,20 @@ export type HistoryBarResponse = {
   data: HistoryDetailsApiResponse<NumericEventApiResponse>;
   label: string;
   yAxisID?: string;
-  period?: 'day' | 'month';
+  period: 'day' | 'month';
+};
+
+export type HistoryMarkerResponse = {
+  at: string;
+  label?: string;
+  color: string;
 };
 
 export type HistoryResponse = {
   lines: HistoryLineResponse[];
   modes?: HistoryModesResponse[];
   bars?: HistoryBarResponse[];
+  markers?: HistoryMarkerResponse[];
 };
 
 type HistoryFetcher = (device: Device, selector: TimeRangeSelector, instanceId: string | null) => Promise<HistoryResponse>;
@@ -63,6 +74,93 @@ async function awaitPromises<T extends Record<string, unknown>>(obj: T): Promise
 function energyBars(energyMonitor: EnergyMonitorCapability, selector: TimeRangeSelector): Promise<HistoryBarResponse[]> {
   return mapNumericHistoryToResponse((hs) => energyMonitor.getDayEnergyHistory(hs), selector)
     .then(data => [{ data, label: 'Energy (kWh)', yAxisID: 'yEnergy', period: 'day' as const }]);
+}
+
+const FORECAST_HORIZON_DAYS = 7;
+
+function slotToEvent(slot: PriceSlot): NumericEventApiResponse {
+  return {
+    start: slot.start.toISOString(),
+    end: slot.end.toISOString(),
+    lastReported: slot.start.toISOString(),
+    value: slot.pence,
+  };
+}
+
+function blocksToModeData(blocks: { start: string; end: string }[], selector: TimeRangeSelector): HistoryDetailsApiResponse<BooleanEventApiResponse> {
+  return {
+    since: selector.since.toISOString(),
+    until: selector.until.toISOString(),
+    history: blocks.map(b => ({ start: b.start, end: b.end, lastReported: b.end, value: true })),
+  };
+}
+
+// A graph's lines must share since/until, so this widens to the view without
+// letting the ongoing reading run on past now.
+function stopAtNow(data: HistoryDetailsApiResponse<NumericEventApiResponse>, view: TimeRangeSelector): HistoryDetailsApiResponse<NumericEventApiResponse> {
+  return {
+    since: data.since,
+    until: view.until.toISOString(),
+    history: data.history.map((event) => ({ ...event, end: event.end ?? data.until })),
+  };
+}
+
+const SLOT_MS = 30 * 60 * 1000;
+
+// kWh used in each half-hour price slot (power is in kW), up to the actual range's end.
+function energyPerSlot(power: NumericEvent[], actual: TimeRangeSelector, view: TimeRangeSelector): HistoryDetailsApiResponse<NumericEventApiResponse> {
+  const history: NumericEventApiResponse[] = [];
+
+  for (let start = actual.since.getTime(); start < actual.until.getTime(); start += SLOT_MS) {
+    const slotStart = new Date(start);
+    const slotEnd = new Date(Math.min(start + SLOT_MS, actual.until.getTime()));
+
+    history.push({
+      start: slotStart.toISOString(),
+      end: slotEnd.toISOString(),
+      lastReported: slotEnd.toISOString(),
+      value: calculateWattHours(filterClampAndSortHistory(power, slotStart, slotEnd, false)),
+    });
+  }
+
+  return { since: view.since.toISOString(), until: view.until.toISOString(), history };
+}
+
+// The unit rate as a line - published prices, then forecast once those run out -
+// alongside a device's own series, split at now into actual and planned.
+async function priceSchedule(
+  requested: TimeRangeSelector,
+  rateAxisID: string,
+  getDeviceSeries: (actual: TimeRangeSelector, view: TimeRangeSelector) => Promise<Required<Pick<HistoryResponse, 'lines' | 'modes'>>>
+): Promise<HistoryResponse> {
+  const now = new Date();
+  const until = new Date(Math.min(requested.until.getTime(), dayjs(now).add(FORECAST_HORIZON_DAYS, 'day').valueOf()));
+  const [costDevice] = await Device.findByCapability('ENERGY_COST');
+  const energyCost = costDevice.getEnergyCostCapability();
+  const latestRate = await energyCost.getUnitRateEvent();
+  const publishedUntil = latestRate
+    ? new Date(Math.max(now.getTime(), dayjs(latestRate.start).add(30, 'minute').valueOf()))
+    : now;
+
+  const forecastSlots = until > publishedUntil
+    ? (await energyCost.getForwardUnitRates(until)).filter((slot) => slot.isEstimated)
+    : [];
+
+  const rateSelector = { since: requested.since, until: new Date(Math.min(until.getTime(), publishedUntil.getTime())) };
+  const actualSelector = { since: requested.since, until: new Date(Math.min(until.getTime(), now.getTime())) };
+  const [rateData, deviceSeries] = await Promise.all([
+    mapNumericHistoryToResponse((hs) => energyCost.getUnitRateHistory(hs), rateSelector),
+    getDeviceSeries(actualSelector, { since: requested.since, until })
+  ]);
+
+  rateData.history = [...rateData.history, ...forecastSlots.map(slotToEvent)];
+  rateData.until = until.toISOString();
+
+  return {
+    lines: [...deviceSeries.lines, { data: rateData, label: 'Unit rate (p/kWh)', yAxisID: rateAxisID }],
+    modes: deviceSeries.modes,
+    markers: forecastSlots.length > 0 ? [{ at: publishedUntil.toISOString(), label: 'Forecast', color: '#868e96' }] : [],
+  };
 }
 
 // Registry
@@ -91,19 +189,23 @@ const historyFetchers = new Map<string, HistoryFetcher>([
     });
   }],
 
-  // Heat Pump - Compressor Power
-  ['heatpump-compressor-power', async (device, selector) => {
+  // Heat Pump - Energy per half-hour price slot, with the unit rate and actual/planned hot water windows
+  ['heatpump-usage-price', (device, selector) => priceSchedule(selector, 'yRate', async (actual, view) => {
     const heatPump = device.getHeatPumpCapability();
+    const dhwWindow = heatPump.getPlannedDHWWindow();
+    const [power, modeData] = await Promise.all([
+      heatPump.getCurrentPowerHistory(actual),
+      mapStringHistoryToResponse((hs) => heatPump.getModeHistory(hs), actual)
+    ]);
 
     return {
-      lines: [
-        {
-          data: await mapNumericHistoryToResponse((hs) => heatPump.getCompressorPowerHistory(hs), selector),
-          label: 'Compressor Power (W)'
-        }
+      lines: [{ data: energyPerSlot(power, actual, view), label: 'Energy (kWh)', filled: true }],
+      modes: [
+        { data: modeData, details: [{ value: 'DHW', label: 'Hot Water' }] },
+        { data: blocksToModeData(dhwWindow ? [dhwWindow] : [], view), details: [{ value: true as const, label: 'Hot Water (planned)' }] }
       ]
     };
-  }],
+  })],
 
   // Heat Pump - Compressor Modulation
   ['heatpump-compressor-modulation', async (device, selector) => {
@@ -116,28 +218,6 @@ const historyFetchers = new Map<string, HistoryFetcher>([
           label: 'Compressor Modulation (%)'
         }
       ]
-    };
-  }],
-
-  // Heat Pump - Cumulative Energy (per-day running totals stored every 15 min)
-  ['heatpump-cumulative-energy', async (device, selector) => {
-    const heatPump = device.getHeatPumpCapability();
-
-    return {
-      lines: await Promise.all([
-        mapNumericHistoryToResponse((hs) => heatPump.getDayCumulativePowerHistory(hs), selector)
-          .then(data => ({ data, label: 'Total Power (kWh)' })),
-        mapNumericHistoryToResponse((hs) => heatPump.getDayHeatingCumulativePowerHistory(hs), selector)
-          .then(data => ({ data, label: 'Heating Power (kWh)' })),
-        mapNumericHistoryToResponse((hs) => heatPump.getDayDHWCumulativePowerHistory(hs), selector)
-          .then(data => ({ data, label: 'DHW Power (kWh)' })),
-        mapNumericHistoryToResponse((hs) => heatPump.getDayCumulativeYieldHistory(hs), selector)
-          .then(data => ({ data, label: 'Total Yield (kWh)' })),
-        mapNumericHistoryToResponse((hs) => heatPump.getDayHeatingCumulativeYieldHistory(hs), selector)
-          .then(data => ({ data, label: 'Heating Yield (kWh)' })),
-        mapNumericHistoryToResponse((hs) => heatPump.getDayDHWCumulativeYieldHistory(hs), selector)
-          .then(data => ({ data, label: 'DHW Yield (kWh)' })),
-      ])
     };
   }],
 
@@ -260,11 +340,9 @@ const historyFetchers = new Map<string, HistoryFetcher>([
         mapNumericHistoryToResponse((hs) => thermostat.getCurrentTemperatureHistory(hs), selector)
           .then(data => ({ data, label: 'Current Temperature', yAxisID: 'yTemperature' })),
         mapNumericHistoryToResponse((hs) => thermostat.getTargetTemperatureHistory(hs), selector)
-          .then(data => ({ data, label: 'Target Temperature', yAxisID: 'yTemperature' }))
-      ]),
-      bars: Promise.all([
+          .then(data => ({ data, label: 'Target Temperature', yAxisID: 'yTemperature' })),
         mapNumericHistoryToResponse((hs) => thermostat.getPowerHistory(hs), selector)
-          .then(data => ({ data, label: 'Power', yAxisID: 'yPercentage' }))
+          .then(data => ({ data, label: 'Power', yAxisID: 'yPercentage', filled: true }))
       ])
     });
   }],
@@ -288,24 +366,33 @@ const historyFetchers = new Map<string, HistoryFetcher>([
     });
   }],
 
-  // Electric Vehicle - Charge
-  ['vehicle-charge', async (device, selector) => {
+  // Electric Vehicle - Charge, with the unit rate and actual/planned charge windows
+  ['vehicle-charge', (device, selector) => priceSchedule(selector, 'yRate', async (actual, view) => {
     const ev = device.getElectricVehicleCapability();
+    const [charge, charging] = await Promise.all([
+      mapNumericHistoryToResponse((hs) => ev.getChargePercentageHistory(hs), actual),
+      mapBooleanHistoryToResponse((hs) => ev.getIsChargingHistory(hs), actual)
+    ]);
 
-    return awaitPromises({
-      lines: Promise.all([
-        mapNumericHistoryToResponse((hs) => ev.getChargePercentageHistory(hs), selector)
-          .then(data => ({ data, label: 'Charge %' }))
-      ]),
-      modes: mapBooleanHistoryToResponse((hs) => ev.getIsChargingHistory(hs), selector)
-        .then(data => [{
-          data,
+    return {
+      lines: [{ data: stopAtNow(charge, view), label: 'Charge %' }],
+      modes: [
+        { data: charging, details: [{ value: true as const, label: 'Charging' }] },
+        {
+          data: {
+            since: view.since.toISOString(),
+            until: view.until.toISOString(),
+            history: ev.getPlannedChargeBlocks().map(b => ({ start: b.start, end: b.end, lastReported: b.end, value: b.type })),
+          },
           details: [
-            { value: true as const, label: 'Charging', fillColor: 'rgba(46, 204, 113, 0.3)' }
+            { value: 'BAU', label: 'Planned (BAU)', fillColor: 'rgba(46, 204, 113, 0.3)' },
+            { value: 'DEADLINE', label: 'Planned (Deadline)', fillColor: 'rgba(52, 152, 219, 0.3)' },
+            { value: 'PLUNGE', label: 'Planned (Plunge)', fillColor: 'rgba(155, 89, 182, 0.3)' },
           ]
-        }])
-    });
-  }],
+        }
+      ]
+    };
+  })],
 
   // Alarm Sensor (input/dry-contact, e.g. fire alarm relay)
   ['alarm-sensor', async (device, selector) => {

@@ -16,7 +16,9 @@ function normalizeOffset(offset) {
 }
 
 function normalizeBase(base, date) {
-  if (base === 'sunrise' || base === 'sunset') {
+  if (base === 'now') {
+    return dayjs(date);
+  } else if (base === 'sunrise' || base === 'sunset') {
     return dayjs(getSunriseAndSunset(date)[base]);
   } else {
     const [hour, minute] = base.split(':');
@@ -53,7 +55,7 @@ export function isWithinTime(start, end, date = new Date()) {
   let normalizedStart = normalizeTime(start, date);
   let normalizedEnd = normalizeTime(end, date);
 
-  if (normalizedStart.isAfter(date) && normalizedEnd.date() - normalizedStart.date() === 1) {
+  if (normalizedStart.isAfter(date) && normalizedEnd.format('YYYY-MM-DD') > normalizedStart.format('YYYY-MM-DD')) {
     normalizedStart = normalizedStart.subtract(1, 'd');
     normalizedEnd = normalizedEnd.subtract(1, 'd');
   }

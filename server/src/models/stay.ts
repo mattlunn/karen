@@ -1,5 +1,5 @@
 import bus, { FIRST_USER_HOME, LAST_USER_LEAVES, STAY_START, STAY_END } from '../bus';
-import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, Op, CreationOptional, HasOneGetAssociationMixin } from 'sequelize';
+import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, Op, CreationOptional, HasOneGetAssociationMixin, NonAttribute } from 'sequelize';
 import { User } from './user';
 
 export class Stay extends Model<InferAttributes<Stay>, InferCreationAttributes<Stay>> {
@@ -13,6 +13,7 @@ export class Stay extends Model<InferAttributes<Stay>, InferCreationAttributes<S
   declare public updatedAt: CreationOptional<Date>;
 
   declare getUser: HasOneGetAssociationMixin<User>;
+  declare user?: NonAttribute<User | null>;
 
   static async findUpcomingStays(userIds: number[]): Promise<Stay[]> {
     const stays = await Promise.all(userIds.map(userId => this.findOne({

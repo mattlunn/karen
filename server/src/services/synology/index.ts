@@ -1,7 +1,7 @@
 import dayjs, { Dayjs } from '../../dayjs';
 import config from '../../config';
 import logger from '../../logger';
-import { Event, BooleanEvent, Recording, Stay, Device, Op } from '../../models';
+import { Event, BooleanEvent, Recording, Stay, Device, Log, Op } from '../../models';
 import s3 from '../s3';
 import makeSynologyRequest from './instance';
 import { v4 as uuidv4 } from 'uuid';
@@ -9,7 +9,6 @@ import sleep from '../../helpers/sleep';
 import { enqueueWorkItem } from '../../queue';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 import setCron from '../../helpers/set-cron';
-import bus, { NOTIFICATION_TO_ALL } from '../../bus';
 
 export { makeSynologyRequest };
 
@@ -53,50 +52,65 @@ async function extendOrCreateMotionEvent(device: Device, now: Dayjs): Promise<Bo
   return (await motion.setHasMotionState(true, now.toDate()))!;
 }
 
-async function captureRecording(event: BooleanEvent, providerId: string, startOfRecording: Dayjs, endOfRecording: Dayjs) {
-  const existingRecording = await Recording.findByEventId(event.id);
-  let attempts = 10;
-  let cameraRecording;
+// RangeExport pads the MP4 to a multiple of 8 MiB with junk after its last box.
+function trimRangeExportPadding(video: Buffer): Buffer {
+  let end = 0;
 
-  do {
-    await sleep(2000);
+  while (end + 8 <= video.length) {
+    const boxSize = video.readUInt32BE(end);
 
-    logger.debug(`Trying to load recording showing ${startOfRecording} - ${endOfRecording}, with ${attempts} remaining`);
+    if (boxSize < 8 || end + boxSize > video.length) {
+      break;
+    }
 
-    const synologyRecordings = await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'List', {
-      fromTime: dayjs(startOfRecording).startOf('day').format('X'),
-      toTime: endOfRecording.format('X')
-    }, true, 5);
-
-    cameraRecording = synologyRecordings.events.find((recording: { cameraId: number, startTime: number, stopTime: number }) => {
-      return String(recording.cameraId) === providerId
-        && dayjs.unix(recording.startTime).isBefore(startOfRecording)
-        && dayjs.unix(recording.stopTime).isAfter(endOfRecording);
-    });
-  } while (!cameraRecording && --attempts);
-
-  if (!cameraRecording) {
-    logger.warn(`No recording could be found after multiple attempts`);
-  } else {
-    const recordingToSave = existingRecording || Recording.build({
-      eventId: event.id,
-      start: startOfRecording.toDate(),
-      recording: uuidv4()
-    });
-
-    const video = await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'Download', {
-      id: cameraRecording.id,
-      offsetTimeMs: (dayjs(recordingToSave.start).unix() - cameraRecording.startTime) * 1000,
-      playTimeMs: endOfRecording.diff(startOfRecording)
-    }, false);
-
-    await s3.store(recordingToSave.recording, video, 'video/mp4');
-
-    recordingToSave.size = video.length;
-    recordingToSave.end = endOfRecording.toDate();
-
-    await recordingToSave.save();
+    end += boxSize;
   }
+
+  return video.subarray(0, end);
+}
+
+async function captureRecording(event: BooleanEvent, providerId: string, startOfRecording: Dayjs, endOfRecording: Dayjs) {
+  const recordingToSave = await Recording.findByEventId(event.id) || Recording.build({
+    eventId: event.id,
+    start: startOfRecording.toDate(),
+    recording: uuidv4()
+  });
+
+  // Give Surveillance Station time to write the end of the footage.
+  await sleep(endOfRecording.add(2, 's').toDate());
+
+  const { dlid } = await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'RangeExport', {
+    camId: providerId,
+    fromTime: dayjs(recordingToSave.start).unix(),
+    toTime: endOfRecording.unix(),
+    fileName: recordingToSave.recording
+  });
+
+  let attemptsRemaining = 60;
+
+  while ((await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'GetRangeExportProgress', { dlid })).progress < 100) {
+    if (--attemptsRemaining === 0) {
+      throw new Error(`Synology export ${dlid} of camera ${providerId} did not finish`);
+    }
+
+    await sleep(1000);
+  }
+
+  const video = trimRangeExportPadding(await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'OnRangeExportDone', {
+    dlid,
+    fileName: recordingToSave.recording
+  }, false));
+
+  if (video.length === 0) {
+    throw new Error(`Synology export ${dlid} of camera ${providerId} returned no video`);
+  }
+
+  await s3.store(recordingToSave.recording, video, 'video/mp4');
+
+  recordingToSave.size = video.length;
+  recordingToSave.end = endOfRecording.toDate();
+
+  await recordingToSave.save();
 }
 
 export async function onMotionDetected(cameraId: string, startOfDetectedMotion: Dayjs) {
@@ -112,24 +126,28 @@ export async function onMotionDetected(cameraId: string, startOfDetectedMotion: 
       await device.getMotionSensorCapability().setHasMotionState(false, now);
     }
 
-    enqueueWorkItem(() => captureRecording(event, device.providerId, dayjs(event.start).subtract(2, 's'), dayjs(now).add(2, 's')));
+    enqueueWorkItem(() => captureRecording(event, device.providerId, dayjs(event.start).subtract(2, 's'), dayjs(now).add(2, 's'))).catch((e) => {
+      logger.error(e, `Synology: failed to capture recording for event ${event.id}`);
+    });
   }, config.synology.length_of_motion_event_in_seconds * 1000);
 }
 
 export async function onDoorbellRing(cameraId: string) {
   const now = new Date();
   const device = await Device.findByProviderIdOrError('synology', cameraId);
+  const event = await device.getDoorbellCapability().setRingState(true, now);
   const image: Buffer = await makeSynologyRequest('SYNO.SurveillanceStation.Camera', 'GetSnapshot', {
-    id: 6
+    id: cameraId
   }, false);
 
-  bus.emit(NOTIFICATION_TO_ALL, {
+  await Log.notify({
+    severity: 'notice',
+    audience: 'all',
+    devices: [device],
     message: 'Someone is at the door',
     image,
     sound: 'doorbell'
   });
-
-  const event = await device.getDoorbellCapability().setRingState(true, now);
 
   await s3.store(event!.id.toString(), image, 'image/jpeg');
 }
@@ -191,7 +209,11 @@ export async function onConnectivityChanged() {
 
 Device.registerProvider('synology', {
   getCapabilities(device) {
-    return ['CAMERA', 'CONNECTIVITY', 'MOTION_SENSOR', 'DOORBELL'];
+    if (device.model.includes('Doorbell')) {
+      return ['CAMERA', 'CONNECTIVITY', 'MOTION_SENSOR', 'DOORBELL'];
+    }
+
+    return ['CAMERA', 'CONNECTIVITY', 'MOTION_SENSOR'];
   },
 
   async synchronize() {
