@@ -1,59 +1,47 @@
 type MockDevice = {
-  id: number;
   name: string;
-  getCapabilities: () => string[];
   getConnectivityCapability: () => { getIsConnectedEvent: () => Promise<{ end: Date | null } | null> };
 };
 
-let mockDevices: MockDevice[] = [];
+const mockOfflineSince: Record<string, Date | null> = {};
 const mockNotify = jest.fn();
 const mockHandlers: Record<string, (event: unknown) => Promise<void>> = {};
+
+function mockDevice(name: string): MockDevice {
+  return {
+    name,
+    getConnectivityCapability: () => ({ getIsConnectedEvent: async () => ({ end: mockOfflineSince[name] ?? null }) })
+  };
+}
 
 jest.mock('../config', () => ({}));
 jest.mock('../logger', () => ({ error: jest.fn() }));
 jest.mock('../helpers/newrelic', () => ({ createBackgroundTransaction: (_name: string, cb: unknown) => cb }));
 jest.mock('../models', () => ({
-  Device: { findAll: async () => mockDevices },
+  Device: { findByNameOrError: async (name: string) => mockDevice(name) },
   Log: { notify: (...args: unknown[]) => mockNotify(...args) }
 }));
 jest.mock('../models/capabilities', () => ({
-  capabilityNames: ['THERMOSTAT', 'ALARM_SENSOR'],
   DeviceCapabilityEvents: {
     onConnectivityIsConnectedEnd: (_filter: unknown, handler: (event: unknown) => Promise<void>) => { mockHandlers.end = handler; },
     onConnectivityIsConnectedStart: (_filter: unknown, handler: (event: unknown) => Promise<void>) => { mockHandlers.start = handler; }
   }
 }));
 
-import deviceOfflineAlert, { parameters } from './device-offline-alert';
-
-function mockDevice(id: number, name: string, capabilities: string[], offlineSince: Date | null = null): MockDevice {
-  return {
-    id,
-    name,
-    getCapabilities: () => capabilities,
-    getConnectivityCapability: () => ({ getIsConnectedEvent: async () => ({ end: offlineSince }) })
-  };
-}
+import deviceOfflineAlert from './device-offline-alert';
 
 const minutes = (n: number) => n * 60 * 1000;
+const thermostat = mockDevice('Bedroom Thermostat');
+const disconnect = () => mockHandlers.end({ end: new Date(), getDevice: async () => thermostat });
+const reconnect = () => mockHandlers.start({ start: new Date(), getDevice: async () => thermostat });
 
 describe('device-offline-alert', () => {
-  const thermostat = mockDevice(1, 'Bedroom Thermostat', ['THERMOSTAT']);
-  const fireAlarm = mockDevice(2, 'Fire Alarm', ['ALARM_SENSOR']);
-  const config = parameters.parse({
-    alerts: [
-      { deviceName: 'Fire Alarm', delayMinutes: 0, audience: 'all' },
-      { capability: 'THERMOSTAT', delayMinutes: 60, audience: 'admins' }
-    ]
-  });
-
-  const disconnect = (device: MockDevice) => mockHandlers.end({ end: new Date(), getDevice: async () => device });
-  const reconnect = (device: MockDevice) => mockHandlers.start({ start: new Date(), getDevice: async () => device });
+  const config = { devices: [{ deviceName: 'Bedroom Thermostat', delayMinutes: 60, audience: 'admins' as const }] };
 
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
     mockNotify.mockClear();
-    mockDevices = [];
+    delete mockOfflineSince['Bedroom Thermostat'];
   });
 
   afterEach(() => {
@@ -62,7 +50,7 @@ describe('device-offline-alert', () => {
 
   it('alerts once a device has been offline for its delay', async () => {
     deviceOfflineAlert(config);
-    await disconnect(thermostat);
+    await disconnect();
 
     await jest.advanceTimersByTimeAsync(minutes(59));
     expect(mockNotify).not.toHaveBeenCalled();
@@ -73,9 +61,9 @@ describe('device-offline-alert', () => {
 
   it('says nothing about a device that reconnects within its delay', async () => {
     deviceOfflineAlert(config);
-    await disconnect(thermostat);
+    await disconnect();
     await jest.advanceTimersByTimeAsync(minutes(30));
-    await reconnect(thermostat);
+    await reconnect();
 
     await jest.advanceTimersByTimeAsync(minutes(60));
     expect(mockNotify).not.toHaveBeenCalled();
@@ -83,26 +71,23 @@ describe('device-offline-alert', () => {
 
   it('says a device is back online once it has been alerted on', async () => {
     deviceOfflineAlert(config);
-    await disconnect(thermostat);
+    await disconnect();
     await jest.advanceTimersByTimeAsync(minutes(90));
-    await reconnect(thermostat);
+    await reconnect();
 
     expect(mockNotify).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'notice', message: 'Bedroom Thermostat is back online as of 09:30.' }));
   });
 
-  it('uses a device-specific alert ahead of a capability-wide one', async () => {
-    const fireAlarmThermostat = mockDevice(3, 'Fire Alarm', ['THERMOSTAT']);
-
-    deviceOfflineAlert(config);
-    await disconnect(fireAlarmThermostat);
+  it('alerts immediately with no delay', async () => {
+    deviceOfflineAlert({ devices: [{ ...config.devices[0], delayMinutes: 0 }] });
+    await disconnect();
 
     await jest.advanceTimersByTimeAsync(0);
-    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ audience: 'all' }));
+    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ message: 'Bedroom Thermostat has been offline since 08:00.' }));
   });
 
   it('alerts on startup for a device that went offline within its delay, at the end of that delay', async () => {
-    mockDevices = [mockDevice(1, 'Bedroom Thermostat', ['THERMOSTAT'], new Date('2026-12-12T07:30:00Z'))];
-
+    mockOfflineSince['Bedroom Thermostat'] = new Date('2026-12-12T07:30:00Z');
     deviceOfflineAlert(config);
 
     await jest.advanceTimersByTimeAsync(minutes(29));
@@ -113,19 +98,13 @@ describe('device-offline-alert', () => {
   });
 
   it('does not re-alert on startup for a device offline past its delay, but says when it is back', async () => {
-    const offlineThermostat = mockDevice(1, 'Bedroom Thermostat', ['THERMOSTAT'], new Date('2026-12-12T06:00:00Z'));
-
-    mockDevices = [offlineThermostat, fireAlarm];
+    mockOfflineSince['Bedroom Thermostat'] = new Date('2026-12-12T06:00:00Z');
     deviceOfflineAlert(config);
 
     await jest.advanceTimersByTimeAsync(minutes(60));
     expect(mockNotify).not.toHaveBeenCalled();
 
-    await reconnect(offlineThermostat);
+    await reconnect();
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ message: 'Bedroom Thermostat is back online as of 09:00.' }));
-  });
-
-  it('rejects an unknown capability', () => {
-    expect(parameters.safeParse({ alerts: [{ capability: 'THERMOSTATS', delayMinutes: 60, audience: 'admins' }] }).success).toBe(false);
   });
 });
