@@ -9,14 +9,19 @@ const definedNames = new Set<string>();
 type StoredTimer = { fireAt: string; payload: JsonValue };
 
 // Only the key and the JSON payload survive a restart, so define timers at module scope, and have the handler fetch what it needs afresh.
-export default function durableTimer<P extends JsonValue | void = void>(name: string, handler: (key: string, payload: P) => Promise<void>) {
+export default function durableTimer<P extends JsonValue = null>(name: string, handler: (key: string, payload: P) => Promise<void>) {
+  // Names are matched by the prefix `timer.<name>.`, so a dot would let one name's prefix match another's keys.
+  if (name.includes('.')) {
+    throw new Error(`Durable timer name '${name}' can't contain a dot`);
+  }
+
   if (definedNames.has(name)) {
     throw new Error(`Durable timer '${name}' is already defined`);
   }
 
   definedNames.add(name);
 
-  const prefix = `timer:${name}:`;
+  const prefix = `timer.${name}.`;
   const pending = new Map<string, { timeout: ReturnType<typeof setTimeout>; payload: P }>();
 
   const fire = createBackgroundTransaction(`durable-timer:${name}`, async (key: string, payload: P) => {
@@ -45,7 +50,7 @@ export default function durableTimer<P extends JsonValue | void = void>(name: st
   return {
     start(key: string, delay: Duration, payload: P) {
       const fireAt = dayjs().add(delay.asMilliseconds(), 'millisecond');
-      const stored: StoredTimer = { fireAt: fireAt.toISOString(), payload: payload ?? null };
+      const stored: StoredTimer = { fireAt: fireAt.toISOString(), payload };
 
       state.set(prefix + key, stored);
       arm(key, fireAt, payload);

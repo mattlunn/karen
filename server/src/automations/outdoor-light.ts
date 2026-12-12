@@ -25,7 +25,7 @@ const offTimer = durableTimer('outdoor-light', async (lightName: string) => {
 
 export default function ({ lightName, start, end, motionSensorNames, exits, offDelayMinutes }: z.infer<typeof parameters>) {
   function restartOffTimer() {
-    offTimer.start(lightName, dayjs.duration(offDelayMinutes, 'minute'));
+    offTimer.start(lightName, dayjs.duration(offDelayMinutes, 'minute'), null);
   }
 
   async function setDesiredLightState(canTurnOn: boolean) {

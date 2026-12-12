@@ -73,28 +73,28 @@ describe('StateStore', () => {
     const directory = tempDirectory();
     const state = new StateStore(directory);
 
-    state.set('timer:light-off:Shed/Garage Light', 'a');
-    state.set('timer:light-off:100% Light', 'b');
-    state.set('timer:light-off:Literal %2F Light', 'c');
+    state.set('timer.light-off.Shed/Garage Light', 'a');
+    state.set('timer.light-off.100% Light', 'b');
+    state.set('timer.light-off.Literal %2F Light', 'c');
 
     expect(readdirSync(directory).sort()).toEqual([
-      'timer:light-off:100%25 Light',
-      'timer:light-off:Literal %252F Light',
-      'timer:light-off:Shed%2FGarage Light'
+      'timer.light-off.100%25 Light',
+      'timer.light-off.Literal %252F Light',
+      'timer.light-off.Shed%2FGarage Light'
     ]);
 
-    expect(state.get('timer:light-off:Shed/Garage Light')).toBe('a');
-    expect(state.get('timer:light-off:100% Light')).toBe('b');
-    expect(state.get('timer:light-off:Literal %2F Light')).toBe('c');
+    expect(state.get('timer.light-off.Shed/Garage Light')).toBe('a');
+    expect(state.get('timer.light-off.100% Light')).toBe('b');
+    expect(state.get('timer.light-off.Literal %2F Light')).toBe('c');
   });
 
   it('lists the keys starting with a prefix', () => {
     const state = new StateStore(tempDirectory());
 
-    state.set('timer:auto-relock:Lock/Gate A', '{}');
-    state.set('timer:light-off:Light A', '{}');
+    state.set('timer.auto-relock.Lock/Gate A', '{}');
+    state.set('timer.light-off.Light A', '{}');
     state.set('tado.refresh_token', 'abc');
 
-    expect(state.keysStartingWith('timer:auto-relock:')).toEqual(['timer:auto-relock:Lock/Gate A']);
+    expect(state.keysStartingWith('timer.auto-relock.')).toEqual(['timer.auto-relock.Lock/Gate A']);
   });
 });

@@ -47,7 +47,7 @@ describe('durableTimer', () => {
     const timer = startKaren().default<{ brightness: number }>('light-off', handler);
 
     timer.start('Light A', dayjs.duration(10, 'minute'), { brightness: 40 });
-    expect(storedKeys()).toEqual(['timer:light-off:Light A']);
+    expect(storedKeys()).toEqual(['timer.light-off.Light A']);
 
     await jest.advanceTimersByTimeAsync(10 * 60 * 1000 - 1);
     expect(handler).not.toHaveBeenCalled();
@@ -61,7 +61,7 @@ describe('durableTimer', () => {
     const handler = jest.fn(async () => {});
     const timer = startKaren().default('light-off', handler);
 
-    timer.start('Light A', dayjs.duration(10, 'minute'));
+    timer.start('Light A', dayjs.duration(10, 'minute'), null);
     timer.cancel('Light A');
 
     await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
@@ -73,16 +73,16 @@ describe('durableTimer', () => {
     const handler = jest.fn(async () => {});
     const timer = startKaren().default('light-off', handler);
 
-    timer.start('Light A', dayjs.duration(10, 'minute'));
-    timer.start('Light B', dayjs.duration(10, 'minute'));
+    timer.start('Light A', dayjs.duration(10, 'minute'), null);
+    timer.start('Light B', dayjs.duration(10, 'minute'), null);
     await jest.advanceTimersByTimeAsync(5 * 60 * 1000);
-    timer.start('Light A', dayjs.duration(10, 'minute'));
+    timer.start('Light A', dayjs.duration(10, 'minute'), null);
 
     await jest.advanceTimersByTimeAsync(5 * 60 * 1000);
-    expect(handler.mock.calls).toEqual([['Light B', undefined]]);
+    expect(handler.mock.calls).toEqual([['Light B', null]]);
 
     await jest.advanceTimersByTimeAsync(5 * 60 * 1000);
-    expect(handler.mock.calls).toEqual([['Light B', undefined], ['Light A', undefined]]);
+    expect(handler.mock.calls).toEqual([['Light B', null], ['Light A', null]]);
   });
 
   it('reports a timer as pending, with its payload, until it fires or is cancelled', async () => {
@@ -121,7 +121,7 @@ describe('durableTimer', () => {
   });
 
   it('fires a timer that came due while Karen was down as soon as it is defined', async () => {
-    startKaren().default('auto-relock', async () => {}).start('Lock A', dayjs.duration(60, 'second'));
+    startKaren().default('auto-relock', async () => {}).start('Lock A', dayjs.duration(60, 'second'), null);
 
     stopKaren();
     jest.setSystemTime(dayjs().add(1, 'hour').toDate());
@@ -135,7 +135,7 @@ describe('durableTimer', () => {
   });
 
   it('discards a stored timer it cannot read', async () => {
-    writeFileSync(join(mockStateDirectory, 'timer:auto-relock:Lock A'), '{"fireAt":');
+    writeFileSync(join(mockStateDirectory, 'timer.auto-relock.Lock A'), '{"fireAt":');
 
     const handler = jest.fn(async () => {});
 
@@ -144,6 +144,12 @@ describe('durableTimer', () => {
     await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
     expect(handler).not.toHaveBeenCalled();
     expect(storedKeys()).toEqual([]);
+  });
+
+  it('throws for a name containing a dot', () => {
+    const { default: durableTimer } = startKaren();
+
+    expect(() => durableTimer('light.off', async () => {})).toThrow("Durable timer name 'light.off' can't contain a dot");
   });
 
   it('throws when the same name is defined twice', () => {
