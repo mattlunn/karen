@@ -5,7 +5,7 @@ import { BooleanEvent, Device } from '../models';
 import { isWithinTime } from '../helpers/time';
 import { DeviceCapabilityEvents } from '../models/capabilities';
 import { createBackgroundTransaction } from '../helpers/newrelic';
-import logger from '../logger';
+import durableTimer from '../helpers/durable-timer';
 
 export const parameters = timeRange.extend({
   lightName: z.string(),
@@ -17,39 +17,34 @@ export const parameters = timeRange.extend({
   offDelayMinutes: z.number().positive()
 });
 
+const offTimer = durableTimer('outdoor-light', async (lightName: string) => {
+  const light = await Device.findByNameOrError(lightName);
+
+  await light.getLightCapability().setIsOn(false);
+});
+
 export default function ({ lightName, start, end, motionSensorNames, exits, offDelayMinutes }: z.infer<typeof parameters>) {
-  let offTimeout: ReturnType<typeof setTimeout> | undefined;
-
-  function restartOffTimer(light: Device) {
-    clearTimeout(offTimeout);
-
-    offTimeout = setTimeout(createBackgroundTransaction('automations:outdoor-light:turn-off', async () => {
-      await light.getLightCapability().setIsOn(false);
-    }), dayjs.duration(offDelayMinutes, 'minute').asMilliseconds());
+  function restartOffTimer() {
+    offTimer.start(lightName, dayjs.duration(offDelayMinutes, 'minute'));
   }
 
   async function setDesiredLightState(canTurnOn: boolean) {
     const light = await Device.findByNameOrError(lightName);
 
     if (await light.getLightCapability().getIsOn()) {
-      restartOffTimer(light);
+      restartOffTimer();
     } else if (canTurnOn && isWithinTime(start, end)) {
       await light.getLightCapability().setIsOn(true);
     }
   }
 
-  // Off-timers don't survive a restart.
-  setDesiredLightState(false).catch((e) => {
-    logger.error(e, `outdoor-light: failed to check ${lightName} on startup`);
-  });
-
   DeviceCapabilityEvents.onLightIsOnChanged(
     device => device.name === lightName,
     createBackgroundTransaction('automations:outdoor-light:light-changed', async (event: BooleanEvent) => {
-      clearTimeout(offTimeout);
-
-      if (!event.hasEnded()) {
-        restartOffTimer(await event.getDevice());
+      if (event.hasEnded()) {
+        offTimer.cancel(lightName);
+      } else {
+        restartOffTimer();
       }
     })
   );

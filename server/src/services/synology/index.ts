@@ -9,13 +9,14 @@ import sleep from '../../helpers/sleep';
 import { enqueueWorkItem } from '../../queue';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 import setCron from '../../helpers/set-cron';
+import durableTimer from '../../helpers/durable-timer';
+import state from '../../state';
 
 export { makeSynologyRequest };
 
 // Surveillance Station camera status: 1 = Normal/Connected. Anything else (Disconnected, Disabled,
 // Migrating, etc.) means the camera isn't actively reachable.
 const SYNOLOGY_CAMERA_STATUS_NORMAL = 1;
-const latestCameraEvents = new Map();
 
 type SynologyCamera = { id: number; status: number; enabled: boolean; vendor: string; model: string; newName: string };
 
@@ -69,9 +70,9 @@ function trimRangeExportPadding(video: Buffer): Buffer {
   return video.subarray(0, end);
 }
 
-async function captureRecording(event: BooleanEvent, providerId: string, startOfRecording: Dayjs, endOfRecording: Dayjs) {
-  const recordingToSave = await Recording.findByEventId(event.id) || Recording.build({
-    eventId: event.id,
+async function captureRecording(eventId: number, providerId: string, startOfRecording: Dayjs, endOfRecording: Dayjs) {
+  const recordingToSave = await Recording.findByEventId(eventId) || Recording.build({
+    eventId,
     start: startOfRecording.toDate(),
     recording: uuidv4()
   });
@@ -113,23 +114,38 @@ async function captureRecording(event: BooleanEvent, providerId: string, startOf
   await recordingToSave.save();
 }
 
+function latestMotionKey(cameraId: string): string {
+  return `synology.latest-motion.${cameraId}`;
+}
+
+type MotionEnd = { cameraId: string; startOfDetectedMotion: string; eventId: number; eventStart: string };
+
+const motionEndTimer = durableTimer('synology-motion-end', async (_key: string, { cameraId, startOfDetectedMotion, eventId, eventStart }: MotionEnd) => {
+  const now = new Date();
+
+  if (state.get(latestMotionKey(cameraId)) === startOfDetectedMotion) {
+    const device = await Device.findByProviderIdOrError('synology', cameraId);
+
+    await device.getMotionSensorCapability().setHasMotionState(false, now);
+  }
+
+  enqueueWorkItem(() => captureRecording(eventId, cameraId, dayjs(eventStart).subtract(2, 's'), dayjs(now).add(2, 's'))).catch((e) => {
+    logger.error(e, `Synology: failed to capture recording for event ${eventId}`);
+  });
+});
+
 export async function onMotionDetected(cameraId: string, startOfDetectedMotion: Dayjs) {
   const device = await Device.findByProviderIdOrError('synology', cameraId);
   const event = await extendOrCreateMotionEvent(device, startOfDetectedMotion);
+  const motionEnd: MotionEnd = {
+    cameraId,
+    startOfDetectedMotion: startOfDetectedMotion.toISOString(),
+    eventId: event.id,
+    eventStart: event.start.toISOString()
+  };
 
-  latestCameraEvents.set(device.id, startOfDetectedMotion);
-
-  setTimeout(async () => {
-    const now = new Date();
-
-    if (latestCameraEvents.get(device.id) === startOfDetectedMotion) {
-      await device.getMotionSensorCapability().setHasMotionState(false, now);
-    }
-
-    enqueueWorkItem(() => captureRecording(event, device.providerId, dayjs(event.start).subtract(2, 's'), dayjs(now).add(2, 's'))).catch((e) => {
-      logger.error(e, `Synology: failed to capture recording for event ${event.id}`);
-    });
-  }, config.synology.length_of_motion_event_in_seconds * 1000);
+  state.set(latestMotionKey(cameraId), motionEnd.startOfDetectedMotion);
+  motionEndTimer.start(`${cameraId}-${startOfDetectedMotion.valueOf()}`, dayjs.duration(config.synology.length_of_motion_event_in_seconds, 'second'), motionEnd);
 }
 
 export async function onDoorbellRing(cameraId: string) {

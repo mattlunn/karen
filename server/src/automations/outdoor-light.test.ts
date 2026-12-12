@@ -1,3 +1,5 @@
+import { createStateDirectory, emptyStateDirectory, stopKaren } from '../testing/fake-restart';
+
 type Handler = (event: { hasEnded: () => boolean, getDevice: () => Promise<unknown> }) => Promise<void>;
 type Filter = (device: { name: string }) => boolean;
 
@@ -31,8 +33,16 @@ function mockRegister(name: string) {
   };
 }
 
+const mockStateDirectory = createStateDirectory();
+
+jest.mock('../state', () => {
+  const { StateStore } = jest.requireActual('../state');
+
+  return { __esModule: true, default: new StateStore(mockStateDirectory) };
+});
+
 jest.mock('../config', () => ({}));
-jest.mock('../logger', () => ({ error: jest.fn() }));
+jest.mock('../logger', () => ({ error: jest.fn(), warn: jest.fn() }));
 jest.mock('../helpers/newrelic', () => ({ createBackgroundTransaction: (_name: string, cb: unknown) => cb }));
 jest.mock('../helpers/time', () => ({ isWithinTime: () => mockIsDark }));
 jest.mock('../models', () => ({
@@ -46,8 +56,6 @@ jest.mock('../models/capabilities', () => ({
   }
 }));
 
-import outdoorLight from './outdoor-light';
-
 const config = {
   lightName: 'Side Light',
   start: 'sunset',
@@ -57,7 +65,13 @@ const config = {
   offDelayMinutes: 10
 };
 
-outdoorLight(config);
+function startKaren() {
+  jest.isolateModules(() => {
+    require('./outdoor-light').default(config);
+  });
+}
+
+startKaren();
 
 async function emit(type: string, deviceName: string, { hasEnded = false } = {}) {
   const device = deviceName === mockLight.name ? mockLight : { name: deviceName };
@@ -85,6 +99,7 @@ describe('outdoor-light', () => {
     mockIsDark = true;
     mockInsideHasMotion = false;
     mockLight.isOn = false;
+    emptyStateDirectory(mockStateDirectory);
 
     // Cancel any off-timer left by a previous test.
     await emitLightReport();
@@ -178,12 +193,20 @@ describe('outdoor-light', () => {
     expect(mockLight.isOn).toBe(false);
   });
 
-  it('turns off a light that was on when the automation started, after the delay', async () => {
-    mockLight.isOn = true;
+  it('still turns off when Karen restarts during the delay', async () => {
+    await emit('motion', 'Side Camera');
+    await emitLightReport();
+    await advanceMinutes(5);
 
-    outdoorLight({ ...config, lightName: 'Light On At Startup', motionSensorNames: [], exits: [] });
+    stopKaren();
 
-    await advanceMinutes(9);
+    for (const type of Object.keys(mockHandlers)) {
+      mockHandlers[type] = [];
+    }
+
+    startKaren();
+
+    await advanceMinutes(4);
     expect(mockLight.isOn).toBe(true);
 
     await advanceMinutes(1);

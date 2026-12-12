@@ -1,9 +1,9 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
+import { readdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import dayjs from '../dayjs';
+import { createStateDirectory, emptyStateDirectory, stopKaren } from '../testing/fake-restart';
 
-const mockStateDirectory = mkdtempSync(join(tmpdir(), 'karen-durable-timer-'));
+const mockStateDirectory = createStateDirectory();
 
 jest.mock('../state', () => {
   const { StateStore } = jest.requireActual('../state');
@@ -27,14 +27,6 @@ function startKaren(): DurableTimerModule {
   return module!;
 }
 
-// clearAllTimers also rewinds the fake clock, which a restart doesn't.
-function stopKaren() {
-  const now = Date.now();
-
-  jest.clearAllTimers();
-  jest.setSystemTime(now);
-}
-
 function storedKeys() {
   return readdirSync(mockStateDirectory).sort();
 }
@@ -43,9 +35,7 @@ describe('durableTimer', () => {
   beforeEach(() => {
     jest.useFakeTimers();
 
-    for (const file of readdirSync(mockStateDirectory)) {
-      rmSync(join(mockStateDirectory, file));
-    }
+    emptyStateDirectory(mockStateDirectory);
   });
 
   afterEach(() => {
@@ -93,6 +83,22 @@ describe('durableTimer', () => {
 
     await jest.advanceTimersByTimeAsync(5 * 60 * 1000);
     expect(handler.mock.calls).toEqual([['Light B', undefined], ['Light A', undefined]]);
+  });
+
+  it('reports a timer as pending, with its payload, until it fires or is cancelled', async () => {
+    const timer = startKaren().default<string[]>('light-off', async () => {});
+
+    timer.start('Light A', dayjs.duration(10, 'minute'), ['Light B']);
+    timer.start('Light C', dayjs.duration(10, 'minute'), []);
+    timer.cancel('Light C');
+
+    expect(timer.isPending('Light A')).toBe(true);
+    expect(timer.getPendingPayload('Light A')).toEqual(['Light B']);
+    expect(timer.isPending('Light C')).toBe(false);
+    expect(timer.getPendingPayload('Light C')).toBeUndefined();
+
+    await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+    expect(timer.isPending('Light A')).toBe(false);
   });
 
   it('fires a timer pending over a restart at its original time', async () => {

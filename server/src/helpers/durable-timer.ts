@@ -17,18 +17,18 @@ export default function durableTimer<P = void>(name: string, handler: (key: stri
   definedNames.add(name);
 
   const prefix = `timer:${name}:`;
-  const timeouts = new Map<string, ReturnType<typeof setTimeout>>();
+  const pending = new Map<string, { timeout: ReturnType<typeof setTimeout>; payload: P }>();
 
   const fire = createBackgroundTransaction(`durable-timer:${name}`, async (key: string, payload: P) => {
-    timeouts.delete(key);
+    pending.delete(key);
     state.delete(prefix + key);
 
     await handler(key, payload);
   });
 
   function arm(key: string, fireAt: Dayjs, payload: P) {
-    clearTimeout(timeouts.get(key));
-    timeouts.set(key, setTimeout(() => fire(key, payload), Math.max(fireAt.diff(dayjs()), 0)));
+    clearTimeout(pending.get(key)?.timeout);
+    pending.set(key, { timeout: setTimeout(() => fire(key, payload), Math.max(fireAt.diff(dayjs()), 0)), payload });
   }
 
   for (const stateKey of state.keysStartingWith(prefix)) {
@@ -52,9 +52,24 @@ export default function durableTimer<P = void>(name: string, handler: (key: stri
     },
 
     cancel(key: string) {
-      clearTimeout(timeouts.get(key));
-      timeouts.delete(key);
+      const timer = pending.get(key);
+
+      // Every stored timer is re-armed at definition, so one that isn't pending in memory has nothing on disk either.
+      if (timer === undefined) {
+        return;
+      }
+
+      clearTimeout(timer.timeout);
+      pending.delete(key);
       state.delete(prefix + key);
+    },
+
+    isPending(key: string): boolean {
+      return pending.has(key);
+    },
+
+    getPendingPayload(key: string): P | undefined {
+      return pending.get(key)?.payload;
     }
   };
 }

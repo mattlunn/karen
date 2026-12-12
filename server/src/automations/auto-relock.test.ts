@@ -1,8 +1,6 @@
-import { mkdtempSync, readdirSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
+import { createStateDirectory, emptyStateDirectory, stopKaren } from '../testing/fake-restart';
 
-const mockStateDirectory = mkdtempSync(join(tmpdir(), 'karen-auto-relock-'));
+const mockStateDirectory = createStateDirectory();
 const mockDoor = { isOpen: false };
 const mockEnsureIsLocked = jest.fn(async () => {});
 const mockHandlers: { lockChanged?: (event: unknown) => Promise<void>; doorOpened?: () => Promise<void> } = {};
@@ -51,23 +49,13 @@ function startKaren() {
   });
 }
 
-// clearAllTimers also rewinds the fake clock, which a restart doesn't.
-function stopKaren() {
-  const now = Date.now();
-
-  jest.clearAllTimers();
-  jest.setSystemTime(now);
-}
-
 describe('auto-relock', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     mockDoor.isOpen = false;
     mockEnsureIsLocked.mockClear();
 
-    for (const file of readdirSync(mockStateDirectory)) {
-      rmSync(join(mockStateDirectory, file));
-    }
+    emptyStateDirectory(mockStateDirectory);
   });
 
   afterEach(() => {
