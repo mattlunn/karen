@@ -1,5 +1,5 @@
 import type { Device } from '../../models';
-import { carClimate, setLights } from './actions';
+import { carClimate, findDevices, setLights } from './actions';
 import { askClaude } from './claude';
 import { fetchForecast } from './weather';
 
@@ -14,6 +14,7 @@ jest.mock('./weather', () => ({ fetchForecast: jest.fn() }));
 
 jest.mock('./actions', () => ({
   describeHome: jest.fn().mockResolvedValue('The speaker is in the Kitchen.'),
+  findDevices: jest.fn(async (_, __, targets) => ({ devices: [], targets, missing: [] })),
   setLights: jest.fn().mockResolvedValue('OK.'),
   setBrightness: jest.fn(),
   setSwitches: jest.fn(),
@@ -96,7 +97,8 @@ describe('askClaude', () => {
       spokenDirectly: true,
       outcome: 'answered',
     });
-    expect(setLights).toHaveBeenCalledWith(satellite, false, ['Lamp', 'Playroom']);
+    expect(findDevices).toHaveBeenCalledWith(satellite, 'LIGHT', ['Lamp', 'Playroom']);
+    expect(setLights).toHaveBeenCalledWith({ devices: [], targets: ['Lamp', 'Playroom'], missing: [] }, false);
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 

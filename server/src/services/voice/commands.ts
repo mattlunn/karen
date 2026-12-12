@@ -2,7 +2,7 @@ import dayjs from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log } from '../../models';
 import type { Capability } from '../../models/capabilities';
-import { cancelAllTimers, describeTemperatures, describeTimers, findDevices, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
+import { cancelAllTimers, describeTemperatures, describeTimers, findDevices, FoundDevices, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
 import { askClaude } from './claude';
 import { Intent, parseIntent } from './intents';
 
@@ -15,56 +15,42 @@ interface Answer {
   outcome: 'answered' | 'too_slow' | 'refused';
 }
 
-async function claude(satellite: Device, text: string, localFellThrough: boolean): Promise<Answer> {
-  return { ...await askClaude(text, satellite), handledBy: 'claude', localFellThrough };
-}
-
 async function local(speech: string | Promise<string>): Promise<Answer> {
   return { speech: await speech, handledBy: 'local', outcome: 'answered' };
 }
 
-function targetsOf(target: string | null): string[] {
-  return target === null ? [] : [target];
-}
+type DeviceAction = (found: FoundDevices) => Promise<string>;
 
-async function canFind(satellite: Device, capability: Capability, targets: string[]): Promise<boolean> {
-  return (await findDevices(satellite, capability, targets)).missing.length === 0;
+// Tries each capability in order, and leaves the command to Claude if every one is missing a target.
+async function localOrClaude(satellite: Device, text: string, targets: string[], actions: Partial<Record<Capability, DeviceAction>>): Promise<Answer> {
+  for (const [capability, act] of Object.entries(actions) as [Capability, DeviceAction][]) {
+    const found = await findDevices(satellite, capability, targets);
+
+    if (found.missing.length === 0) {
+      return local(act(found));
+    }
+  }
+
+  return { ...await askClaude(text, satellite), handledBy: 'claude', localFellThrough: true };
 }
 
 // Each pattern also fits things that aren't in the house, like "turn the car's heating off", which are Claude's.
 async function answer(satellite: Device, text: string, intent: Intent | null): Promise<Answer> {
   switch (intent?.type) {
-    case 'on_off': {
-      const targets = targetsOf(intent.target);
+    case 'on_off':
+      return localOrClaude(satellite, text, intent.targets, {
+        LIGHT: (found) => setLights(found, intent.isOn),
+        SWITCH: (found) => setSwitches(found, intent.isOn),
+      });
 
-      if (await canFind(satellite, 'LIGHT', targets)) {
-        return local(setLights(satellite, intent.isOn, targets));
-      }
+    case 'brightness':
+      return localOrClaude(satellite, text, intent.targets, { LIGHT: (found) => setBrightness(found, intent.level, false) });
 
-      if (targets.length > 0 && await canFind(satellite, 'SWITCH', targets)) {
-        return local(setSwitches(satellite, intent.isOn, targets));
-      }
+    case 'temperature':
+      return localOrClaude(satellite, text, intent.targets, { TEMPERATURE_SENSOR: describeTemperatures });
 
-      return claude(satellite, text, true);
-    }
-
-    case 'brightness': {
-      const targets = targetsOf(intent.target);
-
-      return await canFind(satellite, 'LIGHT', targets) ? local(setBrightness(satellite, intent.level, false, targets)) : claude(satellite, text, true);
-    }
-
-    case 'temperature': {
-      const rooms = targetsOf(intent.room);
-
-      return await canFind(satellite, 'TEMPERATURE_SENSOR', rooms) ? local(describeTemperatures(satellite, rooms)) : claude(satellite, text, true);
-    }
-
-    case 'set_heating': {
-      const rooms = targetsOf(intent.room);
-
-      return await canFind(satellite, 'THERMOSTAT', rooms) ? local(setHeating(satellite, intent.degrees, false, rooms)) : claude(satellite, text, true);
-    }
+    case 'set_heating':
+      return localOrClaude(satellite, text, intent.targets, { THERMOSTAT: (found) => setHeating(found, intent.degrees, false) });
 
     case 'set_timer':
       return local(intent.seconds === null ? 'How long should the timer be?' : setTimer(satellite, intent.seconds, intent.name));
@@ -82,7 +68,7 @@ async function answer(satellite: Device, text: string, intent: Intent | null): P
       return local(`It's ${dayjs().format('dddd D MMMM')}.`);
 
     default:
-      return claude(satellite, text, false);
+      return { ...await askClaude(text, satellite), handledBy: 'claude', localFellThrough: false };
   }
 }
 

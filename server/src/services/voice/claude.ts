@@ -4,7 +4,7 @@ import config from '../../config';
 import dayjs from '../../dayjs';
 import type { Device } from '../../models';
 import {
-  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperatures, describeTimers, goingOut, playMusic, setBrightness, setHeating, setLights, setSwitches, setTimer,
+  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperatures, describeTimers, findDevices, goingOut, playMusic, setBrightness, setHeating, setLights, setSwitches, setTimer,
 } from './actions';
 import { fetchForecast } from './weather';
 
@@ -33,7 +33,7 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
       targets: z.array(z.string()).describe('Light or room names, exactly as listed. Empty for the room the speaker is in.'),
       on: z.boolean(),
     }),
-    run: (satellite, { targets, on }) => setLights(satellite, on, targets),
+    run: async (satellite, { targets, on }) => setLights(await findDevices(satellite, 'LIGHT', targets), on),
   }),
   set_brightness: houseTool({
     description: 'Set how bright lights are, from 1 to 100 percent.',
@@ -43,7 +43,7 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
       brightness: z.number().describe('A percentage, or with relative, the change in percentage points, e.g. -20 for dimmer.'),
       relative: z.boolean(),
     }),
-    run: (satellite, { targets, brightness, relative }) => setBrightness(satellite, brightness, relative, targets),
+    run: async (satellite, { targets, brightness, relative }) => setBrightness(await findDevices(satellite, 'LIGHT', targets), brightness, relative),
   }),
   set_switches: houseTool({
     description: 'Turn switches on or off.',
@@ -52,7 +52,7 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
       targets: z.array(z.string()).describe('Switch names, exactly as listed.'),
       on: z.boolean(),
     }),
-    run: (satellite, { targets, on }) => setSwitches(satellite, on, targets),
+    run: async (satellite, { targets, on }) => setSwitches(await findDevices(satellite, 'SWITCH', targets), on),
   }),
   get_temperatures: houseTool({
     description: "The temperature inside, and what each room's heating is set to.",
@@ -60,7 +60,7 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
     input: z.object({
       rooms: z.array(z.string()).describe('Rooms with temperature sensors, exactly as listed. Empty for the room the speaker is in.'),
     }),
-    run: (satellite, { rooms }) => describeTemperatures(satellite, rooms),
+    run: async (satellite, { rooms }) => describeTemperatures(await findDevices(satellite, 'TEMPERATURE_SENSOR', rooms)),
   }),
   set_heating: houseTool({
     description: 'Set the temperature the heating aims for, until its next scheduled change.',
@@ -70,7 +70,7 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
       degrees: z.number().describe('Degrees Celsius, or with relative, the change, e.g. 1 for warmer.'),
       relative: z.boolean(),
     }),
-    run: (satellite, { rooms, degrees, relative }) => setHeating(satellite, degrees, relative, rooms),
+    run: async (satellite, { rooms, degrees, relative }) => setHeating(await findDevices(satellite, 'THERMOSTAT', rooms), degrees, relative),
   }),
   set_timer: houseTool({
     description: 'Start a timer on the speaker.',

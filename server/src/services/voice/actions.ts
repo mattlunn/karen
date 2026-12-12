@@ -7,7 +7,13 @@ import { controlQueue, MusicType, playMedia, searchMusic } from '../music-assist
 import { formatDuration, normalise } from './intents';
 import { cancelTimers, runningTimers, startTimer } from './timers';
 
-export async function findDevices(satellite: Device, capability: Capability, targets: string[]): Promise<{ devices: Device[]; missing: string[] }> {
+export interface FoundDevices {
+  devices: Device[];
+  targets: string[];
+  missing: string[];
+}
+
+export async function findDevices(satellite: Device, capability: Capability, targets: string[]): Promise<FoundDevices> {
   const [devices, rooms] = await Promise.all([Device.findByCapability(capability), Room.findAll()]);
   const chosen = new Set<Device>();
   const missing: string[] = [];
@@ -27,11 +33,11 @@ export async function findDevices(satellite: Device, capability: Capability, tar
     matches.forEach((device) => chosen.add(device));
   }
 
-  return { devices: [...chosen], missing };
+  return { devices: [...chosen], targets, missing };
 }
 
-function confirm(found: Device[], missing: string[], targets: string[], kind: string, done = 'OK.'): string {
-  if (found.length === 0) {
+function confirm({ devices, targets, missing }: FoundDevices, kind: string, done = 'OK.'): string {
+  if (devices.length === 0) {
     return targets.length === 0 ? `I couldn't find any ${kind} in here.` : `I couldn't find ${missing.join(' or ')}.`;
   }
 
@@ -42,33 +48,27 @@ function spokenDegrees(degrees: number): string {
   return `${Math.round(degrees * 2) / 2} degrees`;
 }
 
-export async function setLights(satellite: Device, isOn: boolean, targets: string[]): Promise<string> {
-  const { devices: lights, missing } = await findDevices(satellite, 'LIGHT', targets);
+export async function setLights(lights: FoundDevices, isOn: boolean): Promise<string> {
+  await Promise.all(lights.devices.map((light) => light.getLightCapability().setIsOn(isOn)));
 
-  await Promise.all(lights.map((light) => light.getLightCapability().setIsOn(isOn)));
-
-  return confirm(lights, missing, targets, 'lights');
+  return confirm(lights, 'lights');
 }
 
-export async function setBrightness(satellite: Device, brightness: number, relative: boolean, targets: string[]): Promise<string> {
-  const { devices: lights, missing } = await findDevices(satellite, 'LIGHT', targets);
-
-  await Promise.all(lights.map(async (light) => {
+export async function setBrightness(lights: FoundDevices, brightness: number, relative: boolean): Promise<string> {
+  await Promise.all(lights.devices.map(async (light) => {
     const capability = light.getLightCapability();
     const level = relative ? await capability.getBrightness() + brightness : brightness;
 
     await capability.setBrightness(Math.max(1, Math.min(100, Math.round(level))));
   }));
 
-  return confirm(lights, missing, targets, 'lights');
+  return confirm(lights, 'lights');
 }
 
-export async function setSwitches(satellite: Device, isOn: boolean, targets: string[]): Promise<string> {
-  const { devices: switches, missing } = await findDevices(satellite, 'SWITCH', targets);
+export async function setSwitches(switches: FoundDevices, isOn: boolean): Promise<string> {
+  await Promise.all(switches.devices.map((device) => device.getSwitchCapability().setIsOn(isOn)));
 
-  await Promise.all(switches.map((device) => device.getSwitchCapability().setIsOn(isOn)));
-
-  return confirm(switches, missing, targets, 'switches');
+  return confirm(switches, 'switches');
 }
 
 async function describePlace(place: string, sensors: Device[]): Promise<string | null> {
@@ -94,11 +94,11 @@ async function describePlace(place: string, sensors: Device[]): Promise<string |
   return heatingTarget === 0 ? `${sentence}, and the heating's off.` : `${sentence}, and the heating's set to ${spokenDegrees(heatingTarget)}.`;
 }
 
-export async function describeTemperatures(satellite: Device, targets: string[]): Promise<string> {
-  const [{ devices: sensors, missing }, rooms] = await Promise.all([findDevices(satellite, 'TEMPERATURE_SENSOR', targets), Room.findAll()]);
+export async function describeTemperatures(sensors: FoundDevices): Promise<string> {
+  const rooms = await Room.findAll();
   const byPlace = new Map<string, Device[]>();
 
-  for (const sensor of sensors) {
+  for (const sensor of sensors.devices) {
     const place = rooms.find((room) => room.id === sensor.roomId)?.name ?? sensor.name;
 
     byPlace.set(place, [...byPlace.get(place) ?? [], sensor]);
@@ -106,16 +106,15 @@ export async function describeTemperatures(satellite: Device, targets: string[])
 
   const sentences = (await Promise.all([...byPlace].map(([place, placeSensors]) => describePlace(place, placeSensors)))).filter((sentence) => sentence !== null);
 
-  if (sensors.length > 0 && sentences.length === 0) {
+  if (sensors.devices.length > 0 && sentences.length === 0) {
     return "I don't have a temperature for there yet.";
   }
 
-  return confirm(sensors, missing, targets, 'temperature sensors', sentences.join(' '));
+  return confirm(sensors, 'temperature sensors', sentences.join(' '));
 }
 
-export async function setHeating(satellite: Device, degrees: number, relative: boolean, targets: string[]): Promise<string> {
-  const { devices: thermostats, missing } = await findDevices(satellite, 'THERMOSTAT', targets);
-  const changes = await Promise.all(thermostats.map(async (thermostat) => {
+export async function setHeating(thermostats: FoundDevices, degrees: number, relative: boolean): Promise<string> {
+  const changes = await Promise.all(thermostats.devices.map(async (thermostat) => {
     const capability = thermostat.getThermostatCapability();
     const target = relative ? await capability.getTargetTemperature() + degrees : degrees;
 
@@ -127,7 +126,7 @@ export async function setHeating(satellite: Device, degrees: number, relative: b
   const setTo = new Set(changes.map(({ target }) => target));
   const done = setTo.size === 1 ? `Heating set to ${spokenDegrees([...setTo][0])} until the next scheduled change.` : 'OK.';
 
-  return confirm(thermostats, missing, targets, 'heating controls', done);
+  return confirm(thermostats, 'heating controls', done);
 }
 
 export async function setTimer(satellite: Device, seconds: number, name: string | null): Promise<string> {

@@ -1,5 +1,5 @@
 import { Device, Room } from '../../models';
-import { describeTemperatures, setBrightness, setHeating, setSwitches } from './actions';
+import { describeTemperatures, findDevices, setBrightness, setHeating, setSwitches } from './actions';
 
 jest.mock('../../config', () => ({ __esModule: true, default: { music_assistant: { players: [], spotify_accounts: [] } } }));
 jest.mock('../music-assistant', () => ({}));
@@ -54,25 +54,25 @@ describe('describeTemperatures', () => {
       fake('En-suite Sensor', 2, ['TEMPERATURE_SENSOR'], { temperature: 23 }),
     );
 
-    expect(await describeTemperatures(satellite, ['bedroom'])).toBe("It's 19 degrees in the Bedroom, and the heating's set to 20.5 degrees.");
+    expect(await describeTemperatures(await findDevices(satellite, 'TEMPERATURE_SENSOR', ['bedroom']))).toBe("It's 19 degrees in the Bedroom, and the heating's set to 20.5 degrees.");
   });
 
   it('says when the heating is off', async () => {
     inHouse(fake('Kitchen Thermostat', 1, ['TEMPERATURE_SENSOR', 'THERMOSTAT'], { temperature: 18, heatingTarget: 0 }));
 
-    expect(await describeTemperatures(satellite, [])).toBe("It's 18 degrees in the Kitchen, and the heating's off.");
+    expect(await describeTemperatures(await findDevices(satellite, 'TEMPERATURE_SENSOR', []))).toBe("It's 18 degrees in the Kitchen, and the heating's off.");
   });
 
   it('averages the sensors in a room without a thermostat', async () => {
     inHouse(fake('Hall Sensor', 3, ['TEMPERATURE_SENSOR'], { temperature: 17 }), fake('Landing Sensor', 3, ['TEMPERATURE_SENSOR'], { temperature: 18 }));
 
-    expect(await describeTemperatures(satellite, ['hall'])).toBe("It's 18 degrees in the Hall.");
+    expect(await describeTemperatures(await findDevices(satellite, 'TEMPERATURE_SENSOR', ['hall']))).toBe("It's 18 degrees in the Hall.");
   });
 
   it("doesn't make up a temperature for a sensor that hasn't reported one", async () => {
     inHouse(fake('Hall Sensor', 3, ['TEMPERATURE_SENSOR']));
 
-    expect(await describeTemperatures(satellite, ['hall'])).toBe("I don't have a temperature for there yet.");
+    expect(await describeTemperatures(await findDevices(satellite, 'TEMPERATURE_SENSOR', ['hall']))).toBe("I don't have a temperature for there yet.");
   });
 });
 
@@ -82,7 +82,7 @@ describe('setHeating', () => {
 
     inHouse(thermostat);
 
-    expect(await setHeating(satellite, 1.4, true, [])).toBe('Heating set to 20.5 degrees until the next scheduled change.');
+    expect(await setHeating(await findDevices(satellite, 'THERMOSTAT', []), 1.4, true)).toBe('Heating set to 20.5 degrees until the next scheduled change.');
     expect(thermostat.thermostat.setTargetTemperatureUntilNextScheduledChange).toHaveBeenCalledWith(20.5);
   });
 });
@@ -94,7 +94,7 @@ describe('setBrightness', () => {
 
     inHouse(dim, bright);
 
-    expect(await setBrightness(satellite, -20, true, [])).toBe('OK.');
+    expect(await setBrightness(await findDevices(satellite, 'LIGHT', []), -20, true)).toBe('OK.');
     expect(dim.light.setBrightness).toHaveBeenCalledWith(1);
     expect(bright.light.setBrightness).toHaveBeenCalledWith(70);
   });
@@ -106,7 +106,7 @@ describe('setSwitches', () => {
 
     inHouse(fireplace);
 
-    expect(await setSwitches(satellite, true, ['fireplace', 'hot tub'])).toBe("OK, but I couldn't find hot tub.");
+    expect(await setSwitches(await findDevices(satellite, 'SWITCH', ['fireplace', 'hot tub']), true)).toBe("OK, but I couldn't find hot tub.");
     expect(fireplace.sw.setIsOn).toHaveBeenCalledWith(true);
   });
 });

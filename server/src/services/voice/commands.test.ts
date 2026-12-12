@@ -25,10 +25,12 @@ beforeEach(() => {
 
 describe('respondTo', () => {
   it('logs a command the local patterns handled', async () => {
-    jest.mocked(findDevices).mockResolvedValue({ devices: [], missing: [] });
+    const lights = { devices: [], targets: [], missing: [] };
+
+    jest.mocked(findDevices).mockResolvedValue(lights);
 
     expect(await respondTo(satellite, 'Turn the lights on')).toBe('OK.');
-    expect(setLights).toHaveBeenCalledWith(satellite, true, []);
+    expect(setLights).toHaveBeenCalledWith(lights, true);
     expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({
       satellite: 'kitchen',
       text: 'Turn the lights on',
@@ -40,7 +42,7 @@ describe('respondTo', () => {
   });
 
   it("adds each command and its reply to the speaker's timeline, without notifying anyone", async () => {
-    jest.mocked(findDevices).mockResolvedValue({ devices: [], missing: [] });
+    jest.mocked(findDevices).mockResolvedValue({ devices: [], targets: [], missing: [] });
 
     await respondTo(satellite, 'Turn the lights on');
 
@@ -48,14 +50,14 @@ describe('respondTo', () => {
   });
 
   it('turns on a switch that has no light by that name', async () => {
-    jest.mocked(findDevices).mockImplementation(async (_, capability) => ({ devices: [], missing: capability === 'LIGHT' ? ['fireplace'] : [] }));
+    jest.mocked(findDevices).mockImplementation(async (_, capability, targets) => ({ devices: [], targets, missing: capability === 'LIGHT' ? targets : [] }));
 
     expect(await respondTo(satellite, 'Turn on the fireplace')).toBe('OK.');
-    expect(setSwitches).toHaveBeenCalledWith(satellite, true, ['fireplace']);
+    expect(setSwitches).toHaveBeenCalledWith({ devices: [], targets: ['fireplace'], missing: [] }, true);
   });
 
   it('logs an on/off command that fell through to Claude, with what Claude did', async () => {
-    jest.mocked(findDevices).mockResolvedValue({ devices: [], missing: ["car's heating"] });
+    jest.mocked(findDevices).mockImplementation(async (_, __, targets) => ({ devices: [], targets, missing: targets }));
     jest.mocked(askClaude).mockResolvedValue({ speech: 'Turning off the car.', tools: ['car_climate'], spokenDirectly: true, outcome: 'answered' });
 
     expect(await respondTo(satellite, "Turn the car's heating off")).toBe('Turning off the car.');
