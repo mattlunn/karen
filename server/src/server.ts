@@ -23,6 +23,10 @@ import cookieParser from 'cookie-parser';
 import { createServer } from 'http';
 import compression from 'compression';
 import { createBackgroundTransaction } from './helpers/newrelic';
+import { deleteUndefinedTimers } from './helpers/durable-timer';
+import state from './state';
+
+state.importMissingKeysFrom(join(__dirname, '../config/state.json'));
 
 require('./services/synology');
 require('./services/unifi');
@@ -44,6 +48,8 @@ require('./services/energy');
 require('./services/eink');
 
 require('./automations');
+
+deleteUndefinedTimers();
 
 const app = express();
 
