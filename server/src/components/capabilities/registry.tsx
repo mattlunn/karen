@@ -30,6 +30,7 @@ import {
   faRoad,
   faHouse,
   faCalendarCheck,
+  faUtensils,
   faPlug,
   faTrash,
   faHandPointer,
@@ -40,7 +41,7 @@ import {
   faSignal,
   faTv,
   faSterlingSign,
-  faRotate,
+  faJugDetergent,
   faSoap,
   faBottleDroplet,
   faJar,
@@ -163,7 +164,7 @@ export const MetricDisplayProvider = MetricDisplayContext.Provider;
 // Interactive Controls
 // ============================================================================
 
-type TelevisionCapability = Extract<CapabilityApiResponse, { type: 'TELEVISION' }>;
+type TelevisionInstance = Extract<CapabilityApiResponse, { type: 'TELEVISION' }>;
 
 function NumberInputControl({ deviceId, initialValue, onSubmit }: {
   deviceId: number;
@@ -243,7 +244,7 @@ function NumericControl({ deviceId, selectedValue, min, max, increment, formatLa
   );
 }
 
-function SourceControl({ device, capability }: { device: RestDeviceResponse; capability: TelevisionCapability }) {
+function SourceControl({ device, capability }: { device: RestDeviceResponse; capability: TelevisionInstance }) {
   const queryClient = useQueryClient();
   const variant = React.useContext(MetricDisplayContext);
 
@@ -274,7 +275,7 @@ function SourceControl({ device, capability }: { device: RestDeviceResponse; cap
 }
 
 // ============================================================================
-// createCapability helper
+// createCapabilityInstance helper
 // ============================================================================
 
 function resolve<E, T>(value: T | ((event: E) => T), event: E): T {
@@ -297,7 +298,7 @@ function hasNullValue(event: CapabilityEvent | null): boolean {
  * the unobserved state); `value`, `iconHighlighted` and `isIssue` fall back to
  * generic defaults so per-capability callbacks don't handle absence.
  */
-function createCapability<E extends CapabilityEvent | null>(
+function createCapabilityInstance<E extends CapabilityEvent | null>(
   event: E,
   config: CreateCapabilityConfig<E>
 ): CapabilityMetric {
@@ -346,7 +347,7 @@ export const registry: CapabilityUIRegistry = {
   CAMERA: {
     priority: 10,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.snapshotUrl, {
+      createCapabilityInstance(cap.snapshotUrl, {
         icon: faVideo,
         title: 'Camera',
         value: 'Active',
@@ -357,18 +358,18 @@ export const registry: CapabilityUIRegistry = {
   ELECTRIC_VEHICLE: {
     priority: 15,
     getCapabilityMetrics: (cap, device) => [
-      createCapability(cap.odometer, {
+      createCapabilityInstance(cap.odometer, {
         icon: faRoad,
         title: 'Mileage',
         value: (e) => `${Math.round(e.value).toLocaleString()} mi`,
       }),
-      createCapability(null, {
+      createCapabilityInstance(null, {
         icon: faSterlingSign,
         title: 'Cost per Mile',
         value: v(cap.pencePerMile, (pence) => `${pence.toFixed(1)}p/mi`),
         footer: `since ${dayjs(cap.pencePerMileSince).format('D MMM')}`,
       }),
-      createCapability(cap.chargePercentage, {
+      createCapabilityInstance(cap.chargePercentage, {
         icon: (e) => {
           if (e.value === null || e.value <= 25) return faBatteryEmpty;
           if (e.value > 75) return faBatteryFull;
@@ -384,28 +385,28 @@ export const registry: CapabilityUIRegistry = {
         },
         iconHighlighted: !!cap.isCharging.value,
       }),
-      createCapability(cap.isAtHome, {
+      createCapabilityInstance(cap.isAtHome, {
         icon: faHouse,
         title: 'Location',
         value: (e) => e.value ? 'Home' : 'Away',
         iconColor: '#2ecc71',
         iconHighlighted: (e) => e.value,
       }),
-      createCapability(cap.isCableConnected, {
+      createCapabilityInstance(cap.isCableConnected, {
         icon: faPlug,
         title: 'Cable',
         value: (e) => e.value ? 'Connected' : 'Disconnected',
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value,
       }),
-      createCapability(cap.isCharging, {
+      createCapabilityInstance(cap.isCharging, {
         icon: faBolt,
         title: 'Charging',
         value: (e) => e.value ? 'Yes' : 'No',
         iconColor: '#2ecc71',
         iconHighlighted: (e) => e.value,
       }),
-      createCapability(null, {
+      createCapabilityInstance(null, {
         icon: faCalendarCheck,
         title: 'Schedule',
         value: cap.chargeSchedule
@@ -419,7 +420,7 @@ export const registry: CapabilityUIRegistry = {
           );
         },
       }),
-      createCapability(cap.isPreheating, {
+      createCapabilityInstance(cap.isPreheating, {
         icon: faFire,
         title: 'Preheating',
         value: (e) => e.value ? 'On' : 'Off',
@@ -430,7 +431,7 @@ export const registry: CapabilityUIRegistry = {
           updateDeviceCache(queryClient, device.id, data);
         },
       }),
-      createCapability(cap.isPrecooling, {
+      createCapabilityInstance(cap.isPrecooling, {
         icon: faSnowflake,
         title: 'Precooling',
         value: (e) => e.value ? 'On' : 'Off',
@@ -478,9 +479,9 @@ export const registry: CapabilityUIRegistry = {
   THERMOSTAT: {
     priority: 20,
     getCapabilityMetrics: (cap, device) => [
-      createCapability(cap.currentTemperature, {
+      createCapabilityInstance(cap.targetTemperature, {
         icon: faThermometerFull,
-        title: 'Current Temperature',
+        title: 'Target Temperature',
         value: (e) => `${e.value.toFixed(1)}°C`,
         iconColor: '#ff6f22',
         iconHighlighted: !!cap.isHeating.value,
@@ -490,19 +491,14 @@ export const registry: CapabilityUIRegistry = {
           );
         },
       }),
-      createCapability(cap.targetTemperature, {
-        icon: faThermometerQuarter,
-        title: 'Target Temperature',
-        value: (e) => `${e.value.toFixed(1)}°C`,
-      }),
-      createCapability(cap.power, {
+      createCapabilityInstance(cap.power, {
         icon: faFire,
         title: 'Power',
         value: (e) => `${e.value}%`,
         iconColor: '#ff6f22',
         iconHighlighted: (e) => e.value > 0,
       }),
-      createCapability(cap.isPassive, {
+      createCapabilityInstance(cap.isPassive, {
         icon: faSnowflake,
         title: 'Passive',
         value: (e) => e.value ? 'Yes' : 'No',
@@ -531,7 +527,7 @@ export const registry: CapabilityUIRegistry = {
         value: cap.availableSources.length > 0 ? <SourceControl device={device} capability={cap} /> : '-',
         iconColor: '#04A7F4',
       },
-      createCapability(cap.volume, {
+      createCapabilityInstance(cap.volume, {
         icon: cap.isMuted.value ? faVolumeXmark : faVolumeHigh,
         title: 'Volume',
         value: <NumericControl deviceId={device.id} selectedValue={cap.volume.value ?? 0} min={0} max={20} increment={1} onClick={(value) => updateTelevision(device.id, { volume: value })} />,
@@ -548,14 +544,14 @@ export const registry: CapabilityUIRegistry = {
   MEDIA_PLAYER: {
     priority: 33,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.isPlaying, {
+      createCapabilityInstance(cap.isPlaying, {
         icon: faMusic,
         title: 'Music',
         value: (e) => e.value ? 'Playing' : 'Not playing',
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value,
       }),
-      createCapability(cap.volume, {
+      createCapabilityInstance(cap.volume, {
         icon: faVolumeHigh,
         title: 'Volume',
         value: (e) => `${e.value}%`,
@@ -566,51 +562,51 @@ export const registry: CapabilityUIRegistry = {
   HEAT_PUMP: {
     priority: 25,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.mode, {
+      createCapabilityInstance(cap.mode, {
         icon: faFire,
         title: 'Mode',
         value: (e) => `${e.value[0]}${e.value.slice(1).toLowerCase()}`,
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value !== 'STANDBY',
       }),
-      createCapability(cap.dayCoP, {
+      createCapabilityInstance(cap.dayCoP, {
         icon: faLeaf,
         title: "Today's CoP",
         value: (e) => e.value.toFixed(1),
       }),
-      createCapability(cap.dayPower, {
+      createCapabilityInstance(cap.dayPower, {
         icon: faBolt,
         title: "Today's Power",
         value: (e) => `${e.value.toFixed(1)} kWh`,
       }),
-      createCapability(cap.dayYield, {
+      createCapabilityInstance(cap.dayYield, {
         icon: faFire,
         title: "Today's Yield",
         value: (e) => `${e.value.toFixed(1)} kWh`,
       }),
-      createCapability(cap.outsideTemperature, {
+      createCapabilityInstance(cap.outsideTemperature, {
         icon: faTree,
         title: 'Outside Temperature',
         value: (e) => `${e.value.toFixed(1)}°C`,
       }),
-      createCapability(cap.dhwTemperature, {
+      createCapabilityInstance(cap.dhwTemperature, {
         icon: faFaucetDrip,
         title: 'Hot Water Temperature',
         value: (e) => `${e.value.toFixed(1)}°C`,
       }),
-      createCapability(cap.dhwBoost, {
+      createCapabilityInstance(cap.dhwBoost, {
         icon: faFaucetDrip,
         title: 'Hot Water Boost',
         value: (e) => e.value ? 'Boosting' : 'Idle',
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value,
       }),
-      createCapability(cap.dhwMaxChargeTime, {
+      createCapabilityInstance(cap.dhwMaxChargeTime, {
         icon: faFaucet,
         title: 'Hot Water Charge Time',
         value: (e) => `${e.value} min`,
       }),
-      createCapability(null, {
+      createCapabilityInstance(null, {
         icon: faCalendarCheck,
         title: 'Last Legionella Cycle',
         value: cap.lastLegionellaCycle
@@ -618,7 +614,7 @@ export const registry: CapabilityUIRegistry = {
           : 'Never',
         footer: cap.lastLegionellaCycle ? dayjs(cap.lastLegionellaCycle).fromNow() : undefined,
       }),
-      createCapability(null, {
+      createCapabilityInstance(null, {
         icon: faCalendarDay,
         title: 'Next Hot Water Run',
         value: cap.plannedDhwRun
@@ -628,17 +624,17 @@ export const registry: CapabilityUIRegistry = {
           ? `${cap.plannedDhwRun.reason.toLowerCase()} · to ${cap.plannedDhwRun.targetTemp}°C`
           : undefined,
       }),
-      createCapability(cap.actualFlowTemperature, {
+      createCapabilityInstance(cap.actualFlowTemperature, {
         icon: faThermometer4,
         title: 'Flow Temperature',
         value: (e) => `${e.value.toFixed(1)}°C`,
       }),
-      createCapability(cap.returnTemperature, {
+      createCapabilityInstance(cap.returnTemperature, {
         icon: faThermometer2,
         title: 'Return Temperature',
         value: (e) => `${e.value.toFixed(1)}°C`,
       }),
-      createCapability(cap.systemPressure, {
+      createCapabilityInstance(cap.systemPressure, {
         icon: faGauge,
         title: 'System Pressure',
         value: (e) => `${e.value.toFixed(1)} bar`,
@@ -710,7 +706,7 @@ export const registry: CapabilityUIRegistry = {
   LIGHT: {
     priority: 30,
     getCapabilityMetrics: (cap, device) => [
-      createCapability(cap.isOn, {
+      createCapabilityInstance(cap.isOn, {
         icon: faLightbulb,
         title: 'Status',
         value: (e) => e.value ? 'On' : 'Off',
@@ -721,7 +717,7 @@ export const registry: CapabilityUIRegistry = {
           updateDeviceCache(queryClient, device.id, data);
         },
       }),
-      createCapability(cap.brightness, {
+      createCapabilityInstance(cap.brightness, {
         icon: faCircleHalfStroke,
         title: 'Brightness',
         value: <NumericControl deviceId={device.id} selectedValue={cap.brightness.value ?? 100} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onClick={(value) => updateLight(device.id, { brightness: value })} />,
@@ -735,7 +731,7 @@ export const registry: CapabilityUIRegistry = {
   LOCK: {
     priority: 35,
     getCapabilityMetrics: (cap, device) => [
-      createCapability(cap.isLocked, {
+      createCapabilityInstance(cap.isLocked, {
         icon: (e) => e.value === false ? faDoorOpen : faDoorClosed,
         title: 'Lock',
         value: (e) => e.value ? 'Locked' : 'Unlocked',
@@ -752,7 +748,7 @@ export const registry: CapabilityUIRegistry = {
   SWITCH: {
     priority: 40,
     getCapabilityMetrics: (cap, device) => [
-      createCapability(cap.isOn, {
+      createCapabilityInstance(cap.isOn, {
         icon: (e) => e.value === true ? faToggleOn : faToggleOff,
         title: 'Switch',
         value: (e) => e.value ? 'On' : 'Off',
@@ -767,7 +763,7 @@ export const registry: CapabilityUIRegistry = {
   },
 
   APPLIANCE: {
-    priority: 105,
+    priority: 38,
     getCapabilityMetrics: (cap, device) => {
       let tabletsFooter: string | undefined;
 
@@ -776,8 +772,8 @@ export const registry: CapabilityUIRegistry = {
       }
 
       return [
-        createCapability(null, {
-          icon: faRotate,
+        createCapabilityInstance(null, {
+          icon: faJugDetergent,
           title: 'Runs / week',
           value: cap.runsPerWeek.toFixed(1),
           footer: '28-day average',
@@ -797,10 +793,10 @@ export const registry: CapabilityUIRegistry = {
   },
 
   DISHWASHER: {
-    priority: 104,
+    priority: 37,
     getCapabilityMetrics: (cap) => [
-      createCapability(null, {
-        icon: faCalendarCheck,
+      createCapabilityInstance(null, {
+        icon: faUtensils,
         title: 'Scheduled Start',
         value: cap.scheduledRun
           ? `${humanDate(dayjs(cap.scheduledRun.start))} at ${dayjs(cap.scheduledRun.start).format('HH:mm')}`
@@ -809,13 +805,13 @@ export const registry: CapabilityUIRegistry = {
         iconColor: '#04A7F4',
         iconHighlighted: cap.scheduledRun !== null,
       }),
-      createCapability(cap.isRinseAidLow, {
+      createCapabilityInstance(cap.isRinseAidLow, {
         icon: faBottleDroplet,
         title: 'Rinse Aid',
         value: (e) => e.value ? 'LOW' : 'OK',
         isIssue: (e) => e.value,
       }),
-      createCapability(cap.isSaltLow, {
+      createCapabilityInstance(cap.isSaltLow, {
         icon: faJar,
         title: 'Salt',
         value: (e) => e.value ? 'LOW' : 'OK',
@@ -825,21 +821,21 @@ export const registry: CapabilityUIRegistry = {
   },
 
   OVEN: {
-    priority: 103,
+    priority: 36,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.isOn, {
+      createCapabilityInstance(cap.isOn, {
         icon: faFireBurner,
         title: 'Oven',
         value: (e) => e.value ? 'On' : 'Off',
         iconColor: '#ff6f22',
         iconHighlighted: (e) => e.value,
       }),
-      createCapability(cap.targetTemperature, {
+      createCapabilityInstance(cap.targetTemperature, {
         icon: faThermometerQuarter,
         title: 'Target Temperature',
         value: (e) => cap.isOn.value ? `${e.value}°C` : 'Off',
       }),
-      createCapability(cap.currentTemperature, {
+      createCapabilityInstance(cap.currentTemperature, {
         icon: faThermometerFull,
         title: 'Current Temperature',
         value: (e) => `${e.value}°C`,
@@ -861,7 +857,7 @@ export const registry: CapabilityUIRegistry = {
       }
 
       return [
-        createCapability(null, {
+        createCapabilityInstance(null, {
           icon: faTrash,
           title: 'Next Collection',
           value: next.format('ddd D MMM'),
@@ -875,7 +871,7 @@ export const registry: CapabilityUIRegistry = {
   MOTION_SENSOR: {
     priority: 50,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.hasMotion, {
+      createCapabilityInstance(cap.hasMotion, {
         icon: faPersonWalking,
         title: 'Motion',
         value: (e) => e.value ? 'Motion detected' : 'No motion',
@@ -903,7 +899,7 @@ export const registry: CapabilityUIRegistry = {
     priority: 55,
     getCapabilityMetrics: (cap) => {
       const metrics: CapabilityMetric[] = [
-        createCapability(cap.isTriggered, {
+        createCapabilityInstance(cap.isTriggered, {
           icon: faBell,
           title: 'Status',
           value: (e) => e.value ? 'TRIGGERED' : 'OK',
@@ -918,7 +914,7 @@ export const registry: CapabilityUIRegistry = {
           ? 'still active'
           : `triggered for ${formatDuration(cap.lastTriggered.durationSeconds)}`;
 
-        metrics.push(createCapability(null, {
+        metrics.push(createCapabilityInstance(null, {
           icon: faBell,
           title: 'Last Triggered',
           value: `${humanDate(start)} at ${start.format('HH:mm')}`,
@@ -936,7 +932,7 @@ export const registry: CapabilityUIRegistry = {
   CONTACT_SENSOR: {
     priority: 55,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.isOpen, {
+      createCapabilityInstance(cap.isOpen, {
         icon: (e) => e.value ? faDoorOpen : faDoorClosed,
         title: 'Status',
         value: (e) => e.value ? 'Open' : 'Closed',
@@ -949,7 +945,7 @@ export const registry: CapabilityUIRegistry = {
   HUMIDITY_SENSOR: {
     priority: 60,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.humidity, {
+      createCapabilityInstance(cap.humidity, {
         icon: faDroplet,
         title: 'Humidity',
         value: (e) => `${e.value}%`,
@@ -960,7 +956,7 @@ export const registry: CapabilityUIRegistry = {
   TEMPERATURE_SENSOR: {
     priority: 65,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.currentTemperature, {
+      createCapabilityInstance(cap.currentTemperature, {
         icon: faThermometerQuarter,
         title: 'Current Temperature',
         value: (e) => `${e.value.toFixed(1)}°C`,
@@ -971,7 +967,7 @@ export const registry: CapabilityUIRegistry = {
   LIGHT_SENSOR: {
     priority: 70,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.illuminance, {
+      createCapabilityInstance(cap.illuminance, {
         icon: faLightbulb,
         title: 'Illuminance',
         value: (e) => `${e.value} lx`,
@@ -982,7 +978,7 @@ export const registry: CapabilityUIRegistry = {
   SPEAKER: {
     priority: 80,
     getCapabilityMetrics: () => [
-      createCapability(null, {
+      createCapabilityInstance(null, {
         icon: faVolumeHigh,
         title: 'Speaker',
         value: 'Connected',
@@ -995,21 +991,21 @@ export const registry: CapabilityUIRegistry = {
   BUTTON: {
     priority: 85,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.lastPressed, {
+      createCapabilityInstance(cap.lastPressed, {
         icon: faHandPointer,
         title: 'Last Pressed',
         value: (e) => e
           ? `${humanDate(dayjs(e.start))} at ${dayjs(e.start).format('HH:mm')}`
           : 'Never',
       }),
-      createCapability(null, {
+      createCapabilityInstance(null, {
         icon: faCalendarDay,
         title: "Today's Presses",
         value: cap.pressesToday.toString(),
         iconColor: '#04A7F4',
         iconHighlighted: cap.pressesToday > 0,
       }),
-      createCapability(null, {
+      createCapabilityInstance(null, {
         icon: faHashtag,
         title: 'Total Presses',
         value: cap.totalPresses.toString(),
@@ -1020,7 +1016,7 @@ export const registry: CapabilityUIRegistry = {
   BATTERY_LEVEL_INDICATOR: {
     priority: 90,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.batteryPercentage, {
+      createCapabilityInstance(cap.batteryPercentage, {
         icon: (e) => {
           if (e.value === null || e.value <= 25) return faBatteryEmpty;
           if (e.value > 75) return faBatteryFull;
@@ -1037,7 +1033,7 @@ export const registry: CapabilityUIRegistry = {
   BATTERY_LOW_INDICATOR: {
     priority: 91,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.isLow, {
+      createCapabilityInstance(cap.isLow, {
         icon: (e) => e.value === false ? faBatteryFull : faBatteryEmpty,
         title: 'Battery',
         value: (e) => e.value ? 'LOW' : 'OK',
@@ -1049,24 +1045,24 @@ export const registry: CapabilityUIRegistry = {
   ENERGY_MONITOR: {
     priority: 100,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.currentPower, {
+      createCapabilityInstance(cap.currentPower, {
         icon: faBolt,
         title: 'Current Power',
         value: (e) => `${Math.round(e.value).toLocaleString()} W`,
         iconColor: '#f1c40f',
         iconHighlighted: (e) => e.value > 0,
       }),
-      createCapability(cap.dayEnergy, {
+      createCapabilityInstance(cap.dayEnergy, {
         icon: faPlug,
         title: "Today's Energy",
         value: (e) => `${e.value.toFixed(2)} kWh`,
       }),
-      createCapability(cap.dayCost, {
+      createCapabilityInstance(cap.dayCost, {
         icon: faSterlingSign,
         title: "Today's Cost",
         value: (e) => `£${(e.value / 100).toFixed(2)}`,
       }),
-      createCapability(null, {
+      createCapabilityInstance(null, {
         icon: faSterlingSign,
         title: 'Avg Unit Price',
         value: v(cap.avgUnitPrice, (rate) => `${rate.toFixed(1)}p/kWh`),
@@ -1107,7 +1103,7 @@ export const registry: CapabilityUIRegistry = {
   ENERGY_COST: {
     priority: 101,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.standingCharge, {
+      createCapabilityInstance(cap.standingCharge, {
         icon: faSterlingSign,
         title: 'Standing Charge',
         value: (e) => `${e.value.toFixed(2)}p/day`,
@@ -1121,7 +1117,7 @@ export const registry: CapabilityUIRegistry = {
   CONNECTIVITY: {
     priority: 999,
     getCapabilityMetrics: (cap) => [
-      createCapability(cap.isConnected, {
+      createCapabilityInstance(cap.isConnected, {
         icon: faSignal,
         title: 'Connection',
         value: (e) => e.value ? 'Online' : 'Offline',

@@ -6,7 +6,7 @@ let mockBedroomLightFilter: (device: { name: string }) => boolean;
 const mockBlanket = {
   name: 'Blanket',
   isOn: false,
-  getSwitchCapability: () => ({
+  getCapabilityInstance: () => ({
     getIsOn: async () => mockBlanket.isOn,
     setIsOn: jest.fn(async (isOn: boolean) => {
       mockBlanket.isOn = isOn;
@@ -19,7 +19,7 @@ let mockIsSomeoneHome: boolean;
 
 const mockHeatPump = {
   name: 'Outdoor Unit',
-  getHeatPumpCapability: () => ({
+  getCapabilityInstance: () => ({
     getOutsideTemperatureEvent: async () => mockOutsideTemperature
   })
 };

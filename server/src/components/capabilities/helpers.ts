@@ -31,11 +31,8 @@ export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[]
     const metrics = (config.getCapabilityMetrics as any)(capability, device) as CapabilityMetric[];
 
     if (metrics.length > 0) {
-      // A device can expose several instances of one capability (e.g. one
-      // presence sensor reporting occupancy per zone). Qualify the titles so
-      // the resulting cards are distinguishable from each other.
-      const labelled = capability.instanceName
-        ? metrics.map((metric) => ({ ...metric, title: `${metric.title} · ${capability.instanceName}` }))
+      const labelled = capability.label
+        ? metrics.map((metric) => ({ ...metric, title: `${metric.title} · ${capability.label}` }))
         : metrics;
 
       capabilitiesWithMetrics.push({ priority: config.priority, metrics: labelled });
@@ -78,11 +75,11 @@ export function getDeviceGraphSections(device: RestDeviceResponse): GraphSection
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const capabilitySections = (config.getGraphSections as any)(capability) as GraphSectionConfig[];
 
-      sections.push(...capabilitySections.map((section) => capability.instanceId === null ? section : {
+      sections.push(...capabilitySections.map((section) => ({
         ...section,
-        instanceId: capability.instanceId,
-        title: capability.instanceName ? `${section.title} · ${capability.instanceName}` : section.title
-      }));
+        capabilityInstanceId: capability.capabilityInstanceId,
+        title: capability.label ? `${section.title} · ${capability.label}` : section.title
+      })));
     }
   }
 
@@ -164,6 +161,11 @@ export function getMetricButtonBackgroundColor(metric?: MetricColorInputs): stri
 }
 
 export function getIsConnected(device: RestDeviceResponse): boolean | null {
-  const conn = device.capabilities.find(c => c.type === 'CONNECTIVITY');
-  return conn ? conn.isConnected.value : null;
+  const connectivity = device.capabilities.filter((capability) => capability.type === 'CONNECTIVITY');
+
+  if (connectivity.some(({ isConnected }) => isConnected.value === true)) {
+    return true;
+  }
+
+  return connectivity.every(({ isConnected }) => isConnected.value === null) ? null : false;
 }

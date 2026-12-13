@@ -1,5 +1,5 @@
 import TuyaDevice from 'tuyapi';
-import { Device } from '../../models';
+import { ProviderDevice } from '../../models';
 import config from '../../config';
 import sleep from '../../helpers/sleep';
 import logger from '../../logger';
@@ -11,7 +11,7 @@ import { createBackgroundTransaction } from '../../helpers/newrelic';
 // toggles independently of the heater - that's the one being exposed here.
 const SWITCH_DPS = 10;
 
-function configFor(device: Device) {
+function configFor(device: ProviderDevice) {
   const entry = config.tuya.devices.find(e => e.id === device.providerId);
 
   if (!entry) {
@@ -21,7 +21,7 @@ function configFor(device: Device) {
   return entry;
 }
 
-async function withConnection<T>(device: Device, fn: (client: TuyaDevice) => Promise<T>): Promise<T> {
+async function withConnection<T>(device: ProviderDevice, fn: (client: TuyaDevice) => Promise<T>): Promise<T> {
   const entry = configFor(device);
   const client = new TuyaDevice({
     id: entry.id,
@@ -48,55 +48,50 @@ async function withConnection<T>(device: Device, fn: (client: TuyaDevice) => Pro
   }
 }
 
-Device.registerProvider('tuya', {
-  getCapabilities() {
+ProviderDevice.registerProvider('tuya', {
+  getCapabilityTypes() {
     return ['SWITCH', 'CONNECTIVITY'];
   },
 
   provideSwitchCapability() {
     return {
-      async setIsOn(device: Device, isOn: boolean) {
+      async setIsOn(device: ProviderDevice, isOn: boolean) {
         await withConnection(device, client => client.set({ dps: SWITCH_DPS, set: isOn }));
-        await device.getSwitchCapability().setIsOnState(isOn);
+        await device.getCapabilityInstance('SWITCH').setIsOnState(isOn);
       },
     };
   },
 
   async synchronize() {
     for (const entry of config.tuya.devices) {
-      let device = await Device.findByProviderId('tuya', entry.id);
+      const device = await ProviderDevice.findByProviderId('tuya', entry.id) ?? ProviderDevice.build({
+        provider: 'tuya',
+        providerId: entry.id,
+        manufacturer: 'Tuya',
+        model: 'Onyx Avanti',
+      });
 
-      if (device === null) {
-        device = Device.build({
-          provider: 'tuya',
-          providerId: entry.id,
-          name: entry.name,
-          manufacturer: 'Tuya',
-          model: 'Onyx Avanti',
-        });
-      }
-
-      await device.save();
+      await device.saveWithDevice(entry.name);
     }
   }
 });
 
 nowAndSetCron(createBackgroundTransaction('tuya:poll', async () => {
-  const devices = await Device.findByProvider('tuya');
+  const devices = await ProviderDevice.findByProvider('tuya');
 
   await Promise.all(devices.map(async device => {
     try {
       const isOn = await withConnection(device, client => client.get({ dps: SWITCH_DPS })) as boolean;
 
-      await device.getSwitchCapability().setIsOnState(isOn);
-      await device.getConnectivityCapability().setIsConnectedState(true);
+      await device.getCapabilityInstance('SWITCH').setIsOnState(isOn);
+      await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(true);
     } catch (e) {
       // A poll failure while the device is off/unreachable is expected, not
       // exceptional, so don't rethrow and crash the poll loop - but log it
       // so the actual connectivity failure reason is visible.
       logger.error(e, `Failed to poll tuya device ${device.providerId}`);
 
-      await device.getConnectivityCapability().setIsConnectedState(false);
+      await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false);
     }
   }));
 }), config.tuya.poll_cron);

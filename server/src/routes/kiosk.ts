@@ -110,7 +110,7 @@ function send(stream: express.Response, message: KioskEvent) {
 async function isWakeLightOn(): Promise<boolean> {
   const device = await Device.findByNameOrError(config.kiosk.wake_light_name);
 
-  return await device.getLightCapability().getIsOn();
+  return await device.getCapabilityInstance('LIGHT').getIsOn();
 }
 
 const isWakeLight = (device: Device) => device.name === config.kiosk.wake_light_name;

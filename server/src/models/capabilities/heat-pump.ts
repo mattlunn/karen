@@ -1,17 +1,14 @@
-import { HeatPumpBaseCapability } from './capabilities.gen';
-import { Device } from '..';
+import { HeatPumpBaseInstance } from './capabilities.gen';
 import { DHWPlannedWindow } from './index';
 
-export class HeatPumpCapability extends HeatPumpBaseCapability {
+export class HeatPumpInstance extends HeatPumpBaseInstance {
   getPlannedDHWWindow(): DHWPlannedWindow | null {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideHeatPumpCapability!()
-      .getPlannedDHWWindow(this.device);
+    return this.provider.provideHeatPumpCapability!()
+      .getPlannedDHWWindow(this.providerDevice);
   }
 
   getLegionellaCycles(since: Date, until: Date, limit?: number): Promise<Date[]> {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideHeatPumpCapability!()
-      .getLegionellaCycles(this.device, since, until, limit);
+    return this.provider.provideHeatPumpCapability!()
+      .getLegionellaCycles(this.providerDevice, since, until, limit);
   }
 }

@@ -13,7 +13,7 @@ router.put<Record<string, never>, DeviceApiResponse | ApiErrorResponse, LockUpda
     return;
   }
 
-  const lock = device.getLockCapability();
+  const lock = device.getCapabilityInstance('LOCK');
   if (!lock) {
     res.status(400).json({ error: 'Device does not have lock capability' });
     return;

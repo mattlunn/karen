@@ -1,8 +1,8 @@
 import dayjs from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log } from '../../models';
-import type { Capability } from '../../models/capabilities';
-import { cancelAllTimers, describeTemperature, describeTimers, findDevices, FoundDevices, preheatOven, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
+import type { CapabilityType } from '../../models/capabilities';
+import { cancelAllTimers, describeTemperature, describeTimers, findDevices, FoundDevices, getSatelliteId, preheatOven, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
 import { askClaude } from './claude';
 import { Intent, parseIntent } from './intents';
 
@@ -22,8 +22,8 @@ async function local(speech: string | Promise<string>): Promise<Answer> {
 type DeviceAction = (found: FoundDevices) => Promise<string>;
 
 // Tries each capability in order, and leaves the command to Claude if every one is missing a target.
-async function localOrClaude(satellite: Device, text: string, targets: string[], actions: Partial<Record<Capability, DeviceAction>>): Promise<Answer> {
-  for (const [capability, act] of Object.entries(actions) as [Capability, DeviceAction][]) {
+async function localOrClaude(satellite: Device, text: string, targets: string[], actions: Partial<Record<CapabilityType, DeviceAction>>): Promise<Answer> {
+  for (const [capability, act] of Object.entries(actions) as [CapabilityType, DeviceAction][]) {
     const found = await findDevices(satellite, capability, targets);
 
     if (found.missing.length === 0) {
@@ -78,7 +78,7 @@ async function answer(satellite: Device, text: string, intent: Intent | null): P
 export async function respondTo(satellite: Device, text: string): Promise<string> {
   const startedAt = dayjs();
   const intent = parseIntent(text);
-  const context = { satellite: satellite.providerId, text, localIntent: intent?.type ?? null };
+  const context = { satellite: getSatelliteId(satellite), text, localIntent: intent?.type ?? null };
 
   try {
     const { speech, ...details } = await answer(satellite, text, intent);

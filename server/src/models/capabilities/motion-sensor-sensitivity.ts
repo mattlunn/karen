@@ -1,10 +1,8 @@
-import { MotionSensorSensitivityBaseCapability } from './capabilities.gen';
-import { Device } from '..';
+import { MotionSensorSensitivityBaseInstance } from './capabilities.gen';
 
-export class MotionSensorSensitivityCapability extends MotionSensorSensitivityBaseCapability {
+export class MotionSensorSensitivityInstance extends MotionSensorSensitivityBaseInstance {
   getPendingSensitivity(): number | null {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideMotionSensorSensitivityCapability!()
-      .getPendingSensitivity(this.device);
+    return this.provider.provideMotionSensorSensitivityCapability!()
+      .getPendingSensitivity(this.providerDevice);
   }
 }

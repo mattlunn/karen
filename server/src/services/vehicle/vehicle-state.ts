@@ -1,6 +1,6 @@
 import type { BridgeVehicle } from './types';
-import { Device } from '../../models';
-import { ElectricVehicleCapability } from '../../models/capabilities';
+import { ProviderDevice } from '../../models';
+import { ElectricVehicleInstance } from '../../models/capabilities';
 import config from '../../config';
 import { distanceInMetres } from '../../helpers/geo';
 import { getPreconditioningMode } from './preconditioning';
@@ -10,26 +10,26 @@ const KM_TO_MILES = 0.621371;
 const HOME_RADIUS_METRES = 200;
 
 // Treated as home until the first location report says otherwise.
-export async function isAtHome(ev: ElectricVehicleCapability): Promise<boolean> {
+export async function isAtHome(ev: ElectricVehicleInstance): Promise<boolean> {
   const event = await ev.getIsAtHomeEvent();
 
   return event === null || !event.hasEnded();
 }
 
 // Charging elsewhere is on someone else's meter, so it isn't this house's load.
-async function updateCurrentPower(device: Device, now: Date, reportedAt: Date): Promise<void> {
-  const ev = device.getElectricVehicleCapability();
+async function updateCurrentPower(device: ProviderDevice, now: Date, reportedAt: Date): Promise<void> {
+  const ev = device.getCapabilityInstance('ELECTRIC_VEHICLE');
   const [isCharging, atHome] = await Promise.all([ev.getIsCharging(), isAtHome(ev)]);
 
-  await device.getEnergyMonitorCapability().setCurrentPowerState(
+  await device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(
     isCharging && atHome ? config.vehicle.charge_power_watts : 0,
     now,
     reportedAt
   );
 }
 
-export async function processVehicle(device: Device, vehicle: BridgeVehicle): Promise<void> {
-  const ev = device.getElectricVehicleCapability();
+export async function processVehicle(device: ProviderDevice, vehicle: BridgeVehicle): Promise<void> {
+  const ev = device.getCapabilityInstance('ELECTRIC_VEHICLE');
   const now = new Date();
   const reportedAt = vehicle.last_updated_at === null ? now : dayjs(vehicle.last_updated_at).toDate();
 

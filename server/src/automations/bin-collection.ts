@@ -14,7 +14,7 @@ export const parameters = z.object({
 export default function ({ reminderTime }: z.infer<typeof parameters>) {
   scheduleDaily(async () => {
     try {
-      const devices = await Device.findByCapability('BIN_COLLECTION');
+      const devices = await Device.findByCapabilityType('BIN_COLLECTION');
       const tomorrow = dayjs().add(1, 'day');
       const tomorrowStr = tomorrow.format('YYYY-MM-DD');
 
@@ -27,7 +27,7 @@ export default function ({ reminderTime }: z.infer<typeof parameters>) {
       const names = (bins: Device[]) => joinWithAnd(bins.map(bin => bin.name));
 
       for (const device of devices) {
-        const cap = device.getBinCollectionCapability();
+        const cap = device.getCapabilityInstance('BIN_COLLECTION');
         const next = cap.getNextCollectionDate();
 
         if (dayjs(next.date).isSame(tomorrow, 'day')) {

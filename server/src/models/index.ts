@@ -9,6 +9,8 @@ import tokenFactory from './token';
 import eventFactory, { Event } from './event';
 import recordingFactory, { Recording } from './recording';
 import deviceFactory, { Device } from './device';
+import providerDeviceFactory, { ProviderDevice } from './provider-device';
+import capabilityInstanceFactory, { CapabilityInstance, CapabilityInstancePlacement } from './capability-instance';
 import logFactory, { Log } from './log';
 import logger from '../logger';
 
@@ -28,7 +30,9 @@ const instance = new Sequelize(config.database.name, config.database.user, confi
 export const Token = tokenFactory(instance);
 
 export { Device } from './device';
-export type { CapabilityInstance } from './device';
+export { ProviderDevice } from './provider-device';
+export type { ProviderInstance, ProviderHandler } from './provider-device';
+export { CapabilityInstance, CapabilityInstancePlacement } from './capability-instance';
 export { Event, BooleanEvent, NumericEvent, StringEvent } from './event';
 export { Recording } from './recording';
 export { User } from './user';
@@ -39,6 +43,8 @@ export { Arming } from './arming';
 export { Log } from './log';
 
 deviceFactory(instance);
+providerDeviceFactory(instance);
+capabilityInstanceFactory(instance);
 eventFactory(instance);
 recordingFactory(instance);
 userFactory(instance);
@@ -50,8 +56,13 @@ logFactory(instance);
 
 Recording.belongsTo(Event);
 Stay.belongsTo(User);
-Device.hasMany(Event);
-Event.belongsTo(Device);
+ProviderDevice.hasMany(CapabilityInstance, { as: 'capabilityInstances', foreignKey: 'providerDeviceId' });
+CapabilityInstance.belongsTo(ProviderDevice, { as: 'providerDevice', foreignKey: 'providerDeviceId' });
+Device.belongsToMany(CapabilityInstance, { through: CapabilityInstancePlacement, as: 'capabilityInstances', foreignKey: 'deviceId', otherKey: 'capabilityInstanceId' });
+CapabilityInstance.belongsToMany(Device, { through: CapabilityInstancePlacement, as: 'devices', foreignKey: 'capabilityInstanceId', otherKey: 'deviceId' });
+CapabilityInstancePlacement.belongsTo(CapabilityInstance, { foreignKey: 'capabilityInstanceId' });
+CapabilityInstance.hasMany(Event, { foreignKey: 'capabilityInstanceId' });
+Event.belongsTo(CapabilityInstance, { foreignKey: 'capabilityInstanceId' });
 Room.hasMany(Device);
 AlarmActivation.belongsTo(Arming);
 Arming.hasMany(AlarmActivation, {
@@ -64,5 +75,14 @@ AlarmActivation.belongsTo(Device, {
 Log.belongsTo(User);
 Log.belongsToMany(Device, { through: 'log_devices', foreignKey: 'logId', otherKey: 'deviceId', timestamps: false });
 Device.belongsToMany(Log, { through: 'log_devices', foreignKey: 'deviceId', otherKey: 'logId', timestamps: false });
+
+Device.addScope('defaultScope', {
+  include: [{
+    model: CapabilityInstance,
+    as: 'capabilityInstances',
+    through: { attributes: [] },
+    include: [{ model: ProviderDevice, as: 'providerDevice', required: false }]
+  }]
+}, { override: true });
 
 export { Op } from 'sequelize';

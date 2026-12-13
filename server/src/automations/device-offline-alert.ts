@@ -31,11 +31,22 @@ const alertTimer = durableTimer('device-offline-alert', async (deviceName: strin
   });
 });
 
+// A device reached through several integrations is only offline once all of them have lost it.
+async function isOffline(device: Device): Promise<boolean> {
+  const states = await Promise.all(device.getCapabilityInstances('CONNECTIVITY').map((connectivity) => connectivity.getIsConnected()));
+
+  return !states.some(Boolean);
+}
+
 export default function ({ devices }: z.infer<typeof parameters>) {
   for (const { deviceName, delayMinutes, audience } of devices) {
     DeviceCapabilityEvents.onConnectivityIsConnectedEnd(
       device => device.name === deviceName,
       createBackgroundTransaction('automations:device-offline-alert:disconnected', async (event: BooleanEvent) => {
+        if (!await isOffline(await Device.findByNameOrError(deviceName))) {
+          return;
+        }
+
         const offlineSince = event.end!;
         const remainingDelay = Math.max(dayjs(offlineSince).add(delayMinutes, 'minute').diff(dayjs()), 0);
 
@@ -54,7 +65,7 @@ export default function ({ devices }: z.infer<typeof parameters>) {
           await Log.notify({
             severity: 'notice',
             audience,
-            devices: [await event.getDevice()],
+            devices: [await Device.findByNameOrError(deviceName)],
             message: `${deviceName} is back online as of ${dayjs(event.start).format('HH:mm')}.`
           });
         }

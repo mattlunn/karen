@@ -1,6 +1,6 @@
 import { Device } from '../../../models';
 import { TimeRangeSelector } from '../../../models/capabilities/helpers';
-import { EnergyMonitorCapability } from '../../../models/capabilities';
+import { EnergyMonitorInstance } from '../../../models/capabilities';
 import { Request, Response } from 'express';
 import {
   EnergyDeviceDailyBreakdownApiResponse,
@@ -26,22 +26,22 @@ import dayjs from '../../../dayjs';
 type MonitoredLoad = {
   device: Device;
   label: string;
-  energyMonitor: EnergyMonitorCapability;
+  energyMonitor: EnergyMonitorInstance;
 };
 
 function monitoredLoadsFor(device: Device): MonitoredLoad[] {
-  return device.getCapabilityInstances('ENERGY_MONITOR').map((instance) => ({
+  return device.getCapabilityInstances('ENERGY_MONITOR').map((energyMonitor) => ({
     device,
-    label: instance.name ?? device.name,
-    energyMonitor: device.getEnergyMonitorCapability(instance.id)
+    label: energyMonitor.providerInstanceName ?? device.name,
+    energyMonitor
   }));
 }
 
 // The one ENERGY_MONITOR device that also reports ENERGY_COST is the whole-house
 // smart meter; every other is an individually-metered load beneath it.
 async function splitMeterFromMonitored() {
-  const devices = await Device.findByCapability('ENERGY_MONITOR');
-  const meter = devices.find((device) => device.getCapabilities().includes('ENERGY_COST')) ?? null;
+  const devices = await Device.findByCapabilityType('ENERGY_MONITOR');
+  const meter = devices.find((device) => device.getCapabilityTypes().includes('ENERGY_COST')) ?? null;
 
   return { meter, monitored: devices.filter((device) => device !== meter).flatMap(monitoredLoadsFor) };
 }
@@ -70,11 +70,11 @@ export async function powerHandler(req: Request, res: Response) {
   const selector = selectorFromQuery(req);
 
   const [devices, [costDevice]] = await Promise.all([
-    Device.findByCapability('ENERGY_MONITOR'),
-    Device.findByCapability('ENERGY_COST')
+    Device.findByCapabilityType('ENERGY_MONITOR'),
+    Device.findByCapabilityType('ENERGY_COST')
   ]);
 
-  const energyCost = costDevice.getEnergyCostCapability();
+  const energyCost = costDevice.getCapabilityInstance('ENERGY_COST');
   const [powerSeries, unitRate, wholeDaysUnitRates] = await Promise.all([
     asyncMap(devices.flatMap(monitoredLoadsFor), async ({ label, energyMonitor }) => ({
       data: await mapNumericHistoryToResponse((hs) => energyMonitor.getCurrentPowerHistory(hs), selector),
@@ -97,7 +97,7 @@ type Bucketed = { label: string; deviceId: number | null; byDay: Map<string, num
 
 // Every LIGHT-capable device collapses into a single "Lights" entry, listed first.
 async function bucketByEntity(
-  bucketFor: (energyMonitor: EnergyMonitorCapability) => Promise<Map<string, number>>,
+  bucketFor: (energyMonitor: EnergyMonitorInstance) => Promise<Map<string, number>>,
   monitored: MonitoredLoad[]
 ): Promise<Bucketed[]> {
   const buckets = await asyncMap(monitored, ({ energyMonitor }) => bucketFor(energyMonitor));
@@ -106,7 +106,7 @@ async function bucketByEntity(
   const named: Bucketed[] = [];
 
   monitored.forEach(({ device, label }, i) => {
-    if (device.getCapabilities().includes('LIGHT')) {
+    if (device.getCapabilityTypes().includes('LIGHT')) {
       lights.push(buckets[i]);
     } else {
       named.push({ label, deviceId: device.id, byDay: buckets[i] });
@@ -131,7 +131,7 @@ async function dailyBreakdownSeries(
   selector: TimeRangeSelector,
   meter: Device | null,
   monitored: MonitoredLoad[],
-  valueFor: (energyMonitor: EnergyMonitorCapability) => Promise<Map<string, number>>
+  valueFor: (energyMonitor: EnergyMonitorInstance) => Promise<Map<string, number>>
 ): Promise<HistoryLineApiResponse[]> {
   const days = daysInRange(selector.since, selector.until);
   const since = selector.since.toISOString();
@@ -146,7 +146,7 @@ async function dailyBreakdownSeries(
   const series = byEntity.map(({ label, byDay }) => toSeries(label, byDay));
 
   if (meter) {
-    const meterByDay = await valueFor(meter.getEnergyMonitorCapability());
+    const meterByDay = await valueFor(meter.getCapabilityInstance('ENERGY_MONITOR'));
     const monitoredByDay = mergeSum(byEntity.map((entity) => entity.byDay));
 
     series.push({
@@ -163,7 +163,7 @@ export async function deviceCostDailyHandler(req: Request, res: Response) {
   const selector = selectorFromQuery(req);
   const { meter, monitored } = await splitMeterFromMonitored();
 
-  const costFor = (energyMonitor: EnergyMonitorCapability) =>
+  const costFor = (energyMonitor: EnergyMonitorInstance) =>
     mapNumericHistoryToResponse((hs) => energyMonitor.getDayCostHistory(hs), selector, (v) => v / 100)
       .then(bucketByDay);
 
@@ -176,7 +176,7 @@ export async function deviceEnergyDailyHandler(req: Request, res: Response) {
   const selector = selectorFromQuery(req);
   const { meter, monitored } = await splitMeterFromMonitored();
 
-  const energyFor = (energyMonitor: EnergyMonitorCapability) =>
+  const energyFor = (energyMonitor: EnergyMonitorInstance) =>
     mapNumericHistoryToResponse((hs) => energyMonitor.getDayEnergyHistory(hs), selector).then(bucketByDay);
 
   const series = await dailyBreakdownSeries(selector, meter, monitored, energyFor);
@@ -192,9 +192,9 @@ export async function deviceUnitRateDailyHandler(req: Request, res: Response) {
   const since = selector.since.toISOString();
   const until = selector.until.toISOString();
 
-  const costFor = (energyMonitor: EnergyMonitorCapability) =>
+  const costFor = (energyMonitor: EnergyMonitorInstance) =>
     mapNumericHistoryToResponse((hs) => energyMonitor.getDayCostHistory(hs), selector).then(bucketByDay);
-  const energyFor = (energyMonitor: EnergyMonitorCapability) =>
+  const energyFor = (energyMonitor: EnergyMonitorInstance) =>
     mapNumericHistoryToResponse((hs) => energyMonitor.getDayEnergyHistory(hs), selector).then(bucketByDay);
 
   const [costByEntity, energyByEntity] = await Promise.all([
@@ -215,8 +215,8 @@ export async function deviceUnitRateDailyHandler(req: Request, res: Response) {
 
   if (meter) {
     const [meterCost, meterEnergy] = await Promise.all([
-      costFor(meter.getEnergyMonitorCapability()),
-      energyFor(meter.getEnergyMonitorCapability())
+      costFor(meter.getCapabilityInstance('ENERGY_MONITOR')),
+      energyFor(meter.getCapabilityInstance('ENERGY_MONITOR'))
     ]);
 
     lines.push({
@@ -251,9 +251,9 @@ export async function deviceSummaryHandler(req: Request, res: Response) {
   const selector = { since: CURRENT_TARIFF_START, until: now };
   const { meter, monitored } = await splitMeterFromMonitored();
 
-  const costFor = (energyMonitor: EnergyMonitorCapability) =>
+  const costFor = (energyMonitor: EnergyMonitorInstance) =>
     mapNumericHistoryToResponse((hs) => energyMonitor.getDayCostHistory(hs), selector).then(bucketByDay);
-  const energyFor = (energyMonitor: EnergyMonitorCapability) =>
+  const energyFor = (energyMonitor: EnergyMonitorInstance) =>
     mapNumericHistoryToResponse((hs) => energyMonitor.getDayEnergyHistory(hs), selector).then(bucketByDay);
 
   const [costByEntity, energyByEntity] = await Promise.all([
@@ -279,8 +279,8 @@ export async function deviceSummaryHandler(req: Request, res: Response) {
 
   if (meter) {
     const [meterCost, meterEnergy] = await Promise.all([
-      costFor(meter.getEnergyMonitorCapability()),
-      energyFor(meter.getEnergyMonitorCapability())
+      costFor(meter.getCapabilityInstance('ENERGY_MONITOR')),
+      energyFor(meter.getCapabilityInstance('ENERGY_MONITOR'))
     ]);
 
     const monitoredCost = mergeSum(costByEntity.map((entity) => entity.byDay));

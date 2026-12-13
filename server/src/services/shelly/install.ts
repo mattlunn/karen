@@ -1,21 +1,15 @@
-import { Device } from '../../models';
+import { ProviderDevice } from '../../models';
 import config from '../../config';
 import DeviceClient from './client/device';
 import Gen2PlusDeviceClient from './client/gen2plus-device';
 
-export async function installWifiDevice(ip: string, name: string, roomId: number): Promise<Device> {
+export async function installWifiDevice(ip: string, name: string, roomId: number): Promise<ProviderDevice> {
   const client = await DeviceClient.for(ip, config.shelly.user, config.shelly.password);
   const model = await client.getModel();
   const mqttId = await client.getMqttId();
 
-  let device = await Device.findByProviderId('shelly', mqttId);
+  const device = await ProviderDevice.findByProviderId('shelly', mqttId) ?? ProviderDevice.build({ provider: 'shelly', providerId: mqttId });
 
-  if (!device) {
-    device = Device.build({ provider: 'shelly', providerId: mqttId });
-  }
-
-  device.name = name;
-  device.roomId = roomId;
   device.manufacturer = 'Shelly';
   device.model = model;
 
@@ -44,7 +38,7 @@ export async function installWifiDevice(ip: string, name: string, roomId: number
   }
 
   await client.reboot();
-  await device.save();
+  await device.saveWithDevice(name, roomId);
 
   return device;
 }
@@ -52,7 +46,7 @@ export async function installWifiDevice(ip: string, name: string, roomId: number
 // Onboards a BLU (Bluetooth) sensor that's already been paired locally (not just cloud relay)
 // to a gateway device, e.g. via the Shelly app's Bluetooth settings for that gateway. `ip` is
 // the gateway's own IP; `mac` is the sensor's BLE MAC.
-export async function installBluSensor(ip: string, mac: string, name: string, roomId: number, model: 'SBDW-002C' | 'SBBT-104CUS'): Promise<Device> {
+export async function installBluSensor(ip: string, mac: string, name: string, roomId: number, model: 'SBDW-002C' | 'SBBT-104CUS'): Promise<ProviderDevice> {
   const client = await DeviceClient.for(ip, config.shelly.user, config.shelly.password);
 
   if (!(client instanceof Gen2PlusDeviceClient)) {
@@ -72,21 +66,15 @@ export async function installBluSensor(ip: string, mac: string, name: string, ro
     await client.enableMqttRpcNotifications();
   }
 
-  let device = await Device.findByProviderId('shelly', mac);
+  const device = await ProviderDevice.findByProviderId('shelly', mac) ?? ProviderDevice.build({ provider: 'shelly', providerId: mac });
 
-  if (!device) {
-    device = Device.build({ provider: 'shelly', providerId: mac });
-  }
-
-  device.name = name;
-  device.roomId = roomId;
   device.manufacturer = 'Shelly';
   device.model = model;
   device.meta.gatewayProviderId = gatewayProviderId;
   device.meta.bthomeDeviceId = bthomeDevice.id;
   device.meta.sensors = bthomeDevice.sensors;
 
-  await device.save();
+  await device.saveWithDevice(name, roomId);
 
   return device;
 }
@@ -94,10 +82,11 @@ export async function installBluSensor(ip: string, mac: string, name: string, ro
 // Shelly Plus Plug UK is a generic relay with no way to tell from the hardware alone
 // whether it's wired to a light or something else, so this is asked of a human at
 // install time and stored rather than inferred.
-export async function installCapabilityType(device: Device, capabilityType: 'light' | 'switch'): Promise<Device> {
+export async function installCapabilityType(device: ProviderDevice, capabilityType: 'light' | 'switch'): Promise<ProviderDevice> {
   device.meta.capabilityType = capabilityType;
 
   await device.save();
+  await device.createDeclaredCapabilities();
 
   return device;
 }
@@ -106,7 +95,7 @@ export async function installCapabilityType(device: Device, capabilityType: 'lig
 // installWifiDevice. The clamps measure separate appliances but are one device with one
 // MQTT connection, so they're stored as instances of its ENERGY_MONITOR capability rather
 // than as devices of their own.
-export async function installEnergyMeterChannels(ip: string): Promise<Device> {
+export async function installEnergyMeterChannels(ip: string): Promise<ProviderDevice> {
   const client = await DeviceClient.for(ip, config.shelly.user, config.shelly.password);
 
   if (!(client instanceof Gen2PlusDeviceClient)) {
@@ -114,7 +103,7 @@ export async function installEnergyMeterChannels(ip: string): Promise<Device> {
   }
 
   const mqttId = await client.getMqttId();
-  const device = await Device.findByProviderId('shelly', mqttId);
+  const device = await ProviderDevice.findByProviderId('shelly', mqttId);
 
   if (!device) {
     throw new Error(`No device found for ${mqttId}. Install it via the WiFi/MQTT flow first.`);
@@ -135,6 +124,7 @@ export async function installEnergyMeterChannels(ip: string): Promise<Device> {
   device.meta.channels = channels;
 
   await device.save();
+  await device.createDeclaredCapabilities();
 
   return device;
 }
@@ -144,7 +134,7 @@ export async function installEnergyMeterChannels(ip: string): Promise<Device> {
 // hardware, so they're stored as instances of this device's MOTION_SENSOR capability rather
 // than as child devices. Read straight off the device's own config rather than asking a human
 // to know/type the zone ids and names set up in the Shelly app.
-export async function installPresenceZones(ip: string): Promise<Device> {
+export async function installPresenceZones(ip: string): Promise<ProviderDevice> {
   const client = await DeviceClient.for(ip, config.shelly.user, config.shelly.password);
 
   if (!(client instanceof Gen2PlusDeviceClient)) {
@@ -152,7 +142,7 @@ export async function installPresenceZones(ip: string): Promise<Device> {
   }
 
   const mqttId = await client.getMqttId();
-  const device = await Device.findByProviderId('shelly', mqttId);
+  const device = await ProviderDevice.findByProviderId('shelly', mqttId);
 
   if (!device) {
     throw new Error(`No device found for ${mqttId}. Install it via the WiFi/MQTT flow first.`);
@@ -167,6 +157,7 @@ export async function installPresenceZones(ip: string): Promise<Device> {
   device.meta.zones = zones;
 
   await device.save();
+  await device.createDeclaredCapabilities();
 
   return device;
 }

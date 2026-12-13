@@ -30,10 +30,10 @@ export default function ({ switchNames, morningStart, morningEnd, eveningStart, 
       const device = await Device.findByName(switchName);
 
       if (device) {
-        const isOn = await device.getLightCapability().getIsOn();
+        const isOn = await device.getCapabilityInstance('LIGHT').getIsOn();
 
         if (isOn !== onStatus) {
-          await device.getLightCapability().setIsOn(onStatus);
+          await device.getCapabilityInstance('LIGHT').setIsOn(onStatus);
         }
       } else {
         logger.error(`Christmas Lights Automation: Could not find device with name ${switchName}`);
@@ -46,7 +46,7 @@ export default function ({ switchNames, morningStart, morningEnd, eveningStart, 
     const device = await event.getDevice();
 
     // Cameras see passers-by, so their motion doesn't mean anyone is up.
-    if (isWithinTime(morningStart, morningEnd, event.start) && !device.getCapabilities().includes('CAMERA')) {
+    if (isWithinTime(morningStart, morningEnd, event.start) && !device.getCapabilityTypes().includes('CAMERA')) {
       await setDevicesOnStatus(true);
     }
   }));

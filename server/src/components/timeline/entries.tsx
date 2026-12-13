@@ -82,7 +82,7 @@ export function mapEventToTimelineItem(event: DeviceTimelineEventApiResponse | H
 
       return {
         icon: faPersonWalking,
-        title: event.instanceName ? `Motion detected (${event.instanceName})` : 'Motion detected',
+        title: event.label ? `Motion detected (${event.label})` : 'Motion detected',
         timestamp: event.timestamp,
         renderControls: recordingId !== null ? ({ togglePanel }) => [
           viewLink(togglePanel),
@@ -94,15 +94,15 @@ export function mapEventToTimelineItem(event: DeviceTimelineEventApiResponse | H
       };
     }
     case 'motion-end':
-      return { icon: faPersonWalking, title: event.instanceName ? `Motion ended (${event.instanceName})` : 'Motion ended', timestamp: event.timestamp };
+      return { icon: faPersonWalking, title: event.label ? `Motion ended (${event.label})` : 'Motion ended', timestamp: event.timestamp };
     case 'heatpump-mode':
       return { icon: faFireBurner, title: `Mode changed to ${event.value}`, timestamp: event.timestamp };
     case 'button-press':
       return { icon: faHandPointer, title: 'Button pressed', timestamp: event.timestamp };
     case 'connectivity-online':
-      return { icon: faSignal, title: 'Device came online', timestamp: event.timestamp, iconColor: '#33aa33' };
+      return { icon: faSignal, title: event.label ? `Device came online (${event.label})` : 'Device came online', timestamp: event.timestamp, iconColor: '#33aa33' };
     case 'connectivity-offline':
-      return { icon: faSignal, title: 'Device went offline', timestamp: event.timestamp, iconColor: '#cc3333' };
+      return { icon: faSignal, title: event.label ? `Device went offline (${event.label})` : 'Device went offline', timestamp: event.timestamp, iconColor: '#cc3333' };
     case 'contact-opened':
       return {
         icon: faDoorOpen,
@@ -206,9 +206,9 @@ export function mapTimelineEventToEntry(event: TimelineEventApiResponse): Filter
 
   return {
     kind: kindOf(event),
-    // Each instance of a multi-instance device (e.g. one zone of a presence sensor) is filtered on its own.
-    devices: event.devices.map((device) => 'capability' in event && event.instanceId !== null
-      ? { key: `${device.id}:${event.instanceId}`, name: `${device.name} · ${event.instanceName ?? event.instanceId}` }
+    // Each of several same-type capabilities on a device (e.g. one zone of a presence sensor) is filtered on its own.
+    devices: event.devices.map((device) => 'capability' in event && event.label !== null
+      ? { key: `${device.id}:${event.capabilityInstanceId}`, name: `${device.name} · ${event.label}` }
       : { key: `device:${device.id}`, name: device.name }),
     item: { ...mapEventToTimelineItem(event), source },
   };

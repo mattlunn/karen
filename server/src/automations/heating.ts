@@ -11,12 +11,12 @@ export const parameters = z.object({
 
 export default function ({ heatingSwitchName, temperatureDeltaSwitchOnThreshold }: z.infer<typeof parameters>) {
   async function evaluateTurnOn(triggeringDevice: Device) {
-    if (await triggeringDevice.getThermostatCapability().getIsPassive()) {
+    if (await triggeringDevice.getCapabilityInstance('THERMOSTAT').getIsPassive()) {
       return;
     }
 
-    const target = await triggeringDevice.getThermostatCapability().getTargetTemperature();
-    const current = await triggeringDevice.getThermostatCapability().getCurrentTemperature();
+    const target = await triggeringDevice.getCapabilityInstance('THERMOSTAT').getTargetTemperature();
+    const current = await triggeringDevice.getCapabilityInstance('TEMPERATURE_SENSOR').getCurrentTemperature();
     const delta = target - current;
 
     if (delta <= temperatureDeltaSwitchOnThreshold) {
@@ -25,11 +25,11 @@ export default function ({ heatingSwitchName, temperatureDeltaSwitchOnThreshold 
 
     const heatingDevice = await Device.findByNameOrError(heatingSwitchName);
 
-    if (await heatingDevice.getSwitchCapability().getIsOn()) {
+    if (await heatingDevice.getCapabilityInstance('SWITCH').getIsOn()) {
       return;
     }
 
-    await heatingDevice.getSwitchCapability().setIsOn(true);
+    await heatingDevice.getCapabilityInstance('SWITCH').setIsOn(true);
 
     await Log.notify({
       severity: 'info',
@@ -41,16 +41,16 @@ export default function ({ heatingSwitchName, temperatureDeltaSwitchOnThreshold 
   async function evaluateTurnOff() {
     const heatingDevice = await Device.findByNameOrError(heatingSwitchName);
 
-    if (!await heatingDevice.getSwitchCapability().getIsOn()) {
+    if (!await heatingDevice.getCapabilityInstance('SWITCH').getIsOn()) {
       return;
     }
 
     const [thermostats, heatPumps] = await Promise.all([
-      Device.findByCapability('THERMOSTAT'),
-      Device.findByCapability('HEAT_PUMP')
+      Device.findByCapabilityType('THERMOSTAT'),
+      Device.findByCapabilityType('HEAT_PUMP')
     ]);
 
-    const compressorModulation = await heatPumps[0].getHeatPumpCapability().getCompressorModulation();
+    const compressorModulation = await heatPumps[0].getCapabilityInstance('HEAT_PUMP').getCompressorModulation();
 
     if (compressorModulation !== 0) {
       return;
@@ -58,15 +58,15 @@ export default function ({ heatingSwitchName, temperatureDeltaSwitchOnThreshold 
 
     const nonPassivePowers = await asyncFilterAndMap(
       thermostats,
-      async t => !await t.getThermostatCapability().getIsPassive(),
-      t => t.getThermostatCapability().getPower()
+      async t => !await t.getCapabilityInstance('THERMOSTAT').getIsPassive(),
+      t => t.getCapabilityInstance('THERMOSTAT').getPower()
     );
 
     if (!nonPassivePowers.every(p => p === 0)) {
       return;
     }
 
-    await heatingDevice.getSwitchCapability().setIsOn(false);
+    await heatingDevice.getCapabilityInstance('SWITCH').setIsOn(false);
 
     await Log.notify({
       severity: 'info',
@@ -75,7 +75,7 @@ export default function ({ heatingSwitchName, temperatureDeltaSwitchOnThreshold 
     });
   }
 
-  DeviceCapabilityEvents.onThermostatCurrentTemperatureChanged(createBackgroundTransaction('automations:heating:thermostat-current-temperature-changed', async (event) => {
+  DeviceCapabilityEvents.onTemperatureSensorCurrentTemperatureChanged((device) => device.getCapabilityTypes().includes('THERMOSTAT'), createBackgroundTransaction('automations:heating:thermostat-current-temperature-changed', async (event) => {
     await evaluateTurnOn(await event.getDevice());
   }));
 

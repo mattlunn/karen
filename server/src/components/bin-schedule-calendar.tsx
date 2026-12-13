@@ -4,10 +4,10 @@ import type { ScheduleEventData } from '@mantine/schedule';
 import type { CapabilityApiResponse } from '../api/types';
 import dayjs from '../dayjs';
 
-type BinCollectionCapability = Extract<CapabilityApiResponse, { type: 'BIN_COLLECTION' }>;
+type BinCollectionInstance = Extract<CapabilityApiResponse, { type: 'BIN_COLLECTION' }>;
 
 interface BinScheduleCalendarProps {
-  bins: Array<{ name: string; capability: BinCollectionCapability }>;
+  bins: Array<{ name: string; capability: BinCollectionInstance }>;
 }
 
 export default function BinScheduleCalendar({ bins }: BinScheduleCalendarProps) {

@@ -13,7 +13,7 @@ router.put<Record<string, never>, DeviceApiResponse | ApiErrorResponse, MotionSe
     return;
   }
 
-  const motionSensor = device.getMotionSensorSensitivityCapability();
+  const motionSensor = device.getCapabilityInstance('MOTION_SENSOR_SENSITIVITY');
 
   if (!motionSensor) {
     res.status(400).json({ error: 'Device does not have motion sensor sensitivity capability' });

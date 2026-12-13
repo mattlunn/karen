@@ -15,11 +15,11 @@ function reading(lastReported: string, isComputed: boolean): NumericStateApiResp
 }
 
 function motionSensor(lastReported: string): CapabilityApiResponse {
-  return { type: 'MOTION_SENSOR', hasMotion: state(false, lastReported), instanceId: null, instanceName: null };
+  return { type: 'MOTION_SENSOR', hasMotion: state(false, lastReported), capabilityInstanceId: 1, providerDeviceId: 1, label: null };
 }
 
 function connectivity(isConnected: boolean, lastReported: string): CapabilityApiResponse {
-  return { type: 'CONNECTIVITY', isConnected: state(isConnected, lastReported), instanceId: null, instanceName: null };
+  return { type: 'CONNECTIVITY', isConnected: state(isConnected, lastReported), capabilityInstanceId: 1, providerDeviceId: 1, label: null };
 }
 
 function energyMonitor(currentPowerLastReported: string, dayTotalsLastReported: string): CapabilityApiResponse {
@@ -30,8 +30,9 @@ function energyMonitor(currentPowerLastReported: string, dayTotalsLastReported: 
     dayCost: reading(dayTotalsLastReported, true),
     avgUnitPrice: null,
     avgUnitPriceSince: dayTotalsLastReported,
-    instanceId: null,
-    instanceName: null
+    capabilityInstanceId: 1,
+    providerDeviceId: 1,
+    label: null
   };
 }
 

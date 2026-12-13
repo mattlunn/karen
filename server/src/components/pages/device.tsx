@@ -7,7 +7,7 @@ import type { CapabilityApiResponse } from '../../api/types';
 import { DateRangeProvider, DateRangeSelector } from '../date-range';
 import { GraphSection } from '../capability-graphs/graph-section';
 import { DeviceTimeline } from '../device-timeline';
-import { Box, Grid, Paper, SimpleGrid, Title } from '@mantine/core';
+import { Box, Grid, Paper, SimpleGrid, Stack, Title } from '@mantine/core';
 import PageLoader from '../page-loader';
 import { StatusItem } from '../status-item';
 import dayjs from '../../dayjs';
@@ -47,20 +47,28 @@ export default function Device() {
             </MetricDisplayProvider>
           </Grid.Col>
           <Grid.Col span={{ base: 12, sm: 4 }}>
-            <Paper className={styles.info} withBorder p="md" radius="md">
-              <dl>
-                <dt>Manufacturer</dt>
-                <dd>{device.manufacturer}</dd>
-                <dt>Model</dt>
-                <dd>{device.model}</dd>
-                <dt>Provider</dt>
-                <dd>{device.provider}</dd>
-                <dt>Provider Identifier</dt>
-                <dd>{device.providerId}</dd>
-                <dt>Last Seen</dt>
-                <dd>{`${lastSeen.format('HH:mm')} ${humanDate(lastSeen)}`}</dd>
-              </dl>
-            </Paper>
+            <Stack gap="md">
+              <Paper className={styles.info} withBorder p="md" radius="md">
+                <dl>
+                  <dt>Last Seen</dt>
+                  <dd>{`${lastSeen.format('HH:mm')} ${humanDate(lastSeen)}`}</dd>
+                </dl>
+              </Paper>
+              {device.providerDevices.map((providerDevice) => (
+                <Paper key={providerDevice.id} className={styles.info} withBorder p="md" radius="md">
+                  <dl>
+                    <dt>Manufacturer</dt>
+                    <dd>{providerDevice.manufacturer}</dd>
+                    <dt>Model</dt>
+                    <dd>{providerDevice.model}</dd>
+                    <dt>Provider</dt>
+                    <dd>{providerDevice.provider}</dd>
+                    <dt>Provider Identifier</dt>
+                    <dd>{providerDevice.providerId}</dd>
+                  </dl>
+                </Paper>
+              ))}
+            </Stack>
           </Grid.Col>
         </Grid>
 

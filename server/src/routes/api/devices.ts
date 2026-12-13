@@ -1,20 +1,44 @@
 import express from 'express';
-import { Device, Room } from '../../models';
+import { CapabilityInstance, Device, ProviderDevice, Room } from '../../models';
 import {
   RestDeviceResponse,
   BrokenDeviceResponse,
   HomeRoom,
-  DevicesApiResponse
+  DevicesApiResponse,
+  UnplacedCapabilityInstanceApiResponse
 } from '../../api/types';
-import { mapDeviceToResponse } from './device-helpers';
+import { mapDeviceToResponse, mapProviderDeviceToResponse } from './device-helpers';
 import logger from '../../logger';
 
 const router = express.Router();
 
+function getUnplacedCapabilityInstances(devices: Device[], providerDevices: ProviderDevice[]): UnplacedCapabilityInstanceApiResponse[] {
+  const placedCapabilityInstanceIds = new Set(devices.flatMap((device) => (device.capabilityInstances ?? []).map(({ id }) => id)));
+
+  return providerDevices.filter(({ provider }) => ProviderDevice.isProviderRegistered(provider)).flatMap((providerDevice) => {
+    try {
+      return (providerDevice.capabilityInstances ?? [])
+        .filter(({ id, type, providerInstanceId }) => !placedCapabilityInstanceIds.has(id) && providerDevice.declaresCapabilityInstance(type, providerInstanceId))
+        .map(({ id, type, providerInstanceId }) => ({
+          capabilityInstanceId: id,
+          type,
+          providerInstanceId,
+          providerInstanceName: providerDevice.getCapabilityInstance(type, providerInstanceId).providerInstanceName,
+          providerDevice: mapProviderDeviceToResponse(providerDevice)
+        }));
+    } catch (e) {
+      logger.error(e, `Failed to list the capabilities of ${providerDevice.provider} ${providerDevice.providerId}`);
+
+      return [];
+    }
+  });
+}
+
 router.get<Record<string, never>, DevicesApiResponse>('/', async (req, res) => {
-  const [allDevices, allRooms] = await Promise.all([
+  const [allDevices, allRooms, allProviderDevices] = await Promise.all([
     Device.findAll(),
-    Room.findAll()
+    Room.findAll(),
+    ProviderDevice.findAll({ include: [{ model: CapabilityInstance, as: 'capabilityInstances' }] })
   ]);
 
   const devices: RestDeviceResponse[] = [];
@@ -33,13 +57,14 @@ router.get<Record<string, never>, DevicesApiResponse>('/', async (req, res) => {
       return mapDeviceToResponse(device).then((device) => {
         devices.push(device);
       }).catch((e) => {
-        logger.error(e, `Failed to map ${device.provider} device with ID ${device.id} (${device.name})`);
+        const providerDevices = new Map((device.capabilityInstances ?? []).flatMap(({ providerDevice }) => providerDevice ? [[providerDevice.id, providerDevice]] : []));
+
+        logger.error(e, `Failed to map device with ID ${device.id} (${device.name})`);
 
         brokenDevices.push({
           id: device.id,
           name: device.name,
-          provider: device.provider,
-          providerId: device.providerId
+          providerDevices: [...providerDevices.values()].map(mapProviderDeviceToResponse)
         });
       });
     })
@@ -48,7 +73,8 @@ router.get<Record<string, never>, DevicesApiResponse>('/', async (req, res) => {
   res.json({
     rooms,
     devices,
-    brokenDevices
+    brokenDevices,
+    unplacedCapabilityInstances: getUnplacedCapabilityInstances(allDevices, allProviderDevices)
   });
 });
 

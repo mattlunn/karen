@@ -1,15 +1,15 @@
 import dayjs from '../../dayjs';
 import config from '../../config';
-import { ElectricVehicleCapability } from '../../models/capabilities';
+import { ElectricVehicleInstance } from '../../models/capabilities';
 import { filterClampAndSortHistory } from '../../helpers/history';
-import { Device } from '../../models';
+import { ProviderDevice } from '../../models';
 import logger from '../../logger';
 
 /**
  * Calculate monthly mileage from odometer readings
  */
 export async function calculateMonthlyMileage(
-  capability: ElectricVehicleCapability,
+  capability: ElectricVehicleInstance,
   startOfMonth: Date,
   endOfMonth: Date
 ): Promise<number> {
@@ -38,7 +38,7 @@ export async function calculateMonthlyMileage(
  * to kWh via the known battery capacity.
  */
 export async function calculateMonthlyEnergyConsumedKwh(
-  capability: ElectricVehicleCapability,
+  capability: ElectricVehicleInstance,
   startOfMonth: Date,
   endOfMonth: Date
 ): Promise<number> {
@@ -66,7 +66,7 @@ export async function calculateMonthlyEnergyConsumedKwh(
  * Store monthly mileage and efficiency for a given month
  */
 export async function storeMonthlyAggregates(
-  capability: ElectricVehicleCapability,
+  capability: ElectricVehicleInstance,
   startOfMonth: Date,
   endOfMonth: Date,
   now: Date
@@ -81,7 +81,7 @@ export async function storeMonthlyAggregates(
   logger.info(`Monthly mileage for ${dayjs(startOfMonth).format('YYYY-MM')}: ${miles.toFixed(1)} mi, ${efficiency.toFixed(2)} mi/kWh`);
 }
 
-export async function ensureHistoricalMonthly(device: Device, capability: ElectricVehicleCapability): Promise<void> {
+export async function ensureHistoricalMonthly(device: ProviderDevice, capability: ElectricVehicleInstance): Promise<void> {
   const latestEvent = await capability.getMonthlyMileageEvent();
   const now = new Date();
   const endDate = dayjs().startOf('month');

@@ -13,7 +13,7 @@ router.put<Record<string, never>, DeviceApiResponse | ApiErrorResponse, Thermost
     return;
   }
 
-  const thermostat = device.getThermostatCapability();
+  const thermostat = device.getCapabilityInstance('THERMOSTAT');
   if (!thermostat) {
     res.status(400).json({ error: 'Device does not have thermostat capability' });
     return;

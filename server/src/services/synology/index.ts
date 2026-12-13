@@ -1,7 +1,7 @@
 import dayjs, { Dayjs } from '../../dayjs';
 import config from '../../config';
 import logger from '../../logger';
-import { Event, BooleanEvent, Recording, Stay, Device, Log, Op } from '../../models';
+import { ProviderDevice, Event, BooleanEvent, Recording, Stay, Log, Op } from '../../models';
 import s3 from '../s3';
 import makeSynologyRequest from './instance';
 import { v4 as uuidv4 } from 'uuid';
@@ -28,8 +28,8 @@ type SynologyCamera = { id: number; status: number; enabled: boolean; vendor: st
 
 // Download footage from start -> end, +- 5 seconds.
 
-async function extendOrCreateMotionEvent(device: Device, now: Dayjs): Promise<BooleanEvent> {
-  const motion = device.getMotionSensorCapability();
+async function extendOrCreateMotionEvent(device: ProviderDevice, now: Dayjs): Promise<BooleanEvent> {
+  const motion = device.getCapabilityInstance('MOTION_SENSOR');
   const latestMotionEvent = await motion.getHasMotionEvent();
   const activeCameraEvent = latestMotionEvent && !latestMotionEvent.end ? latestMotionEvent : null;
 
@@ -124,9 +124,9 @@ const motionEndTimer = durableTimer('synology-motion-end', async (_key: string, 
   const now = new Date();
 
   if (state.get<string>(latestMotionKey(cameraId)) === startOfDetectedMotion) {
-    const device = await Device.findByProviderIdOrError('synology', cameraId);
+    const device = await ProviderDevice.findByProviderIdOrError('synology', cameraId);
 
-    await device.getMotionSensorCapability().setHasMotionState(false, now);
+    await device.getCapabilityInstance('MOTION_SENSOR').setHasMotionState(false, now);
   }
 
   enqueueWorkItem(() => captureRecording(eventId, cameraId, dayjs(eventStart).subtract(2, 's'), dayjs(now).add(2, 's'))).catch((e) => {
@@ -135,7 +135,7 @@ const motionEndTimer = durableTimer('synology-motion-end', async (_key: string, 
 });
 
 export async function onMotionDetected(cameraId: string, startOfDetectedMotion: Dayjs) {
-  const device = await Device.findByProviderIdOrError('synology', cameraId);
+  const device = await ProviderDevice.findByProviderIdOrError('synology', cameraId);
   const event = await extendOrCreateMotionEvent(device, startOfDetectedMotion);
   const motionEnd: MotionEnd = {
     cameraId,
@@ -150,8 +150,8 @@ export async function onMotionDetected(cameraId: string, startOfDetectedMotion: 
 
 export async function onDoorbellRing(cameraId: string) {
   const now = new Date();
-  const device = await Device.findByProviderIdOrError('synology', cameraId);
-  const event = await device.getDoorbellCapability().setRingState(true, now);
+  const device = await ProviderDevice.findByProviderIdOrError('synology', cameraId);
+  const event = await device.getCapabilityInstance('DOORBELL').setRingState(true, now);
   const image: Buffer = await makeSynologyRequest('SYNO.SurveillanceStation.Camera', 'GetSnapshot', {
     id: cameraId
   }, false);
@@ -159,7 +159,7 @@ export async function onDoorbellRing(cameraId: string) {
   await Log.notify({
     severity: 'notice',
     audience: 'all',
-    devices: [device],
+    capabilityInstances: [device.getCapabilityInstance('DOORBELL')],
     message: 'Someone is at the door',
     image,
     sound: 'doorbell'
@@ -195,18 +195,18 @@ setCron(createBackgroundTransaction('synology:clear-old-recordings', async () =>
 
 
 async function updateCamerasConnectivity(cameras: SynologyCamera[]) {
-  const devices = await Device.findByProvider('synology');
+  const devices = await ProviderDevice.findByProvider('synology');
 
   await Promise.all(devices.map(async device => {
     const camera = cameras.find(c => String(c.id) === device.providerId);
     const isConnected = camera !== undefined && camera.enabled !== false && camera.status === SYNOLOGY_CAMERA_STATUS_NORMAL;
-    await device.getConnectivityCapability().setIsConnectedState(isConnected);
+    await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(isConnected);
   }));
 }
 
 async function markAllCamerasDisconnected() {
-  const devices = await Device.findByProvider('synology');
-  await Promise.all(devices.map(d => d.getConnectivityCapability().setIsConnectedState(false)));
+  const devices = await ProviderDevice.findByProvider('synology');
+  await Promise.all(devices.map(d => d.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false)));
 }
 
 export async function onConnectivityChanged() {
@@ -223,8 +223,8 @@ export async function onConnectivityChanged() {
   await updateCamerasConnectivity(cameras);
 }
 
-Device.registerProvider('synology', {
-  getCapabilities(device) {
+ProviderDevice.registerProvider('synology', {
+  getCapabilityTypes(device) {
     if (device.model.includes('Doorbell')) {
       return ['CAMERA', 'CONNECTIVITY', 'MOTION_SENSOR', 'DOORBELL'];
     }
@@ -244,20 +244,15 @@ Device.registerProvider('synology', {
 
     for (const camera of cameras) {
       const providerId = String(camera.id);
-      let knownDevice = await Device.findByProviderId('synology', providerId);
-
-      if (!knownDevice) {
-        knownDevice = Device.build({
-          provider: 'synology',
-          providerId
-        });
-      }
+      const knownDevice = await ProviderDevice.findByProviderId('synology', providerId) ?? ProviderDevice.build({
+        provider: 'synology',
+        providerId
+      });
 
       knownDevice.manufacturer = camera.vendor;
       knownDevice.model = camera.model;
-      knownDevice.name = camera.newName;
 
-      await knownDevice.save();
+      await knownDevice.saveWithDevice(camera.newName);
     }
 
     await updateCamerasConnectivity(cameras);

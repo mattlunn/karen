@@ -87,7 +87,7 @@ const capabilities = (JSON.parse(readFileSync(__dirname + '/../capabilities.json
 
   return {
     moduleName,
-    className: `${capabilityModelClassName || name}Capability`,
+    className: `${capabilityModelClassName || name}Instance`,
     providerClassName: capabilityProviderClassName,
     capabilityName: name,
     capabilityEnumName,

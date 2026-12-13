@@ -6,11 +6,11 @@ import type { RestDeviceResponse, CapabilityApiResponse } from '../../api/types'
 import dayjs, { Dayjs } from '../../dayjs';
 import DateTimeSelect from '../date-time-select';
 
-type ElectricVehicleCapability = Extract<CapabilityApiResponse, { type: 'ELECTRIC_VEHICLE' }>;
+type ElectricVehicleInstance = Extract<CapabilityApiResponse, { type: 'ELECTRIC_VEHICLE' }>;
 
 interface ChargeScheduleModalProps {
   device: RestDeviceResponse;
-  capability: ElectricVehicleCapability;
+  capability: ElectricVehicleInstance;
   closeModal: () => void;
 }
 

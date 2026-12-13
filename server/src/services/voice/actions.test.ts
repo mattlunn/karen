@@ -3,7 +3,7 @@ import { describeTemperature, findDevices, playMusic, preheatOven, setBrightness
 
 jest.mock('../../config', () => ({ __esModule: true, default: {} }));
 jest.mock('./timers', () => ({}));
-jest.mock('../../models', () => ({ Device: { findByCapability: jest.fn() }, Room: { findAll: jest.fn(), findByPk: jest.fn() }, Log: {}, Stay: {} }));
+jest.mock('../../models', () => ({ Device: { findByCapabilityType: jest.fn() }, Room: { findAll: jest.fn(), findByPk: jest.fn() }, Log: {}, Stay: {} }));
 
 interface FakeState {
   temperature?: number;
@@ -43,20 +43,22 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
     sw,
     oven,
     mediaPlayer,
-    getCapabilities: () => capabilities,
-    getTemperatureSensorCapability: () => ({
-      getCurrentTemperatureEvent: jest.fn().mockResolvedValue(state.temperature === undefined ? null : { value: state.temperature }),
-    }),
-    getThermostatCapability: () => thermostat,
-    getLightCapability: () => light,
-    getSwitchCapability: () => sw,
-    getOvenCapability: () => oven,
-    getMediaPlayerCapability: () => mediaPlayer,
+    getCapabilityTypes: () => capabilities,
+    getCapabilityInstance: (type: string) => ({
+      TEMPERATURE_SENSOR: {
+        getCurrentTemperatureEvent: jest.fn().mockResolvedValue(state.temperature === undefined ? null : { value: state.temperature }),
+      },
+      THERMOSTAT: thermostat,
+      LIGHT: light,
+      SWITCH: sw,
+      OVEN: oven,
+      MEDIA_PLAYER: mediaPlayer,
+    })[type],
   };
 }
 
 function inHouse(...devices: ReturnType<typeof fake>[]): void {
-  jest.mocked(Device.findByCapability).mockImplementation(async (capability) => devices.filter((device) => device.getCapabilities().includes(capability)) as unknown as Device[]);
+  jest.mocked(Device.findByCapabilityType).mockImplementation(async (capability) => devices.filter((device) => device.getCapabilityTypes().includes(capability)) as unknown as Device[]);
 }
 
 beforeEach(() => {

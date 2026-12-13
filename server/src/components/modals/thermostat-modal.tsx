@@ -4,15 +4,16 @@ import { useThermostatMutation } from '../../hooks/mutations/use-device-mutation
 import { formatValueOrUnknown as v } from '../../helpers/format';
 import type { RestDeviceResponse, CapabilityApiResponse } from '../../api/types';
 
-type ThermostatCapability = Extract<CapabilityApiResponse, { type: 'THERMOSTAT' }>;
+type ThermostatInstance = Extract<CapabilityApiResponse, { type: 'THERMOSTAT' }>;
 
 interface ThermostatModalProps {
   device: RestDeviceResponse;
-  capability: ThermostatCapability;
+  capability: ThermostatInstance;
   closeModal: () => void;
 }
 
 export default function ThermostatModal({ device, capability, closeModal }: ThermostatModalProps) {
+  const temperatureSensor = device.capabilities.find((c) => c.type === 'TEMPERATURE_SENSOR');
   const [targetTemperature, setTargetTemperature] = useState<number>(capability.targetTemperature.value ?? 18);
   const { mutate: updateThermostat, isPending } = useThermostatMutation(device.id);
 
@@ -26,7 +27,7 @@ export default function ThermostatModal({ device, capability, closeModal }: Ther
     <>
       <Title order={3} mb="md">Set Temperature for {device.name}</Title>
 
-      <Text>Current Temperature: <strong>{v(capability.currentTemperature.value, (temp) => `${temp.toFixed(1)}°`)}</strong></Text>
+      <Text>Current Temperature: <strong>{v(temperatureSensor?.currentTemperature.value ?? null, (temp) => `${temp.toFixed(1)}°`)}</strong></Text>
       <Text mb="sm">Current Target: <strong>{v(capability.targetTemperature.value, (temp) => `${temp.toFixed(1)}°`)}</strong></Text>
 
       <Box my="xl">

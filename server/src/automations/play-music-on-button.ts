@@ -17,7 +17,7 @@ async function restoreVolume(player: Device, stateKey: string): Promise<void> {
 
   if (volume !== undefined) {
     state.delete(stateKey);
-    await player.getMediaPlayerCapability().setVolume(volume);
+    await player.getCapabilityInstance('MEDIA_PLAYER').setVolume(volume);
   }
 }
 
@@ -28,7 +28,7 @@ export default function ({ buttonName, playerName, media, volume }: z.infer<type
     device => device.name === buttonName,
     createBackgroundTransaction('automations:play-music-on-button', async () => {
       const player = await Device.findByNameOrError(playerName);
-      const mediaPlayer = player.getMediaPlayerCapability();
+      const mediaPlayer = player.getCapabilityInstance('MEDIA_PLAYER');
 
       try {
         // Pressed again mid-song: keep the volume from before the first press.

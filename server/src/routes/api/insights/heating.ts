@@ -66,18 +66,18 @@ export default async function (req: Request, res: Response) {
   };
 
   const [thermostats, heatpumps] = await Promise.all([
-    Device.findByCapability('THERMOSTAT'),
-    Device.findByCapability('HEAT_PUMP')
+    Device.findByCapabilityType('THERMOSTAT'),
+    Device.findByCapabilityType('HEAT_PUMP')
   ]);
 
-  const heatpump = heatpumps[0].getHeatPumpCapability();
+  const heatpump = heatpumps[0].getCapabilityInstance('HEAT_PUMP');
 
   const heatingAutomation = config.automations.find((a) => a.name === 'heating');
   const switchOnThreshold = heatingAutomation?.parameters?.temperatureDeltaSwitchOnThreshold;
 
   res.json(await awaitPromises({
     lines: asyncMap(thermostats, async (device) => {
-      const thermostat = device.getThermostatCapability();
+      const thermostat = device.getCapabilityInstance('THERMOSTAT');
       const [data, isPassive] = await Promise.all([
         mapNumericHistoryToResponse((hs) => thermostat.getPowerHistory(hs), selector),
         thermostat.getIsPassive()
@@ -104,9 +104,9 @@ export default async function (req: Request, res: Response) {
       ]
     }).then(m => [m]),
     temperatures: asyncMap(thermostats, async (device) => {
-      const thermostat = device.getThermostatCapability();
+      const thermostat = device.getCapabilityInstance('THERMOSTAT');
       const [data, isPassive] = await Promise.all([
-        mapNumericHistoryToResponse((hs) => thermostat.getCurrentTemperatureHistory(hs), selector),
+        mapNumericHistoryToResponse((hs) => device.getCapabilityInstance('TEMPERATURE_SENSOR').getCurrentTemperatureHistory(hs), selector),
         thermostat.getIsPassive()
       ]);
 
@@ -119,9 +119,9 @@ export default async function (req: Request, res: Response) {
       };
     }),
     temperatureDeltas: asyncMap(thermostats, async (device) => {
-      const thermostat = device.getThermostatCapability();
+      const thermostat = device.getCapabilityInstance('THERMOSTAT');
       const [currentEvents, targetEvents, isPassive] = await Promise.all([
-        thermostat.getCurrentTemperatureHistory(selector),
+        device.getCapabilityInstance('TEMPERATURE_SENSOR').getCurrentTemperatureHistory(selector),
         thermostat.getTargetTemperatureHistory(selector),
         thermostat.getIsPassive()
       ]);

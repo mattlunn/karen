@@ -1,6 +1,6 @@
 import { Client, Plug } from 'tplink-smarthome-api';
 import { Tapo } from 'tapo-lan';
-import { Device } from '../../models';
+import { ProviderDevice } from '../../models';
 import config from '../../config';
 import sleep from '../../helpers/sleep';
 import newrelic from 'newrelic';
@@ -16,7 +16,7 @@ interface TpLinkPlug {
 
 const client = new Client();
 
-async function connectKasa(device: Device): Promise<TpLinkPlug> {
+async function connectKasa(device: ProviderDevice): Promise<TpLinkPlug> {
   const plug = await client.getDevice({ host: device.providerId }) as Plug;
 
   return {
@@ -29,7 +29,7 @@ async function connectKasa(device: Device): Promise<TpLinkPlug> {
   };
 }
 
-async function connectTapo(device: Device): Promise<TpLinkPlug> {
+async function connectTapo(device: ProviderDevice): Promise<TpLinkPlug> {
   const hub = new Tapo({ user: config.tplink.tapo_email, pass: config.tplink.tapo_password });
   const plug = await hub.connect(device.providerId);
 
@@ -43,7 +43,7 @@ async function connectTapo(device: Device): Promise<TpLinkPlug> {
   };
 }
 
-async function connectByType(device: Device): Promise<TpLinkPlug> {
+async function connectByType(device: ProviderDevice): Promise<TpLinkPlug> {
   switch (device.meta.type) {
     case 'kasa':
       return connectKasa(device);
@@ -54,7 +54,7 @@ async function connectByType(device: Device): Promise<TpLinkPlug> {
   }
 }
 
-function connect(device: Device): Promise<TpLinkPlug | null> {
+function connect(device: ProviderDevice): Promise<TpLinkPlug | null> {
   return Promise.race([
     connectByType(device),
     sleep(Math.max(config.tplink.connect_timeout_milliseconds, 1)).then(() => null)
@@ -70,45 +70,45 @@ function connect(device: Device): Promise<TpLinkPlug | null> {
 }
 
 nowAndSetCron(async () => {
-  const devices = await Device.findByProvider('tplink');
+  const devices = await ProviderDevice.findByProvider('tplink');
 
   for (const device of devices) {
     const plug = await connect(device);
 
     if (plug === null) {
-      await device.getConnectivityCapability().setIsConnectedState(false);
+      await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false);
       continue;
     }
 
-    await device.getLightCapability().setIsOnState(await plug.getIsOn());
-    await device.getConnectivityCapability().setIsConnectedState(true);
+    await device.getCapabilityInstance('LIGHT').setIsOnState(await plug.getIsOn());
+    await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(true);
   }
 }, config.tplink.sync_cron);
 
-Device.registerProvider('tplink', {
-  getCapabilities() {
+ProviderDevice.registerProvider('tplink', {
+  getCapabilityTypes() {
     return ['LIGHT', 'CONNECTIVITY'];
   },
 
   provideLightCapability() {
     return {
-      setBrightness(device: Device) {
+      setBrightness(device: ProviderDevice) {
         throw new Error('TPLink does not allow changing of brightness');
       },
 
-      async setIsOn(device: Device, isOn: boolean) {
+      async setIsOn(device: ProviderDevice, isOn: boolean) {
         const plug = await connect(device);
 
         if (plug) {
           await plug.setIsOn(isOn);
-          await device.getLightCapability().setIsOnState(isOn);
+          await device.getCapabilityInstance('LIGHT').setIsOnState(isOn);
         }
       }
     };
   },
 
   async synchronize() {
-    const devices = await Device.findByProvider('tplink');
+    const devices = await ProviderDevice.findByProvider('tplink');
 
     for (const device of devices) {
       const plug = await connect(device);
@@ -120,9 +120,8 @@ Device.registerProvider('tplink', {
 
       device.manufacturer = 'TP-Link';
       device.model = plug.model;
-      device.name = plug.alias;
 
-      await device.save();
+      await device.saveWithDevice(plug.alias);
     }
   }
 });
