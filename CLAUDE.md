@@ -180,33 +180,53 @@ const response = mapDeviceToResponse(device, isConnected, {
 
 ### Key Patterns
 
-**Device Provider System**: Integrations register via `Device.registerProvider()` to expose capabilities:
-```typescript
-Device.registerProvider('providerName', {
-  getCapabilities(device): string[],
-  provideCapabilityName(): { action() }
-})
+**Devices, provider devices and capability instances**:
+
 ```
+devices ──< device_capability_instances >── capability_instances >── provider_devices
+                                                  └──< events
+```
+
+- A **capability** (`CapabilityType`, e.g. `LIGHT`, `ENERGY_MONITOR`) is an abstract kind of ability, declared in `capabilities.json`.
+- A **provider device** (`ProviderDevice`, `provider_devices`) is one integration's view of a piece of hardware or a service: `provider`, `providerId`, `manufacturer`, `model`, `meta`.
+- A **capability instance** (`CapabilityInstance`, `capability_instances`) is one provider device's instance of a capability: `type` plus the integration's own `providerInstanceId` (null for a single instance, e.g. `channel0` for a meter's first channel). Events hang off it. Rows are created on first write and never deleted.
+- A **device** (`Device`, `devices`) is what the UI shows and automations name: `name`, `roomId`. `device_capability_instances` says which capability instances it shows. A device can combine capability instances from several provider devices (an appliance's own integration plus the meter measuring it), and one capability instance can be shown on several devices.
+
+When a provider device reports a capability instance it hasn't before, the instance is placed on the device that already shows that provider device, if there's exactly one; otherwise it's left unplaced (listed on the devices page) and logged. `npm run place-capability-instances` writes the SQL (plus rollback) to create devices and place, move or unplace capability instances.
+
+**Integrations** work with provider devices:
+```typescript
+ProviderDevice.registerProvider('providerName', {
+  getCapabilities(device: ProviderDevice): CapabilityType[],
+  getProviderInstances?(device, type): { providerInstanceId, name }[],  // for several instances of one type
+  provideCapabilityName(): { action(device: ProviderDevice, ...) }
+});
+
+const providerDevice = await ProviderDevice.findByProviderIdOrError('providerName', id);
+await providerDevice.getEnergyMonitorCapability('channel0').setCurrentPowerState(watts);
+```
+A new provider device is saved with `providerDevice.saveWithDevice(name)`, which creates a device to show it.
+
+**Consumers** (automations, routes) work with devices and never with provider ids or provider instance ids: `device.getXCapability()` returns a handle on the device's one instance of that capability (or an empty handle that reads as defaults), and throws if the device shows several. Where it shows several, pick one by the name its provider gives it (`device.getMotionSensorCapability('Hallway')`, which is how automation config addresses a presence zone or a button), or take them all with `device.getCapabilitiesOfType(type)`. An event's `getCapabilityInstance()` returns the handle it was written through. A handle's and an event's `getDevices()` return every device showing the capability instance; `getDevice()` throws unless there's exactly one. Providers attach logs with `Log.notify({ capabilities: [...] })`, which lands on every device showing them.
 
 **Capability Codegen**: Capability classes are auto-generated from `capabilities.json` via Handlebars templates (`codegen/templates/capabilities.ts.hbs`) into `models/capabilities/capabilities.gen.ts`. Run `npm run codegen` after changing `capabilities.json` or the template. Do not hand-edit `capabilities.gen.ts`.
 
-**`device.meta` vs `capabilities.json`**: Use `device.meta` only for provider-specific runtime data that stays within that provider's own code (e.g. Shelly's hardware `generation`, Vehicle's `chargeSchedule`). If a property needs to be accessible to automations or the API in a provider-agnostic way — even if it's static config rather than a live sensor reading — add it to `capabilities.json` instead. Custom capability subclass methods (like `getNextScheduledChange`) are for provider-specific *behaviours* that can't be meaningfully generalised across providers, not for properties.
+**`providerDevice.meta` vs `capabilities.json`**: Use `providerDevice.meta` only for provider-specific runtime data that stays within that provider's own code (e.g. Shelly's hardware `generation`, Vehicle's `chargeSchedule`). If a property needs to be accessible to automations or the API in a provider-agnostic way — even if it's static config rather than a live sensor reading — add it to `capabilities.json` instead. Custom capability subclass methods (like `getNextScheduledChange`) are for provider-specific *behaviours* that can't be meaningfully generalised across providers, not for properties.
 
-**Never read or write `device.meta` outside `services/<provider>/`.** `meta` is that provider's private storage; its shape is an implementation detail nothing else may depend on. This specifically includes `models/capabilities/*` — a custom capability subclass must **not** reach into `meta`, even to expose a value the provider stores there. Nor may `routes/`, `automations/`, or `components/`.
+**Never read or write `providerDevice.meta` outside `services/<provider>/`.** `meta` is that provider's private storage; its shape is an implementation detail nothing else may depend on. This specifically includes `models/capabilities/*` — a custom capability subclass must **not** reach into `meta`, even to expose a value the provider stores there. Nor may `routes/`, `automations/`, or `components/`.
 
 To expose provider-specific state through a capability, delegate to the provider instead (this is what `capabilityProviderClassName` exists for):
 
 1. Set `"capabilityProviderClassName": "ProviderFooCapabilityBase"` in `capabilities.json` and run `npm run codegen`.
-2. Declare the extended interface in `models/capabilities/index.ts`: `export interface ProviderFooCapability extends ProviderFooCapabilityBase { getBar(device: Device): Bar; }`.
+2. Declare the extended interface in `models/capabilities/index.ts`: `export interface ProviderFooCapability extends ProviderFooCapabilityBase { getBar(device: ProviderDevice): Bar; }`.
 3. In the capability subclass, delegate — never touch `meta`:
    ```typescript
    getBar(): Bar {
-     return Device.getProviderCapabilities(this.device.provider)
-       .provideFooCapability!()
-       .getBar(this.device);
+     return this.provider.provideFooCapability!()
+       .getBar(this.providerDevice);
    }
    ```
-4. Each provider implements `getBar` in its own `services/<provider>/index.ts`, where reading `device.meta` is fine — and different providers may answer differently, or not store it in `meta` at all.
+4. Each provider implements `getBar` in its own `services/<provider>/index.ts`, where reading `providerDevice.meta` is fine — and different providers may answer differently, or not store it in `meta` at all.
 
 See `ElectricVehicleCapability.getNextChargeSchedule` (`models/capabilities/electric-vehicle.ts`) and `TelevisionCapability.getAvailableSources` (`models/capabilities/television.ts`) for the established pattern.
 
@@ -214,7 +234,7 @@ See `ElectricVehicleCapability.getNextChargeSchedule` (`models/capabilities/elec
 
 **Custom Capability Subclasses**: For capabilities that need methods beyond codegen'd event properties, set `"capabilityModelClassName": "FooBase"` in `capabilities.json` so codegen generates a base class (e.g. `FooBaseCapability`), then create a custom subclass `FooCapability` extending it (e.g. `models/capabilities/bin-collection.ts`). Export the custom class from `models/capabilities/index.ts`.
 
-**Event Time-Series Model**: The `events` table is used for both real-time state tracking and daily aggregates. Key fields: `start` (when the value began), `end` (when it was superseded, null if current), `lastReported` (timestamp of the last observation that confirmed this value). The helpers `setNumericProperty` and `setBooleanProperty` (`models/capabilities/helpers/index.ts`) manage event lifecycle — notably, when a new observation has the same value as the current event, no new row is created; only `lastReported` is updated.
+**Event Time-Series Model**: The `events` table is used for both real-time state tracking and daily aggregates. Each row belongs to a capability instance (`capabilityInstanceId`), and `type` is the property name within it. Key fields: `start` (when the value began), `end` (when it was superseded, null if current), `lastReported` (timestamp of the last observation that confirmed this value). The helpers `setNumericProperty` and `setBooleanProperty` (`models/capabilities/helpers/index.ts`) manage event lifecycle — notably, when a new observation has the same value as the current event, no new row is created; only `lastReported` is updated.
 
 **Weekly/Daily Aggregation Pattern**: For aggregating time-series data over periods (e.g., weekly mileage for ElectricVehicle, daily metrics for HeatPump), follow the pattern in `services/ebusd/history.ts` and `services/vehicle/mileage.ts`:
 - Calculate aggregates periodically (e.g., every 15 minutes)
@@ -237,7 +257,7 @@ See `ElectricVehicleCapability.getNextChargeSchedule` (`models/capabilities/elec
 
 **Adding a secret**: put `{ "$encrypted": "..." }` in `app.json` where the value goes, and add the field to `AppConfig` as a plain `string`. To produce the ciphertext, run `npm run encrypt-secret` wherever that environment's `config.key` lives (on PROD: `docker compose exec karen npm run encrypt-secret`). It reads one line (typed, or piped in) and prints the base64 to paste in.
 
-**Runtime state**: The app never writes `app.json` — a write would restart it. Values the app itself needs to persist across restarts (e.g. rotated OAuth refresh tokens) go through `state.ts` instead, as string key/value pairs: `state.get(key)` / `state.getOrThrow(key)` and `state.set(key, value)`. It's backed by `/server/config/state.json`. Per-device state belongs in that provider's `device.meta` instead.
+**Runtime state**: The app never writes `app.json` — a write would restart it. Values the app itself needs to persist across restarts (e.g. rotated OAuth refresh tokens) go through `state.ts` instead, as string key/value pairs: `state.get(key)` / `state.getOrThrow(key)` and `state.set(key, value)`. It's backed by `/server/config/state.json`. Per-device state belongs in that provider's `providerDevice.meta` instead.
 
 **Capability UI Registry**: UI configuration for device capabilities is centralized in `/components/capabilities/`. When adding a new capability type, only update `registry.tsx`:
 
