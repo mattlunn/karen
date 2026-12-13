@@ -423,6 +423,17 @@ export async function getCapabilityData(device: Device, capability: string, inst
       });
     }
 
+    case 'OVEN': {
+      const oven = device.getOvenCapability(instanceId);
+
+      return awaitPromises({
+        type: 'OVEN' as const,
+        isOn: mapBooleanState(oven.getIsOnEvent(), device),
+        targetTemperature: mapNumericState(oven.getTargetTemperatureEvent(), device),
+        currentTemperature: mapNumericState(oven.getCurrentTemperatureEvent(), device)
+      });
+    }
+
     default:
       return { type: null };
   }

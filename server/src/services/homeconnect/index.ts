@@ -7,7 +7,7 @@ import sleep from '../../helpers/sleep';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 import { findCheapestWindow, startOfSlot, PriceSlot, SLOT_MINUTES } from '../../helpers/prices';
 import ApiClient, { ProgramOption } from './lib/client';
-import { EventStreamMessage } from './lib/event-stream';
+import { ApplianceEvent, EventStreamMessage } from './lib/event-stream';
 import { getAccessToken } from './lib/auth';
 
 const START_IN_RELATIVE = 'BSH.Common.Option.StartInRelative';
@@ -17,6 +17,18 @@ const OPERATION_STATE_DELAYED_START = 'BSH.Common.EnumType.OperationState.Delaye
 const EVENT_PRESENT_STATE_PRESENT = 'BSH.Common.EnumType.EventPresentState.Present';
 const SALT_NEARLY_EMPTY = 'Dishcare.Dishwasher.Event.SaltNearlyEmpty';
 const RINSE_AID_NEARLY_EMPTY = 'Dishcare.Dishwasher.Event.RinseAidNearlyEmpty';
+const OPERATION_STATE = 'BSH.Common.Status.OperationState';
+const OVEN_ON_OPERATION_STATES = ['Run', 'Pause', 'ActionRequired', 'DelayedStart'].map((state) => `BSH.Common.EnumType.OperationState.${state}`);
+const REMOTE_START_ALLOWED = 'BSH.Common.Status.RemoteControlStartAllowed';
+const CURRENT_CAVITY_TEMPERATURE = 'Cooking.Oven.Status.CurrentCavityTemperature';
+const SETPOINT_TEMPERATURE = 'Cooking.Oven.Option.SetpointTemperature';
+const POWER_STATE = 'BSH.Common.Setting.PowerState';
+const POWER_STATE_ON = 'BSH.Common.EnumType.PowerState.On';
+const HOT_AIR = 'Cooking.Oven.Program.HeatingMode.HotAir';
+const FAST_PRE_HEAT = 'Cooking.Oven.Option.FastPreHeat';
+const PREHEAT_TEMPERATURE = 200;
+// Combination microwaves are Home Connect "Oven"s too.
+const OVEN_NAME = 'Oven';
 const EVENT_STREAM_MIN_RETRY_SECONDS = 10;
 const EVENT_STREAM_MAX_RETRY_SECONDS = 60 * 60;
 
@@ -63,34 +75,98 @@ function startInRelative(start: string, now: Date): ProgramOption {
   return { key: START_IN_RELATIVE, value: Math.max(0, dayjs(start).diff(now, 'second')), unit: 'seconds' };
 }
 
-// Events raised while the stream was down are never replayed, so every connect starts from the dishwashers' current state.
-const refreshSupplyLevels = createBackgroundTransaction('homeconnect:refresh-supply-levels', async () => {
+async function applyDishwasherEvent(device: Device, event: ApplianceEvent): Promise<void> {
+  switch (event.key) {
+    case SALT_NEARLY_EMPTY:
+      await device.getDishwasherCapability().setIsSaltLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
+      break;
+
+    case RINSE_AID_NEARLY_EMPTY:
+      await device.getDishwasherCapability().setIsRinseAidLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
+      break;
+  }
+}
+
+async function applyOvenEvent(device: Device, event: ApplianceEvent): Promise<void> {
+  switch (event.key) {
+    case OPERATION_STATE:
+      await device.getOvenCapability().setIsOnState(OVEN_ON_OPERATION_STATES.includes(event.value as string));
+      break;
+
+    case REMOTE_START_ALLOWED:
+      await device.getOvenCapability().setIsRemoteStartAllowedState(event.value as boolean);
+      break;
+
+    case CURRENT_CAVITY_TEMPERATURE:
+      await device.getOvenCapability().setCurrentTemperatureState(event.value as number);
+      break;
+
+    case SETPOINT_TEMPERATURE:
+      await device.getOvenCapability().setTargetTemperatureState(event.value as number);
+      break;
+  }
+}
+
+async function applyEvent(device: Device, event: ApplianceEvent): Promise<void> {
+  if (device.model === 'Dishwasher') {
+    await applyDishwasherEvent(device, event);
+  } else if (device.model === 'Oven') {
+    await applyOvenEvent(device, event);
+  }
+}
+
+async function refreshOven(device: Device): Promise<void> {
+  const status = await client.getStatus(device.providerId);
+
+  for (const event of status) {
+    await applyOvenEvent(device, event);
+  }
+
+  if (await device.getOvenCapability().getIsOn()) {
+    for (const option of (await client.getActiveProgram(device.providerId)).options) {
+      await applyOvenEvent(device, option);
+    }
+  }
+}
+
+async function refreshDishwasher(device: Device): Promise<void> {
+  const presentEventKeys = (await client.getCurrentEvents(device.providerId)).filter(event => event.value === EVENT_PRESENT_STATE_PRESENT).map(event => event.key);
+  const dishwasher = device.getDishwasherCapability();
+
+  await dishwasher.setIsSaltLowState(presentEventKeys.includes(SALT_NEARLY_EMPTY));
+  await dishwasher.setIsRinseAidLowState(presentEventKeys.includes(RINSE_AID_NEARLY_EMPTY));
+}
+
+// Events raised while the stream was down are never replayed, so every connect starts from the appliances' current state.
+const refreshAppliances = createBackgroundTransaction('homeconnect:refresh-appliances', async () => {
   for (const appliance of await client.getAppliances()) {
     const device = await Device.findByProviderId('homeconnect', appliance.haId);
 
-    if (device?.model !== 'Dishwasher' || !appliance.connected) {
+    if (device === null || !appliance.connected) {
       continue;
     }
 
-    const presentEventKeys = (await client.getCurrentEvents(appliance.haId)).filter(event => event.value === EVENT_PRESENT_STATE_PRESENT).map(event => event.key);
-    const dishwasher = device.getDishwasherCapability();
-
-    await dishwasher.setIsSaltLowState(presentEventKeys.includes(SALT_NEARLY_EMPTY));
-    await dishwasher.setIsRinseAidLowState(presentEventKeys.includes(RINSE_AID_NEARLY_EMPTY));
+    if (device.model === 'Dishwasher') {
+      await refreshDishwasher(device);
+    } else if (device.model === 'Oven') {
+      await refreshOven(device);
+    }
   }
 });
 
 async function handleEventStreamMessage(message: EventStreamMessage): Promise<void> {
-  for (const event of message.items) {
-    switch (event.key) {
-      case SALT_NEARLY_EMPTY:
-        await (await Device.findByProviderIdOrError('homeconnect', message.haId)).getDishwasherCapability().setIsSaltLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
-        break;
+  if (message.items.length === 0) {
+    return;
+  }
 
-      case RINSE_AID_NEARLY_EMPTY:
-        await (await Device.findByProviderIdOrError('homeconnect', message.haId)).getDishwasherCapability().setIsRinseAidLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
-        break;
-    }
+  const device = await Device.findByProviderId('homeconnect', message.haId);
+
+  if (device === null) {
+    return;
+  }
+
+  for (const event of message.items) {
+    await applyEvent(device, event);
   }
 }
 
@@ -102,7 +178,7 @@ async function monitorEventStream(): Promise<void> {
       const messages = await client.openEventStream();
 
       // Already logged by its background transaction, and shouldn't drop the stream.
-      await refreshSupplyLevels().catch(() => {});
+      await refreshAppliances().catch(() => {});
 
       for await (const message of messages) {
         retrySeconds = EVENT_STREAM_MIN_RETRY_SECONDS;
@@ -129,7 +205,42 @@ monitorEventStream();
 
 Device.registerProvider('homeconnect', {
   getCapabilities(device) {
-    return device.model === 'Dishwasher' ? ['DISHWASHER'] : [];
+    switch (device.model) {
+      case 'Dishwasher':
+        return ['DISHWASHER'];
+      case 'Oven':
+        return ['OVEN'];
+      default:
+        return [];
+    }
+  },
+
+  provideOvenCapability() {
+    return {
+      async setIsOn(device: Device, isOn: boolean) {
+        if (!isOn) {
+          await client.stopProgram(device.providerId);
+
+          return;
+        }
+
+        if (OVEN_ON_OPERATION_STATES.includes(await client.getOperationState(device.providerId))) {
+          return;
+        }
+
+        if (await client.getSetting(device.providerId, POWER_STATE) !== POWER_STATE_ON) {
+          await client.setSetting(device.providerId, POWER_STATE, POWER_STATE_ON);
+        }
+
+        await client.startProgram(device.providerId, {
+          key: HOT_AIR,
+          options: [
+            { key: SETPOINT_TEMPERATURE, value: PREHEAT_TEMPERATURE, unit: '°C' },
+            { key: FAST_PRE_HEAT, value: true },
+          ],
+        });
+      },
+    };
   },
 
   provideDishwasherCapability() {
@@ -180,7 +291,7 @@ Device.registerProvider('homeconnect', {
 
   async synchronize() {
     for (const appliance of await client.getAppliances()) {
-      if (appliance.type !== 'Dishwasher') {
+      if (appliance.type !== 'Dishwasher' && !(appliance.type === 'Oven' && appliance.name === OVEN_NAME)) {
         continue;
       }
 

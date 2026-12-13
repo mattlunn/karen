@@ -69,7 +69,7 @@ describe('askClaude', () => {
     expect(request.system).toContain('The speaker is in the Kitchen.');
     expect(request.model).toBe('claude-haiku-5-5');
     expect(tools.map((tool) => tool.name)).toEqual([
-      'set_lights', 'set_brightness', 'set_switches', 'get_temperature', 'set_heating', 'set_timer', 'cancel_timers', 'list_timers', 'going_out', 'car_climate', 'play_music', 'control_music', 'set_music_volume', 'get_forecast', 'web_search',
+      'set_lights', 'set_brightness', 'set_switches', 'preheat_oven', 'get_temperature', 'set_heating', 'set_timer', 'cancel_timers', 'list_timers', 'going_out', 'car_climate', 'play_music', 'control_music', 'set_music_volume', 'get_forecast', 'web_search',
     ]);
     expect(tools[0]).toMatchObject({
       strict: true,

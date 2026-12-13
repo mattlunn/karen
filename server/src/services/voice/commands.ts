@@ -2,7 +2,7 @@ import dayjs from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log } from '../../models';
 import type { Capability } from '../../models/capabilities';
-import { cancelAllTimers, describeTemperature, describeTimers, findDevices, FoundDevices, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
+import { cancelAllTimers, describeTemperature, describeTimers, findDevices, FoundDevices, preheatOven, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
 import { askClaude } from './claude';
 import { Intent, parseIntent } from './intents';
 
@@ -51,6 +51,9 @@ async function answer(satellite: Device, text: string, intent: Intent | null): P
 
     case 'set_heating':
       return localOrClaude(satellite, text, intent.targets, { THERMOSTAT: (found) => setHeating(found, intent.degrees, false) });
+
+    case 'preheat':
+      return localOrClaude(satellite, text, intent.targets, { OVEN: preheatOven });
 
     case 'set_timer':
       return local(intent.seconds === null ? 'How long should the timer be?' : setTimer(satellite, intent.seconds, intent.name));

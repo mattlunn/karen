@@ -3,6 +3,7 @@ export type Intent =
   | { type: 'brightness'; level: number; targets: string[] }
   | { type: 'temperature'; targets: string[] }
   | { type: 'set_heating'; degrees: number; targets: string[] }
+  | { type: 'preheat'; targets: string[] }
   | { type: 'set_timer'; seconds: number | null; name: string | null }
   | { type: 'cancel_timers' }
   | { type: 'timers_remaining' }
@@ -162,6 +163,12 @@ export function parseIntent(spoken: string): Intent | null {
 
   if (/^what(?:'s| is)(?: the)? date(?: today)?$|^what day is it(?: today)?$/.test(text)) {
     return { type: 'date' };
+  }
+
+  const preheat = text.match(/^pre-?heat (?:the )?(.+)$/);
+
+  if (preheat) {
+    return { type: 'preheat', targets: [preheat[1]] };
   }
 
   return parseTimer(text) ?? parseBrightness(text) ?? parseHeating(text) ?? parseOnOff(text);

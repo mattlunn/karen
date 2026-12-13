@@ -18,6 +18,8 @@ describe('parseIntent', () => {
     ['Set the heating to 20 degrees.', { type: 'set_heating', degrees: 20, targets: [] }],
     ['Set the playroom heating to 19.5', { type: 'set_heating', degrees: 19.5, targets: ['playroom'] }],
     ['Turn the thermostat in the playroom up to 21', { type: 'set_heating', degrees: 21, targets: ['playroom'] }],
+    ['Preheat the oven.', { type: 'preheat', targets: ['oven'] }],
+    ['Pre-heat oven', { type: 'preheat', targets: ['oven'] }],
     ['Set a timer for 10 minutes.', { type: 'set_timer', seconds: 600, name: null }],
     ['Set a 5 minute timer', { type: 'set_timer', seconds: 300, name: null }],
     ['Set a pasta timer for 12 minutes', { type: 'set_timer', seconds: 720, name: 'pasta' }],

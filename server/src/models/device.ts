@@ -16,6 +16,7 @@ import {
   ProviderEnergyCostCapability,
   ProviderApplianceCapability,
   ProviderDishwasherCapability,
+  ProviderOvenCapability,
 
   LightSensorCapability,
   HumiditySensorCapability,
@@ -42,7 +43,8 @@ import {
   EnergyMonitorCapability,
   EnergyCostCapability,
   ApplianceCapability,
-  DishwasherCapability
+  DishwasherCapability,
+  OvenCapability
 } from './capabilities';
 
 export class Device extends Model<InferAttributes<Device>, InferCreationAttributes<Device>> {
@@ -176,6 +178,10 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
 
   getDishwasherCapability(instanceId: string | null = null): DishwasherCapability {
     return new DishwasherCapability(this, instanceId);
+  }
+
+  getOvenCapability(instanceId: string | null = null): OvenCapability {
+    return new OvenCapability(this, instanceId);
   }
 
   getCapabilities(): Capability[] {
@@ -342,6 +348,7 @@ type ProviderHandler = {
   provideEnergyCostCapability?(): ProviderEnergyCostCapability;
   provideApplianceCapability?(): ProviderApplianceCapability;
   provideDishwasherCapability?(): ProviderDishwasherCapability;
+  provideOvenCapability?(): ProviderOvenCapability;
 
   getCapabilities(device: Device): Capability[];
 

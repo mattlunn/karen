@@ -586,4 +586,32 @@
       "eventName": "salt_low"
     }
   ]
+}, {
+  "name": "Oven",
+  "properties": [
+    {
+      "name": "IsOn",
+      "isWriteable": true,
+      "type": "boolean",
+      "eventName": "oven_on"
+    },
+    {
+      "name": "TargetTemperature",
+      "isWriteable": false,
+      "type": "number",
+      "eventName": "oven_target"
+    },
+    {
+      "name": "CurrentTemperature",
+      "isWriteable": false,
+      "type": "number",
+      "eventName": "oven_temperature"
+    },
+    {
+      "name": "IsRemoteStartAllowed",
+      "isWriteable": false,
+      "type": "boolean",
+      "eventName": "oven_remote_start_allowed"
+    }
+  ]
 }]

@@ -1,6 +1,6 @@
 export type ApplianceEvent = {
   key: string;
-  value: string;
+  value: string | number | boolean;
 };
 
 export type EventStreamMessage = {

@@ -139,6 +139,11 @@ export type CapabilityApiResponseBase = {
   isRinseAidLow: BooleanStateApiResponse;
   isSaltLow: BooleanStateApiResponse;
 } | {
+  type: 'OVEN';
+  isOn: BooleanStateApiResponse;
+  targetTemperature: NumericStateApiResponse;
+  currentTemperature: NumericStateApiResponse;
+} | {
   type: null;
 };
 
