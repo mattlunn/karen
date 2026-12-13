@@ -44,7 +44,8 @@ import {
   EnergyCostCapability,
   ApplianceCapability,
   DishwasherCapability,
-  OvenCapability
+  OvenCapability,
+  UninterruptiblePowerSupplyCapability
 } from './capabilities';
 
 export class Device extends Model<InferAttributes<Device>, InferCreationAttributes<Device>> {
@@ -74,6 +75,10 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     }
 
     return this.#metaParsed;
+  }
+
+  getUninterruptiblePowerSupplyCapability(instanceId: string | null = null): UninterruptiblePowerSupplyCapability {
+    return new UninterruptiblePowerSupplyCapability(this, instanceId);
   }
 
   getConnectivityCapability(instanceId: string | null = null): ConnectivityCapability {

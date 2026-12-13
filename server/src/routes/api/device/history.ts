@@ -485,6 +485,39 @@ const historyFetchers = new Map<string, HistoryFetcher>([
         }
       ]
     };
+  }],
+
+  // UPS - Runtime remaining, with the times it was on battery
+  ['ups-runtime', async (device, selector) => {
+    const ups = device.getUninterruptiblePowerSupplyCapability();
+
+    return awaitPromises({
+      lines: Promise.all([
+        mapNumericHistoryToResponse((hs) => ups.getRuntimeRemainingMinutesHistory(hs), selector)
+          .then(data => ({ data, label: 'Runtime remaining (min)' }))
+      ]),
+      modes: Promise.all([
+        mapBooleanHistoryToResponse((hs) => ups.getIsOnBatteryHistory(hs), selector)
+          .then(data => ({
+            data,
+            details: [{ value: true as const, label: 'On battery', fillColor: 'rgba(231, 76, 60, 0.35)' }]
+          }))
+      ])
+    });
+  }],
+
+  // UPS - Load
+  ['ups-load', async (device, selector) => {
+    const ups = device.getUninterruptiblePowerSupplyCapability();
+
+    return {
+      lines: [
+        {
+          data: await mapNumericHistoryToResponse((hs) => ups.getLoadPercentageHistory(hs), selector),
+          label: 'Load (%)'
+        }
+      ]
+    };
   }]
 ]);
 

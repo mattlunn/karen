@@ -46,6 +46,10 @@ import {
   faJar,
   faMusic,
   faFireBurner,
+  faCarBattery,
+  faPlugCircleBolt,
+  faHourglassHalf,
+  faClipboardCheck,
 } from '@fortawesome/free-solid-svg-icons';
 import { useQueryClient, QueryClient } from '@tanstack/react-query';
 import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../../api/types';
@@ -1115,6 +1119,43 @@ export const registry: CapabilityUIRegistry = {
     ],
     getGraphSections: () => [
       { title: 'Unit Rate (p/kWh)', graphs: [{ id: 'energy-unit-rate', suggestedYMin: 0 }] },
+    ],
+  },
+
+  UNINTERRUPTIBLE_POWER_SUPPLY: {
+    priority: 95,
+    getCapabilityMetrics: (cap) => [
+      createCapability(cap.isOnBattery, {
+        icon: (e) => e.value ? faCarBattery : faPlugCircleBolt,
+        title: 'Power Source',
+        value: (e) => e.value ? 'Battery' : 'Mains',
+        isIssue: (e) => e.value,
+      }),
+      createCapability(cap.runtimeRemainingMinutes, {
+        icon: faHourglassHalf,
+        title: 'Runtime',
+        value: (e) => `${e.value} min`,
+      }),
+      createCapability(cap.loadPercentage, {
+        icon: faGauge,
+        title: 'Load',
+        value: (e) => `${e.value}%`,
+      }),
+      createCapability(cap.needsBatteryReplacement, {
+        icon: faCarBattery,
+        title: 'Battery Health',
+        value: (e) => e.value ? 'REPLACE' : 'OK',
+        isIssue: (e) => e.value,
+      }),
+      createCapability(cap.selfTestResult, {
+        icon: faClipboardCheck,
+        title: 'Self Test',
+        value: (e) => e.value,
+      }),
+    ],
+    getGraphSections: () => [
+      { title: 'Runtime Remaining', graphs: [{ id: 'ups-runtime', yMin: 0 }] },
+      { title: 'Load', graphs: [{ id: 'ups-load', yMin: 0 }] },
     ],
   },
 

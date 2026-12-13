@@ -369,6 +369,18 @@ export async function getCapabilityData(device: Device, capability: string, inst
       });
     }
 
+    case 'UNINTERRUPTIBLE_POWER_SUPPLY': {
+      const ups = device.getUninterruptiblePowerSupplyCapability(instanceId);
+      return awaitPromises({
+        type: 'UNINTERRUPTIBLE_POWER_SUPPLY' as const,
+        isOnBattery: mapBooleanState(ups.getIsOnBatteryEvent(), device),
+        runtimeRemainingMinutes: mapNumericState(ups.getRuntimeRemainingMinutesEvent(), device),
+        loadPercentage: mapNumericState(ups.getLoadPercentageEvent(), device),
+        needsBatteryReplacement: mapBooleanState(ups.getNeedsBatteryReplacementEvent(), device),
+        selfTestResult: mapStringState(ups.getSelfTestResultEvent(), device),
+      });
+    }
+
     case 'ENERGY_MONITOR': {
       const energyMonitor = device.getEnergyMonitorCapability(instanceId);
       const avgUnitPriceSince = device.createdAt > CURRENT_TARIFF_START ? device.createdAt : CURRENT_TARIFF_START;
