@@ -1136,11 +1136,6 @@ export const registry: CapabilityUIRegistry = {
         title: 'Runtime',
         value: (e) => `${e.value} min`,
       }),
-      createCapability(cap.loadPercentage, {
-        icon: faGauge,
-        title: 'Load',
-        value: (e) => `${e.value}%`,
-      }),
       createCapability(cap.needsBatteryReplacement, {
         icon: faCarBattery,
         title: 'Battery Health',
@@ -1155,7 +1150,6 @@ export const registry: CapabilityUIRegistry = {
     ],
     getGraphSections: () => [
       { title: 'Runtime Remaining', graphs: [{ id: 'ups-runtime', yMin: 0 }] },
-      { title: 'Load', graphs: [{ id: 'ups-load', yMin: 0 }] },
     ],
   },
 

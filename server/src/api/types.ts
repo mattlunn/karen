@@ -122,7 +122,6 @@ export type CapabilityApiResponseBase = {
   type: 'UNINTERRUPTIBLE_POWER_SUPPLY';
   isOnBattery: BooleanStateApiResponse;
   runtimeRemainingMinutes: NumericStateApiResponse;
-  loadPercentage: NumericStateApiResponse;
   needsBatteryReplacement: BooleanStateApiResponse;
   selfTestResult: EnumStateApiResponse;
 } | {

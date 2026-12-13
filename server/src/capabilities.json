@@ -625,13 +625,6 @@
       "eventName": "ups_runtime_remaining_minutes"
     },
     {
-      "name": "LoadPercentage",
-      "isWriteable": false,
-      "type": "number",
-      "precision": 0,
-      "eventName": "ups_load_percentage"
-    },
-    {
       "name": "NeedsBatteryReplacement",
       "isWriteable": false,
       "type": "boolean",

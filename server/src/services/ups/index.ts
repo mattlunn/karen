@@ -17,11 +17,9 @@ async function storeVariables(device: Device, variables: Record<string, string>)
   const flags = (variables['ups.status'] ?? '').split(' ');
   const batteryPercentage = toNumberOrNull(variables['battery.charge']);
   const runtimeSeconds = toNumberOrNull(variables['battery.runtime']);
-  const loadPercentage = toNumberOrNull(variables['ups.load']);
   const currentPower = getCurrentPowerWatts(variables);
   const selfTestResult = variables['ups.test.result'];
   const updates: Promise<unknown>[] = [
-    ups.setIsOnBatteryState(flags.includes('OB')),
     ups.setNeedsBatteryReplacementState(flags.includes('RB')),
     device.getBatteryLowIndicatorCapability().setIsBatteryLowState(flags.includes('LB')),
   ];
@@ -34,10 +32,6 @@ async function storeVariables(device: Device, variables: Record<string, string>)
     updates.push(ups.setRuntimeRemainingMinutesState(Math.floor(runtimeSeconds / 60)));
   }
 
-  if (loadPercentage !== null) {
-    updates.push(ups.setLoadPercentageState(loadPercentage));
-  }
-
   if (currentPower !== null) {
     updates.push(device.getEnergyMonitorCapability().setCurrentPowerState(currentPower));
   }
@@ -47,6 +41,9 @@ async function storeVariables(device: Device, variables: Record<string, string>)
   }
 
   await Promise.all(updates);
+
+  // Last, so that the ups automation's on-battery notification reads this poll's runtime.
+  await ups.setIsOnBatteryState(flags.includes('OB'));
 }
 
 Device.registerProvider('ups', {

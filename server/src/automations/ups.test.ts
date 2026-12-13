@@ -13,7 +13,11 @@ jest.mock('../models/capabilities', () => ({
   }
 }));
 
-const ups = { name: 'UPS' };
+let mockRuntimeEvent: { value: number } | null = null;
+const ups = {
+  name: 'UPS',
+  getUninterruptiblePowerSupplyCapability: () => ({ getRuntimeRemainingMinutesEvent: async () => mockRuntimeEvent })
+};
 
 describe('ups', () => {
   beforeEach(() => {
@@ -21,13 +25,23 @@ describe('ups', () => {
     require('./ups').default({ audience: 'all' });
   });
 
-  it('notifies when the UPS switches to battery', async () => {
+  it('notifies when the UPS switches to battery, with how long the battery can last', async () => {
+    mockRuntimeEvent = { value: 49 };
     await mockHandlers.onBattery({ start: new Date(2026, 11, 13, 17, 5), getDevice: async () => ups });
 
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
       severity: 'warning',
       audience: 'all',
       devices: [ups],
+      message: 'The power is out. The UPS has been running on battery since 17:05. Its battery can provide about 49 minutes at the current load.'
+    }));
+  });
+
+  it('leaves the runtime out when the UPS has never reported one', async () => {
+    mockRuntimeEvent = null;
+    await mockHandlers.onBattery({ start: new Date(2026, 11, 13, 17, 5), getDevice: async () => ups });
+
+    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
       message: 'The power is out. The UPS has been running on battery since 17:05.'
     }));
   });

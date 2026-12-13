@@ -375,7 +375,6 @@ export async function getCapabilityData(device: Device, capability: string, inst
         type: 'UNINTERRUPTIBLE_POWER_SUPPLY' as const,
         isOnBattery: mapBooleanState(ups.getIsOnBatteryEvent(), device),
         runtimeRemainingMinutes: mapNumericState(ups.getRuntimeRemainingMinutesEvent(), device),
-        loadPercentage: mapNumericState(ups.getLoadPercentageEvent(), device),
         needsBatteryReplacement: mapBooleanState(ups.getNeedsBatteryReplacementEvent(), device),
         selfTestResult: mapStringState(ups.getSelfTestResultEvent(), device),
       });

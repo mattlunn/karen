@@ -504,20 +504,6 @@ const historyFetchers = new Map<string, HistoryFetcher>([
           }))
       ])
     });
-  }],
-
-  // UPS - Load
-  ['ups-load', async (device, selector) => {
-    const ups = device.getUninterruptiblePowerSupplyCapability();
-
-    return {
-      lines: [
-        {
-          data: await mapNumericHistoryToResponse((hs) => ups.getLoadPercentageHistory(hs), selector),
-          label: 'Load (%)'
-        }
-      ]
-    };
   }]
 ]);
 
