@@ -45,6 +45,7 @@ import {
   faBottleDroplet,
   faJar,
   faMusic,
+  faFireBurner,
 } from '@fortawesome/free-solid-svg-icons';
 import { useQueryClient, QueryClient } from '@tanstack/react-query';
 import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../../api/types';
@@ -819,6 +820,29 @@ export const registry: CapabilityUIRegistry = {
         title: 'Salt',
         value: (e) => e.value ? 'LOW' : 'OK',
         isIssue: (e) => e.value,
+      }),
+    ],
+  },
+
+  OVEN: {
+    priority: 103,
+    getCapabilityMetrics: (cap) => [
+      createCapability(cap.isOn, {
+        icon: faFireBurner,
+        title: 'Oven',
+        value: (e) => e.value ? 'On' : 'Off',
+        iconColor: '#ff6f22',
+        iconHighlighted: (e) => e.value,
+      }),
+      createCapability(cap.targetTemperature, {
+        icon: faThermometerQuarter,
+        title: 'Target Temperature',
+        value: (e) => cap.isOn.value ? `${e.value}°C` : 'Off',
+      }),
+      createCapability(cap.currentTemperature, {
+        icon: faThermometerFull,
+        title: 'Current Temperature',
+        value: (e) => `${e.value}°C`,
       }),
     ],
   },

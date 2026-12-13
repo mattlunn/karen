@@ -1,6 +1,6 @@
 import { Device, Log } from '../../models';
 import logger from '../../logger';
-import { findDevices, setLights, setSwitches } from './actions';
+import { findDevices, preheatOven, setLights, setSwitches } from './actions';
 import { askClaude } from './claude';
 import { respondTo } from './commands';
 
@@ -11,6 +11,7 @@ jest.mock('./actions', () => ({
   findDevices: jest.fn(),
   setLights: jest.fn().mockResolvedValue('OK.'),
   setSwitches: jest.fn().mockResolvedValue('OK.'),
+  preheatOven: jest.fn().mockResolvedValue('Preheating the oven.'),
   setTimer: jest.fn(),
   cancelAllTimers: jest.fn(),
   describeTimers: jest.fn(),
@@ -54,6 +55,25 @@ describe('respondTo', () => {
 
     expect(await respondTo(satellite, 'Turn on the fireplace')).toBe('OK.');
     expect(setSwitches).toHaveBeenCalledWith({ devices: [], targets: ['fireplace'], missing: [] }, true);
+  });
+
+  it('preheats an oven by name', async () => {
+    const ovens = { devices: [], targets: ['oven'], missing: [] };
+
+    jest.mocked(findDevices).mockResolvedValue(ovens);
+
+    expect(await respondTo(satellite, 'Preheat the oven')).toBe('Preheating the oven.');
+    expect(findDevices).toHaveBeenCalledWith(satellite, 'OVEN', ['oven']);
+    expect(preheatOven).toHaveBeenCalledWith(ovens);
+  });
+
+  it("leaves preheating something that isn't an oven to Claude", async () => {
+    jest.mocked(preheatOven).mockClear();
+    jest.mocked(findDevices).mockImplementation(async (_, __, targets) => ({ devices: [], targets, missing: targets }));
+    jest.mocked(askClaude).mockResolvedValue({ speech: 'Warming up the car.', tools: ['car_climate'], spokenDirectly: true, outcome: 'answered' });
+
+    expect(await respondTo(satellite, 'Preheat the car')).toBe('Warming up the car.');
+    expect(preheatOven).not.toHaveBeenCalled();
   });
 
   it('logs an on/off command that fell through to Claude, with what Claude did', async () => {

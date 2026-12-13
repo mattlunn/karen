@@ -110,6 +110,25 @@ export async function setHeating(thermostats: FoundDevices, degrees: number, rel
   return confirm(thermostats, 'heating controls', done);
 }
 
+export async function preheatOven(ovens: FoundDevices): Promise<string> {
+  const [oven] = ovens.devices;
+
+  if (oven === undefined) {
+    return confirm(ovens, 'ovens');
+  }
+
+  const capability = oven.getOvenCapability();
+  const name = oven.name.toLowerCase();
+
+  if (await capability.getIsOn()) {
+    return `The ${name}'s already on.`;
+  }
+
+  await capability.setIsOn(true);
+
+  return `Preheating the ${name}.`;
+}
+
 export async function setTimer(satellite: Device, seconds: number, name: string | null): Promise<string> {
   await startTimer(satellite.providerId, seconds, name);
 
@@ -267,9 +286,10 @@ export async function setMusicVolume(satellite: Device, volume: number, relative
 }
 
 export async function describeHome(satellite: Device): Promise<string> {
-  const [lights, switches, thermostats, sensors, mediaPlayers, rooms] = await Promise.all([
+  const [lights, switches, ovens, thermostats, sensors, mediaPlayers, rooms] = await Promise.all([
     Device.findByCapability('LIGHT'),
     Device.findByCapability('SWITCH'),
+    Device.findByCapability('OVEN'),
     Device.findByCapability('THERMOSTAT'),
     Device.findByCapability('TEMPERATURE_SENSOR'),
     Device.findByCapability('MEDIA_PLAYER'),
@@ -286,6 +306,7 @@ export async function describeHome(satellite: Device): Promise<string> {
     `Rooms: ${rooms.map((room) => room.name).join(', ')}.`,
     `Lights: ${withRooms(lights)}.`,
     `Switches: ${withRooms(switches)}.`,
+    `Ovens: ${withRooms(ovens)}.`,
     `Rooms with heating controls: ${roomsOf(thermostats)}.`,
     `Rooms with temperature sensors: ${roomsOf(sensors)}.`,
     `Rooms music can play in: ${roomsOf(mediaPlayers)}.`,

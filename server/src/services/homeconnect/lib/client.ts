@@ -64,6 +64,29 @@ export default class ApiClient {
     return data.value;
   }
 
+  async getStatus(haId: string): Promise<ApplianceEvent[]> {
+    const data = await this.#request(`/homeappliances/${haId}/status`) as { status: ApplianceEvent[] };
+
+    return data.status;
+  }
+
+  async getSetting(haId: string, key: string): Promise<ApplianceEvent['value']> {
+    const data = await this.#request(`/homeappliances/${haId}/settings/${key}`) as { value: ApplianceEvent['value'] };
+
+    return data.value;
+  }
+
+  async setSetting(haId: string, key: string, value: ApplianceEvent['value']): Promise<void> {
+    await this.#request(`/homeappliances/${haId}/settings/${key}`, {
+      method: 'PUT',
+      body: JSON.stringify({ data: { key, value } }),
+    });
+  }
+
+  async getActiveProgram(haId: string): Promise<Program> {
+    return await this.#request(`/homeappliances/${haId}/programs/active`) as Program;
+  }
+
   async getCurrentEvents(haId: string): Promise<ApplianceEvent[]> {
     const data = await this.#request(`/homeappliances/${haId}/events`) as { events: ApplianceEvent[] };
 
@@ -116,6 +139,10 @@ export default class ApiClient {
       method: 'PUT',
       body: JSON.stringify({ data: program }),
     });
+  }
+
+  async stopProgram(haId: string): Promise<void> {
+    await this.#request(`/homeappliances/${haId}/programs/active`, { method: 'DELETE' });
   }
 
   async setActiveProgramOption(haId: string, option: ProgramOption): Promise<void> {

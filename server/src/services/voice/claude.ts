@@ -4,7 +4,7 @@ import config from '../../config';
 import dayjs from '../../dayjs';
 import type { Device } from '../../models';
 import {
-  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperature, describeTimers, findDevices, goingOut, playMusic, setBrightness, setHeating, setLights, setMusicVolume, setSwitches, setTimer,
+  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperature, describeTimers, findDevices, goingOut, playMusic, preheatOven, setBrightness, setHeating, setLights, setMusicVolume, setSwitches, setTimer,
 } from './actions';
 import { fetchForecast } from './weather';
 
@@ -53,6 +53,14 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
       on: z.boolean(),
     }),
     run: async (satellite, { targets, on }) => setSwitches(await findDevices(satellite, 'SWITCH', targets), on),
+  }),
+  preheat_oven: houseTool({
+    description: 'Preheat an oven.',
+    resultIsSpokenReply: true,
+    input: z.object({
+      oven: z.string().describe('An oven name, exactly as listed.'),
+    }),
+    run: async (satellite, { oven }) => preheatOven(await findDevices(satellite, 'OVEN', [oven])),
   }),
   get_temperature: houseTool({
     description: "The temperature in one room, and what its heating is set to. Call it once for each room to compare rooms.",

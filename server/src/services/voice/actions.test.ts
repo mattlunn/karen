@@ -1,5 +1,5 @@
 import { Device, Room } from '../../models';
-import { describeTemperature, findDevices, playMusic, setBrightness, setHeating, setMusicVolume, setSwitches } from './actions';
+import { describeTemperature, findDevices, playMusic, preheatOven, setBrightness, setHeating, setMusicVolume, setSwitches } from './actions';
 
 jest.mock('../../config', () => ({ __esModule: true, default: {} }));
 jest.mock('./timers', () => ({}));
@@ -10,6 +10,7 @@ interface FakeState {
   heatingTarget?: number;
   brightness?: number;
   volume?: number | null;
+  ovenIsOn?: boolean;
 }
 
 const rooms = [{ id: 1, name: 'Kitchen' }, { id: 2, name: 'Bedroom' }, { id: 3, name: 'Hall' }];
@@ -22,6 +23,10 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
   };
   const light = { getBrightness: jest.fn().mockResolvedValue(state.brightness ?? 0), setBrightness: jest.fn().mockResolvedValue(undefined) };
   const sw = { setIsOn: jest.fn().mockResolvedValue(undefined) };
+  const oven = {
+    getIsOn: jest.fn().mockResolvedValue(state.ovenIsOn ?? false),
+    setIsOn: jest.fn().mockResolvedValue(undefined),
+  };
   const mediaPlayer = {
     getVolumeEvent: jest.fn().mockResolvedValue(state.volume === undefined || state.volume === null ? null : { value: state.volume }),
     setVolume: jest.fn().mockResolvedValue(undefined),
@@ -36,6 +41,7 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
     thermostat,
     light,
     sw,
+    oven,
     mediaPlayer,
     getCapabilities: () => capabilities,
     getTemperatureSensorCapability: () => ({
@@ -44,6 +50,7 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
     getThermostatCapability: () => thermostat,
     getLightCapability: () => light,
     getSwitchCapability: () => sw,
+    getOvenCapability: () => oven,
     getMediaPlayerCapability: () => mediaPlayer,
   };
 }
@@ -118,6 +125,28 @@ describe('setSwitches', () => {
 
     expect(await setSwitches(await findDevices(satellite, 'SWITCH', ['fireplace', 'hot tub']), true)).toBe("OK, but I couldn't find hot tub.");
     expect(fireplace.sw.setIsOn).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('preheatOven', () => {
+  it('turns on only the oven asked for', async () => {
+    const oven = fake('Oven', 1, ['OVEN']);
+    const microwave = fake('Microwave', 1, ['OVEN']);
+
+    inHouse(oven, microwave);
+
+    expect(await preheatOven(await findDevices(satellite, 'OVEN', ['microwave']))).toBe('Preheating the microwave.');
+    expect(microwave.oven.setIsOn).toHaveBeenCalledWith(true);
+    expect(oven.oven.setIsOn).not.toHaveBeenCalled();
+  });
+
+  it("leaves an oven that's already on alone", async () => {
+    const oven = fake('Oven', 1, ['OVEN'], { ovenIsOn: true });
+
+    inHouse(oven);
+
+    expect(await preheatOven(await findDevices(satellite, 'OVEN', ['oven']))).toBe("The oven's already on.");
+    expect(oven.oven.setIsOn).not.toHaveBeenCalled();
   });
 });
 
