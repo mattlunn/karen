@@ -45,7 +45,7 @@ export default function ({
 }: z.infer<typeof parameters>) {
   async function calculateWarmupStartTime(device: Device, nextTarget: number, targetTime: Date): Promise<Dayjs | null>{
     const [currentTemp, currentTarget] = await Promise.all([
-      device.getThermostatCapability().getCurrentTemperature(),
+      device.getTemperatureSensorCapability().getCurrentTemperature(),
       device.getThermostatCapability().getTargetTemperature()
     ]);
 

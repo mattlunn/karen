@@ -106,7 +106,7 @@ export default async function (req: Request, res: Response) {
     temperatures: asyncMap(thermostats, async (device) => {
       const thermostat = device.getThermostatCapability();
       const [data, isPassive] = await Promise.all([
-        mapNumericHistoryToResponse((hs) => thermostat.getCurrentTemperatureHistory(hs), selector),
+        mapNumericHistoryToResponse((hs) => device.getTemperatureSensorCapability().getCurrentTemperatureHistory(hs), selector),
         thermostat.getIsPassive()
       ]);
 
@@ -121,7 +121,7 @@ export default async function (req: Request, res: Response) {
     temperatureDeltas: asyncMap(thermostats, async (device) => {
       const thermostat = device.getThermostatCapability();
       const [currentEvents, targetEvents, isPassive] = await Promise.all([
-        thermostat.getCurrentTemperatureHistory(selector),
+        device.getTemperatureSensorCapability().getCurrentTemperatureHistory(selector),
         thermostat.getTargetTemperatureHistory(selector),
         thermostat.getIsPassive()
       ]);

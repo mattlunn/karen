@@ -221,7 +221,7 @@ export async function getCapabilityData(device: Device, capability: string, inst
       return awaitPromises({
         type: 'THERMOSTAT' as const,
         targetTemperature: mapNumericState(thermostat.getTargetTemperatureEvent(), device),
-        currentTemperature: mapNumericState(thermostat.getCurrentTemperatureEvent(), device),
+        currentTemperature: mapNumericState(device.getTemperatureSensorCapability(instanceId).getCurrentTemperatureEvent(), device),
         isHeating: mapBooleanState(thermostat.getIsOnEvent(), device),
         power: mapNumericState(thermostat.getPowerEvent(), device),
         isPassive: mapBooleanState(thermostat.getIsPassiveEvent(), device)

@@ -185,7 +185,7 @@ Device.registerProvider('tado', {
 
         const warmupRates = (
           await Promise.all(fullPowerPeriods.map(async ({ start, end }) => {
-            const tempHistory = await thermostat.getCurrentTemperatureHistory({ since: start, until: end! });
+            const tempHistory = await device.getTemperatureSensorCapability().getCurrentTemperatureHistory({ since: start, until: end! });
             const tempAtStart = tempHistory.at(-1)?.value;
             const tempAtEnd = tempHistory[0]?.value;
 
@@ -264,7 +264,7 @@ nowAndSetCron(createBackgroundTransaction('tado:sync', async () => {
 
       thermostatCapability.setPowerState(zoneState.activityDataPoints.heatingPower.percentage, new Date(zoneState.activityDataPoints.heatingPower.timestamp)),
       thermostatCapability.setIsOnState(zoneState.activityDataPoints.heatingPower.percentage > 0, new Date(zoneState.activityDataPoints.heatingPower.timestamp)),
-      thermostatCapability.setCurrentTemperatureState(zoneState.sensorDataPoints.insideTemperature.celsius, new Date(zoneState.sensorDataPoints.insideTemperature.timestamp)),
+      device.getTemperatureSensorCapability().setCurrentTemperatureState(zoneState.sensorDataPoints.insideTemperature.celsius, new Date(zoneState.sensorDataPoints.insideTemperature.timestamp)),
       thermostatCapability.setTargetTemperatureState(zoneState.setting.power === 'ON' ? zoneState.setting.temperature.celsius : 0, new Date()),
       thermostatCapability.setIsPassiveState(config.tado.passive_zone_names.includes(device.name)),
       device.getConnectivityCapability().setIsConnectedState(zoneState.link.state === 'ONLINE' && !hasUncalibratedValve)

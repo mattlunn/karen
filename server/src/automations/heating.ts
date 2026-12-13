@@ -16,7 +16,7 @@ export default function ({ heatingSwitchName, temperatureDeltaSwitchOnThreshold 
     }
 
     const target = await triggeringDevice.getThermostatCapability().getTargetTemperature();
-    const current = await triggeringDevice.getThermostatCapability().getCurrentTemperature();
+    const current = await triggeringDevice.getTemperatureSensorCapability().getCurrentTemperature();
     const delta = target - current;
 
     if (delta <= temperatureDeltaSwitchOnThreshold) {
@@ -75,7 +75,7 @@ export default function ({ heatingSwitchName, temperatureDeltaSwitchOnThreshold 
     });
   }
 
-  DeviceCapabilityEvents.onThermostatCurrentTemperatureChanged(createBackgroundTransaction('automations:heating:thermostat-current-temperature-changed', async (event) => {
+  DeviceCapabilityEvents.onTemperatureSensorCurrentTemperatureChanged((device) => device.getCapabilities().includes('THERMOSTAT'), createBackgroundTransaction('automations:heating:thermostat-current-temperature-changed', async (event) => {
     await evaluateTurnOn(await event.getDevice());
   }));
 

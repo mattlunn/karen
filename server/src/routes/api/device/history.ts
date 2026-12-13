@@ -337,7 +337,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
     return awaitPromises({
       lines: Promise.all([
-        mapNumericHistoryToResponse((hs) => thermostat.getCurrentTemperatureHistory(hs), selector)
+        mapNumericHistoryToResponse((hs) => device.getTemperatureSensorCapability().getCurrentTemperatureHistory(hs), selector)
           .then(data => ({ data, label: 'Current Temperature', yAxisID: 'yTemperature' })),
         mapNumericHistoryToResponse((hs) => thermostat.getTargetTemperatureHistory(hs), selector)
           .then(data => ({ data, label: 'Target Temperature', yAxisID: 'yTemperature' })),
