@@ -55,12 +55,12 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
     run: async (satellite, { targets, on }) => setSwitches(await findDevices(satellite, 'SWITCH', targets), on),
   }),
   preheat_oven: houseTool({
-    description: 'Preheat the oven.',
+    description: 'Preheat an oven.',
     resultIsSpokenReply: true,
     input: z.object({
-      targets: z.array(z.string()).describe('Oven names, exactly as listed.'),
+      oven: z.string().describe('An oven name, exactly as listed.'),
     }),
-    run: async (satellite, { targets }) => preheatOven(await findDevices(satellite, 'OVEN', targets)),
+    run: async (satellite, { oven }) => preheatOven(await findDevices(satellite, 'OVEN', [oven])),
   }),
   get_temperature: houseTool({
     description: "The temperature in one room, and what its heating is set to. Call it once for each room to compare rooms.",

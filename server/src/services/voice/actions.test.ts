@@ -129,13 +129,15 @@ describe('setSwitches', () => {
 });
 
 describe('preheatOven', () => {
-  it('turns the oven on', async () => {
+  it('turns on only the oven asked for', async () => {
     const oven = fake('Oven', 1, ['OVEN']);
+    const microwave = fake('Microwave', 1, ['OVEN']);
 
-    inHouse(oven);
+    inHouse(oven, microwave);
 
-    expect(await preheatOven(await findDevices(satellite, 'OVEN', ['oven']))).toBe('Preheating the oven.');
-    expect(oven.oven.setIsOn).toHaveBeenCalledWith(true);
+    expect(await preheatOven(await findDevices(satellite, 'OVEN', ['microwave']))).toBe('Preheating the microwave.');
+    expect(microwave.oven.setIsOn).toHaveBeenCalledWith(true);
+    expect(oven.oven.setIsOn).not.toHaveBeenCalled();
   });
 
   it("leaves an oven that's already on alone", async () => {

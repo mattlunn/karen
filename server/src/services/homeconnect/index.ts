@@ -24,10 +24,7 @@ const SETPOINT_TEMPERATURE = 'Cooking.Oven.Option.SetpointTemperature';
 const POWER_STATE = 'BSH.Common.Setting.PowerState';
 const POWER_STATE_ON = 'BSH.Common.EnumType.PowerState.On';
 const HOT_AIR = 'Cooking.Oven.Program.HeatingMode.HotAir';
-const FAST_PRE_HEAT = 'Cooking.Oven.Option.FastPreHeat';
 const PREHEAT_TEMPERATURE = 200;
-// Combination microwaves are Home Connect "Oven"s too.
-const OVEN_NAME = 'Oven';
 const EVENT_STREAM_MIN_RETRY_SECONDS = 10;
 const EVENT_STREAM_MAX_RETRY_SECONDS = 60 * 60;
 
@@ -229,10 +226,7 @@ Device.registerProvider('homeconnect', {
 
         await client.startProgram(device.providerId, {
           key: HOT_AIR,
-          options: [
-            { key: SETPOINT_TEMPERATURE, value: PREHEAT_TEMPERATURE, unit: '°C' },
-            { key: FAST_PRE_HEAT, value: true },
-          ],
+          options: [{ key: SETPOINT_TEMPERATURE, value: PREHEAT_TEMPERATURE, unit: '°C' }],
         });
       },
     };
@@ -286,7 +280,7 @@ Device.registerProvider('homeconnect', {
 
   async synchronize() {
     for (const appliance of await client.getAppliances()) {
-      if (appliance.type !== 'Dishwasher' && !(appliance.type === 'Oven' && appliance.name === OVEN_NAME)) {
+      if (appliance.type !== 'Dishwasher' && appliance.type !== 'Oven') {
         continue;
       }
 

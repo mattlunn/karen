@@ -118,14 +118,15 @@ export async function preheatOven(ovens: FoundDevices): Promise<string> {
   }
 
   const capability = oven.getOvenCapability();
+  const name = oven.name.toLowerCase();
 
   if (await capability.getIsOn()) {
-    return "The oven's already on.";
+    return `The ${name}'s already on.`;
   }
 
   await capability.setIsOn(true);
 
-  return confirm(ovens, 'ovens', 'Preheating the oven.');
+  return `Preheating the ${name}.`;
 }
 
 export async function setTimer(satellite: Device, seconds: number, name: string | null): Promise<string> {
