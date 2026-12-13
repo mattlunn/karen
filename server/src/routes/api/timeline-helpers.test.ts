@@ -17,9 +17,12 @@ function segment(id: number, start: string, end: string | null): BooleanEvent {
   return { id, value: true, start: new Date(start), end: end === null ? null : new Date(end) } as BooleanEvent;
 }
 
-function fakeDevice(capability: Record<string, unknown>): Device {
+function fakeDevice(...capabilities: Record<string, unknown>[]): Device {
+  const all = capabilities.map((capability, i): Record<string, unknown> => ({ id: i + 1, providerInstanceId: null, name: null, ...capability }));
+
   return {
-    getAllCapabilities: () => [{ instanceId: null, name: null, ...capability }]
+    getAllCapabilities: () => all,
+    getCapabilitiesOfType: (type: string) => all.filter((capability) => capability.type === type)
   } as unknown as Device;
 }
 
@@ -31,8 +34,8 @@ describe('getDeviceTimelineEvents', () => {
     });
 
     expect(await getDeviceTimelineEvents(device, selector)).toEqual([
-      { type: 'connectivity-online', timestamp: '2026-12-09T08:00:00.000Z', capability: 'CONNECTIVITY', instanceId: null, instanceName: null },
-      { type: 'connectivity-offline', timestamp: '2026-12-09T09:00:00.000Z', capability: 'CONNECTIVITY', instanceId: null, instanceName: null }
+      { type: 'connectivity-online', timestamp: '2026-12-09T08:00:00.000Z', capability: 'CONNECTIVITY', capabilityInstanceId: 1, label: null },
+      { type: 'connectivity-offline', timestamp: '2026-12-09T09:00:00.000Z', capability: 'CONNECTIVITY', capabilityInstanceId: 1, label: null }
     ]);
   });
 
@@ -43,7 +46,7 @@ describe('getDeviceTimelineEvents', () => {
     });
 
     expect(await getDeviceTimelineEvents(device, selector)).toEqual([
-      { type: 'lock-unlocked', timestamp: '2026-12-09T07:30:00.000Z', capability: 'LOCK', instanceId: null, instanceName: null }
+      { type: 'lock-unlocked', timestamp: '2026-12-09T07:30:00.000Z', capability: 'LOCK', capabilityInstanceId: 1, label: null }
     ]);
   });
 
@@ -52,13 +55,18 @@ describe('getDeviceTimelineEvents', () => {
 
     const device = fakeDevice({
       type: 'MOTION_SENSOR',
-      instanceId: 'zone-1',
-      name: 'Hallway',
+      providerInstanceId: 'zone-1',
+      name: 'Zone 1',
       getHasMotionHistory: async () => [segment(2, '2026-12-09T10:00:00.000Z', null)]
+    }, {
+      type: 'MOTION_SENSOR',
+      providerInstanceId: 'zone-2',
+      name: 'Zone 2',
+      getHasMotionHistory: async () => []
     });
 
     expect(await getDeviceTimelineEvents(device, selector)).toEqual([
-      { type: 'motion-start', timestamp: '2026-12-09T10:00:00.000Z', recordingId: 7, capability: 'MOTION_SENSOR', instanceId: 'zone-1', instanceName: 'Hallway' }
+      { type: 'motion-start', timestamp: '2026-12-09T10:00:00.000Z', recordingId: 7, capability: 'MOTION_SENSOR', capabilityInstanceId: 1, label: 'Zone 1' }
     ]);
   });
 });

@@ -30,6 +30,7 @@ import {
   faRoad,
   faHouse,
   faCalendarCheck,
+  faUtensils,
   faPlug,
   faTrash,
   faHandPointer,
@@ -40,7 +41,7 @@ import {
   faSignal,
   faTv,
   faSterlingSign,
-  faRotate,
+  faJugDetergent,
   faSoap,
   faBottleDroplet,
   faJar,
@@ -478,9 +479,9 @@ export const registry: CapabilityUIRegistry = {
   THERMOSTAT: {
     priority: 20,
     getCapabilityMetrics: (cap, device) => [
-      createCapability(cap.currentTemperature, {
+      createCapability(cap.targetTemperature, {
         icon: faThermometerFull,
-        title: 'Current Temperature',
+        title: 'Target Temperature',
         value: (e) => `${e.value.toFixed(1)}°C`,
         iconColor: '#ff6f22',
         iconHighlighted: !!cap.isHeating.value,
@@ -489,11 +490,6 @@ export const registry: CapabilityUIRegistry = {
             <ThermostatModal device={device} capability={cap} closeModal={closeModal} />
           );
         },
-      }),
-      createCapability(cap.targetTemperature, {
-        icon: faThermometerQuarter,
-        title: 'Target Temperature',
-        value: (e) => `${e.value.toFixed(1)}°C`,
       }),
       createCapability(cap.power, {
         icon: faFire,
@@ -767,7 +763,7 @@ export const registry: CapabilityUIRegistry = {
   },
 
   APPLIANCE: {
-    priority: 105,
+    priority: 38,
     getCapabilityMetrics: (cap, device) => {
       let tabletsFooter: string | undefined;
 
@@ -777,7 +773,7 @@ export const registry: CapabilityUIRegistry = {
 
       return [
         createCapability(null, {
-          icon: faRotate,
+          icon: faJugDetergent,
           title: 'Runs / week',
           value: cap.runsPerWeek.toFixed(1),
           footer: '28-day average',
@@ -797,10 +793,10 @@ export const registry: CapabilityUIRegistry = {
   },
 
   DISHWASHER: {
-    priority: 104,
+    priority: 37,
     getCapabilityMetrics: (cap) => [
       createCapability(null, {
-        icon: faCalendarCheck,
+        icon: faUtensils,
         title: 'Scheduled Start',
         value: cap.scheduledRun
           ? `${humanDate(dayjs(cap.scheduledRun.start))} at ${dayjs(cap.scheduledRun.start).format('HH:mm')}`
@@ -825,7 +821,7 @@ export const registry: CapabilityUIRegistry = {
   },
 
   OVEN: {
-    priority: 103,
+    priority: 36,
     getCapabilityMetrics: (cap) => [
       createCapability(cap.isOn, {
         icon: faFireBurner,

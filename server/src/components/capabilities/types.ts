@@ -133,7 +133,7 @@ export interface GraphConfig {
 
 type GraphSectionChrome = {
   title: string;
-  instanceId?: string | null;
+  capabilityInstanceId?: number;
   overridePreset?: DateRangePreset;
   overrideStart?: string;
   overrideEnd?: string;

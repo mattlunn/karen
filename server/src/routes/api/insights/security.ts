@@ -4,6 +4,7 @@ import { SecurityInsightsApiResponse } from '../../../api/types';
 import { HistorySelector } from '../../../models/capabilities/helpers';
 import { asyncMap } from '../../../helpers/array';
 import dayjs from '../../../dayjs';
+import { getCapabilityLabel } from '../device-helpers';
 
 export default async function (req: Request, res: Response) {
   const selector: HistorySelector = {
@@ -35,8 +36,8 @@ export default async function (req: Request, res: Response) {
 
     return {
       deviceId: device.id,
-      instanceId: sensor.providerInstanceId,
-      label: sensor.name ? `${device.name} · ${sensor.name}` : device.name,
+      capabilityInstanceId: sensor.id!,
+      label: [device.name, getCapabilityLabel(device, sensor)].filter(Boolean).join(' · '),
       countByHour,
       lastMotion: lastMotionEvent?.start.toISOString() ?? null
     };

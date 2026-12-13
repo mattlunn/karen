@@ -2,6 +2,7 @@ import { Device, Log, Recording, BooleanEvent, Op } from '../../models';
 import dayjs from '../../dayjs';
 import { AnyCapability } from '../../models/capabilities';
 import { TimeRangeSelector } from '../../models/capabilities/helpers';
+import { getCapabilityLabel } from './device-helpers';
 import { CapabilityTimelineEventApiResponse, CapabilityTimelineEventPayload, LogTimelineEventApiResponse, TimelineCapability } from '../../api/types';
 
 type TimelineEventSource = {
@@ -185,7 +186,7 @@ export async function getDeviceTimelineEvents(device: Device, selector: TimeRang
 
     const events = await source.events;
 
-    return events.map((event) => ({ ...event, capability: source.capability, instanceId: capability.providerInstanceId, instanceName: capability.name }));
+    return events.map((event) => ({ ...event, capability: source.capability, capabilityInstanceId: capability.id!, label: getCapabilityLabel(device, capability) }));
   }));
 
   return eventLists.flat().filter((event) => isWithinRange(event.timestamp, selector));

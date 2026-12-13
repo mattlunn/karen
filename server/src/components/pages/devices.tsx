@@ -10,12 +10,29 @@ import { humanDate } from '../../helpers/date';
 import IssuesIndicator from '../issues-indicator';
 import { getDeviceIcon } from '../capabilities';
 import { getIsConnected } from '../capabilities/helpers';
-import type { DevicesApiResponse, BrokenDeviceResponse, RestDeviceResponse } from '../../api/types';
+import type { BrokenDeviceResponse, ProviderDeviceApiResponse, RestDeviceResponse, UnplacedCapabilityInstanceApiResponse } from '../../api/types';
 
 function formatLastSeen(lastSeen: string): string {
   const date = dayjs(lastSeen);
 
   return `${date.format('HH:mm')} ${humanDate(date)}`;
+}
+
+function Lines({ lines }: { lines: string[] }) {
+  return lines.map((line, idx) => (
+    <React.Fragment key={idx}>
+      {idx > 0 && <br />}
+      {line}
+    </React.Fragment>
+  ));
+}
+
+function describeHardware({ manufacturer, model }: ProviderDeviceApiResponse): string {
+  return `${manufacturer} ${model}`;
+}
+
+function describeProviderId({ provider, providerId }: ProviderDeviceApiResponse): string {
+  return `${provider} ${providerId}`;
 }
 
 function DevicesTable({ devices }: { devices: RestDeviceResponse[] }) {
@@ -25,8 +42,7 @@ function DevicesTable({ devices }: { devices: RestDeviceResponse[] }) {
         <Table.Tr>
           <Table.Th w={1}></Table.Th>
           <Table.Th>Name</Table.Th>
-          <Table.Th visibleFrom="sm">Manufacturer</Table.Th>
-          <Table.Th>Model</Table.Th>
+          <Table.Th>Hardware</Table.Th>
           <Table.Th>Last Seen</Table.Th>
           <Table.Th></Table.Th>
         </Table.Tr>
@@ -44,8 +60,7 @@ function DevicesTable({ devices }: { devices: RestDeviceResponse[] }) {
                 {device.name}
               </Anchor>
             </Table.Td>
-            <Table.Td visibleFrom="sm">{device.manufacturer}</Table.Td>
-            <Table.Td>{device.model}</Table.Td>
+            <Table.Td><Lines lines={device.providerDevices.map(describeHardware)} /></Table.Td>
             <Table.Td>{formatLastSeen(device.lastSeen)}</Table.Td>
             <Table.Td><IssuesIndicator device={device} /></Table.Td>
           </Table.Tr>
@@ -62,8 +77,7 @@ function BrokenDevicesTable({ devices }: { devices: BrokenDeviceResponse[] }) {
         <Table.Tr>
           <Table.Th w={1}></Table.Th>
           <Table.Th>Name</Table.Th>
-          <Table.Th>Provider</Table.Th>
-          <Table.Th>Provider ID</Table.Th>
+          <Table.Th>Hardware</Table.Th>
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
@@ -75,8 +89,30 @@ function BrokenDevicesTable({ devices }: { devices: BrokenDeviceResponse[] }) {
                 {device.name}
               </Anchor>
             </Table.Td>
-            <Table.Td>{device.provider}</Table.Td>
-            <Table.Td>{device.providerId}</Table.Td>
+            <Table.Td><Lines lines={device.providerDevices.map(describeProviderId)} /></Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  );
+}
+
+function UnplacedCapabilitiesTable({ capabilities }: { capabilities: UnplacedCapabilityInstanceApiResponse[] }) {
+  return (
+    <Table striped highlightOnHover>
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>Capability</Table.Th>
+          <Table.Th>Hardware</Table.Th>
+          <Table.Th>Provider</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {capabilities.map((capability) => (
+          <Table.Tr key={capability.capabilityInstanceId}>
+            <Table.Td>{[capability.type, capability.name ?? capability.providerInstanceId].filter(Boolean).join(' · ')}</Table.Td>
+            <Table.Td>{describeHardware(capability.providerDevice)}</Table.Td>
+            <Table.Td>{describeProviderId(capability.providerDevice)}</Table.Td>
           </Table.Tr>
         ))}
       </Table.Tbody>
@@ -91,7 +127,7 @@ export default function Devices() {
     return <PageLoader />;
   }
 
-  const brokenDevices = data.brokenDevices;
+  const { brokenDevices, unplacedCapabilityInstances } = data;
   const { active, old } = data.devices
     .toSorted((a, b) => a.name.localeCompare(b.name))
     .reduce<{ active: RestDeviceResponse[]; old: RestDeviceResponse[] }>((acc, device) => {
@@ -143,6 +179,22 @@ export default function Devices() {
             {`${brokenDevices.length} device(s) cannot be shown due to errors mapping their capabilities`}
           </Alert>
           <BrokenDevicesTable devices={brokenDevices} />
+        </>
+      ) : null}
+
+      {unplacedCapabilityInstances.length > 0 ? (
+        <>
+          <Title order={3} mt="lg">Unplaced Capabilities</Title>
+          <Alert
+            variant="light"
+            color="orange"
+            icon={<FontAwesomeIcon icon={faExclamationTriangle} />}
+            mt="md"
+            mb="md"
+          >
+            {`${unplacedCapabilityInstances.length} capabilities aren't shown on any device`}
+          </Alert>
+          <UnplacedCapabilitiesTable capabilities={unplacedCapabilityInstances} />
         </>
       ) : null}
     </>

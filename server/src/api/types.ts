@@ -21,7 +21,6 @@ export type CapabilityApiResponseBase = {
   isOn: BooleanStateApiResponse;
 } | {
   type: 'THERMOSTAT';
-  currentTemperature: NumericStateApiResponse;
   targetTemperature: NumericStateApiResponse;
   power: NumericStateApiResponse;
   isHeating: BooleanStateApiResponse;
@@ -147,13 +146,11 @@ export type CapabilityApiResponseBase = {
   type: null;
 };
 
-// A device can expose several instances of one capability (e.g. a presence
-// sensor reporting occupancy per zone), so `capabilities` may contain more
-// than one entry of the same `type`, distinguished by `instanceId`. A null
-// instanceId is the singleton instance - the device itself.
+// `label` is null unless the device shows several capabilities of the same type.
 export type CapabilityInstanceMeta = {
-  instanceId: string | null;
-  instanceName: string | null;
+  capabilityInstanceId: number;
+  providerDeviceId: number;
+  label: string | null;
 };
 
 // Intersecting distributes over the union, so narrowing on `type` still works.
@@ -301,8 +298,8 @@ export type CapabilityTimelineEventPayload = {
 
 export type CapabilityTimelineEventApiResponse = CapabilityTimelineEventPayload & {
   capability: TimelineCapability;
-  instanceId: string | null;
-  instanceName: string | null;
+  capabilityInstanceId: number;
+  label: string | null;
 };
 
 export type LogTimelineEventApiResponse = {
@@ -370,29 +367,42 @@ export interface HomeRoom {
   displayWeight: number | null;
 }
 
+export interface ProviderDeviceApiResponse {
+  id: number;
+  provider: string;
+  providerId: string;
+  manufacturer: string;
+  model: string;
+}
+
 export interface RestDeviceResponse {
   id: number;
   name: string;
-  manufacturer: string;
-  model: string;
-  provider: string;
-  providerId: string;
   roomId: number | null;
   lastSeen: string;
+  providerDevices: ProviderDeviceApiResponse[];
   capabilities: CapabilityApiResponse[];
 }
 
 export interface BrokenDeviceResponse {
   id: number;
   name: string;
-  provider: string;
-  providerId: string;
+  providerDevices: ProviderDeviceApiResponse[];
+}
+
+export interface UnplacedCapabilityInstanceApiResponse {
+  capabilityInstanceId: number;
+  type: string;
+  providerInstanceId: string | null;
+  name: string | null;
+  providerDevice: ProviderDeviceApiResponse;
 }
 
 export interface DevicesApiResponse {
   rooms: HomeRoom[];
   devices: RestDeviceResponse[];
   brokenDevices: BrokenDeviceResponse[];
+  unplacedCapabilityInstances: UnplacedCapabilityInstanceApiResponse[];
 }
 
 // /api/device/:id/light endpoint
@@ -573,7 +583,7 @@ export type EnergyDeviceSummaryApiResponse = {
 export interface SecurityInsightsApiResponse {
   motionByDeviceHour: Array<{
     deviceId: number;
-    instanceId: string | null;
+    capabilityInstanceId: number;
     label: string;
     // Always 24 entries, one motion count per hour of day (0-23).
     countByHour: number[];

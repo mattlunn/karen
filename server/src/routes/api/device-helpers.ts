@@ -1,6 +1,7 @@
 import { Device, NumericEvent, BooleanEvent, StringEvent } from '../../models';
+import type { ProviderDevice } from '../../models';
 import { EnergyMonitorCapability, ElectricVehicleCapability, COMPUTED_EVENT_TYPES, AnyCapability } from '../../models/capabilities';
-import { NumericStateApiResponse, BooleanStateApiResponse, EnumStateApiResponse, RestDeviceResponse, CapabilityApiResponse, CapabilityApiResponseBase } from '../../api/types';
+import { NumericStateApiResponse, BooleanStateApiResponse, EnumStateApiResponse, RestDeviceResponse, CapabilityApiResponse, CapabilityApiResponseBase, ProviderDeviceApiResponse } from '../../api/types';
 import dayjs from '../../dayjs';
 import { awaitPromises } from '../../helpers/promises';
 import { filterClampAndSortHistory } from '../../helpers/history';
@@ -221,7 +222,6 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
       return awaitPromises({
         type: 'THERMOSTAT' as const,
         targetTemperature: mapNumericState(thermostat.getTargetTemperatureEvent(), device),
-        currentTemperature: mapNumericState(capability.providerDevice.getTemperatureSensorCapability(capability.providerInstanceId).getCurrentTemperatureEvent(), device),
         isHeating: mapBooleanState(thermostat.getIsOnEvent(), device),
         power: mapNumericState(thermostat.getPowerEvent(), device),
         isPassive: mapBooleanState(thermostat.getIsPassiveEvent(), device)
@@ -458,25 +458,38 @@ export function getLastSeenFromCapabilities(capabilities: CapabilityApiResponse[
   return latestDate;
 }
 
+export function mapProviderDeviceToResponse(providerDevice: ProviderDevice): ProviderDeviceApiResponse {
+  return {
+    id: providerDevice.id,
+    provider: providerDevice.provider,
+    providerId: providerDevice.providerId,
+    manufacturer: providerDevice.manufacturer,
+    model: providerDevice.model
+  };
+}
+
+export function getCapabilityLabel(device: Device, capability: AnyCapability): string | null {
+  if (device.getCapabilitiesOfType(capability.type).length < 2) {
+    return null;
+  }
+
+  return capability.name ?? capability.providerDevice.provider;
+}
+
 export async function mapDeviceToResponse(device: Device): Promise<RestDeviceResponse> {
   const capabilityData = await Promise.all(device.getAllCapabilities().map(async (capability) => ({
     ...await getCapabilityData(device, capability),
-    instanceId: capability.providerInstanceId,
-    instanceName: capability.name
+    capabilityInstanceId: capability.id!,
+    providerDeviceId: capability.providerDevice.id,
+    label: getCapabilityLabel(device, capability)
   })));
-
-  const lastSeen = getLastSeenFromCapabilities(capabilityData, device.createdAt);
-  const [providerDevice] = device.getProviderDevices();
 
   return {
     id: device.id,
     name: device.name,
-    manufacturer: providerDevice?.manufacturer ?? 'Unknown',
-    model: providerDevice?.model ?? 'Unknown',
-    provider: providerDevice?.provider ?? 'unknown',
-    providerId: providerDevice?.providerId ?? '',
     roomId: device.roomId,
-    lastSeen,
+    lastSeen: getLastSeenFromCapabilities(capabilityData, device.createdAt),
+    providerDevices: device.getProviderDevices().map(mapProviderDeviceToResponse),
     capabilities: capabilityData
   };
 }

@@ -308,8 +308,8 @@ function MotionHeatmapCard({ data }: { data: SecurityInsightsApiResponse['motion
           <div className={styles.heatmapLabels}>
             <div className={styles.heatmapLabelsContent}>
               <div className={styles.heatmapHeaderRow} />
-              {rows.map(({ deviceId, instanceId, label }) => (
-                <div key={`${deviceId}:${instanceId ?? ''}`} className={styles.heatmapLabel}>
+              {rows.map(({ deviceId, capabilityInstanceId, label }) => (
+                <div key={capabilityInstanceId} className={styles.heatmapLabel}>
                   <Anchor component={Link} to={`/device/${deviceId}`}>{label}</Anchor>
                 </div>
               ))}
@@ -327,8 +327,8 @@ function MotionHeatmapCard({ data }: { data: SecurityInsightsApiResponse['motion
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ deviceId, instanceId, countByHour, lastMotion }) => (
-                  <tr key={`${deviceId}:${instanceId ?? ''}`} className={styles.heatmapRow}>
+                {rows.map(({ capabilityInstanceId, countByHour, lastMotion }) => (
+                  <tr key={capabilityInstanceId} className={styles.heatmapRow}>
                     {countByHour.map((count, hour) => (
                       <td
                         key={hour}
