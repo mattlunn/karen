@@ -110,7 +110,7 @@ function UnplacedCapabilitiesTable({ capabilities }: { capabilities: UnplacedCap
       <Table.Tbody>
         {capabilities.map((capability) => (
           <Table.Tr key={capability.capabilityInstanceId}>
-            <Table.Td>{[capability.type, capability.name ?? capability.providerInstanceId].filter(Boolean).join(' · ')}</Table.Td>
+            <Table.Td>{[capability.type, capability.providerInstanceName ?? capability.providerInstanceId].filter(Boolean).join(' · ')}</Table.Td>
             <Table.Td>{describeHardware(capability.providerDevice)}</Table.Td>
             <Table.Td>{describeProviderId(capability.providerDevice)}</Table.Td>
           </Table.Tr>

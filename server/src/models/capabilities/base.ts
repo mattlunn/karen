@@ -28,8 +28,8 @@ export abstract class BaseCapabilityInstance {
     return this.#providerDevice;
   }
 
-  get name(): string | null {
-    return this.#providerDevice?.getProviderInstances(this.type).find(({ providerInstanceId }) => providerInstanceId === this.providerInstanceId)?.name ?? null;
+  get providerInstanceName(): string | null {
+    return this.#providerDevice?.getProviderInstances(this.type).find(({ providerInstanceId }) => providerInstanceId === this.providerInstanceId)?.providerInstanceName ?? null;
   }
 
   protected get provider(): ProviderHandler {

@@ -18,7 +18,7 @@ function segment(id: number, start: string, end: string | null): BooleanEvent {
 }
 
 function fakeDevice(...capabilities: Record<string, unknown>[]): Device {
-  const all = capabilities.map((capability, i): Record<string, unknown> => ({ id: i + 1, providerInstanceId: null, name: null, ...capability }));
+  const all = capabilities.map((capability, i): Record<string, unknown> => ({ id: i + 1, providerInstanceId: null, providerInstanceName: null, ...capability }));
 
   return {
     getCapabilityInstances: (type?: string) => all.filter((capability) => type === undefined || capability.type === type)
@@ -55,12 +55,12 @@ describe('getDeviceTimelineEvents', () => {
     const device = fakeDevice({
       type: 'MOTION_SENSOR',
       providerInstanceId: 'zone-1',
-      name: 'Zone 1',
+      providerInstanceName: 'Zone 1',
       getHasMotionHistory: async () => [segment(2, '2026-12-09T10:00:00.000Z', null)]
     }, {
       type: 'MOTION_SENSOR',
       providerInstanceId: 'zone-2',
-      name: 'Zone 2',
+      providerInstanceName: 'Zone 2',
       getHasMotionHistory: async () => []
     });
 

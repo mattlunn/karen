@@ -64,7 +64,7 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
    * dual plug's `SWITCH` and `ENERGY_MONITOR` both reporting `plug1`).
    */
   getProviderInstances(type: CapabilityType): ProviderInstance[] {
-    return this.getProvider().getProviderInstances?.(this, type) ?? [{ providerInstanceId: null, name: null }];
+    return this.getProvider().getProviderInstances?.(this, type) ?? [{ providerInstanceId: null, providerInstanceName: null }];
   }
 
   declaresCapabilityInstance(type: CapabilityType, providerInstanceId: string | null): boolean {
@@ -254,7 +254,7 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
  */
 export type ProviderInstance = {
   providerInstanceId: string | null;
-  name: string | null;
+  providerInstanceName: string | null;
 };
 
 export type ProviderHandler = {

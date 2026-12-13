@@ -1,6 +1,6 @@
 import { createStateDirectory, emptyStateDirectory, stopKaren } from '../testing/fake-restart';
 
-type Handler = (event: { hasEnded: () => boolean, getCapabilityInstance: () => { name: string | null } }) => Promise<void>;
+type Handler = (event: { hasEnded: () => boolean, getCapabilityInstance: () => { providerInstanceName: string | null } }) => Promise<void>;
 type Filter = (device: { name: string }) => boolean;
 
 const mockHandlers: Record<string, { filter: Filter, handler: Handler }[]> = { motion: [], lightOff: [] };
@@ -14,7 +14,7 @@ function mockSensorKey(name: string, zone: string | null = null) {
 async function mockEmit(type: string, deviceName: string, hasEnded: boolean, zone: string | null = null) {
   for (const { filter, handler } of mockHandlers[type]) {
     if (filter({ name: deviceName })) {
-      await handler({ hasEnded: () => hasEnded, getCapabilityInstance: () => ({ name: zone }) });
+      await handler({ hasEnded: () => hasEnded, getCapabilityInstance: () => ({ providerInstanceName: zone }) });
     }
   }
 }

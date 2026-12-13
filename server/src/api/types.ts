@@ -394,7 +394,7 @@ export interface UnplacedCapabilityInstanceApiResponse {
   capabilityInstanceId: number;
   type: string;
   providerInstanceId: string | null;
-  name: string | null;
+  providerInstanceName: string | null;
   providerDevice: ProviderDeviceApiResponse;
 }
 

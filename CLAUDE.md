@@ -189,7 +189,7 @@ devices ──< device_capability_instances >── capability_instances >──
 
 - A **capability** (`CapabilityType`, e.g. `LIGHT`, `ENERGY_MONITOR`) is an abstract kind of ability, declared in `capabilities.json`.
 - A **provider device** (`ProviderDevice`, `provider_devices`) is one integration's view of a piece of hardware or a service: `provider`, `providerId`, `manufacturer`, `model`, `meta`.
-- A **capability instance** (`CapabilityInstance`, `capability_instances`) is one provider device's instance of a capability: `type` plus the integration's own `providerInstanceId` (null for a single instance, e.g. `channel0` for a meter's first channel). Events hang off it. Rows are created on first write and never deleted.
+- A **capability instance** (`CapabilityInstance`, `capability_instances`) is one provider device's instance of a capability: `type` plus the integration's own `providerInstanceId` (null for a single instance, e.g. `channel0` for a meter's first channel). Where the integration also labels the instance (e.g. `Oven` for that channel), that's its `providerInstanceName`, read live from the provider rather than stored, so it changes if the label is changed at the source. Events hang off it. Rows are created on first write and never deleted.
 - A **device** (`Device`, `devices`) is what the UI shows and automations name: `name`, `roomId`. `device_capability_instances` says which capability instances it shows. A device can combine capability instances from several provider devices (an appliance's own integration plus the meter measuring it), and one capability instance can be shown on several devices.
 
 When a provider device reports a capability instance it hasn't before, the instance is placed on the device that already shows that provider device, if there's exactly one; otherwise it's left unplaced (listed on the devices page) and logged. `npm run place-capability-instances` writes the SQL (plus rollback) to create devices and place, move or unplace capability instances.
@@ -198,7 +198,7 @@ When a provider device reports a capability instance it hasn't before, the insta
 ```typescript
 ProviderDevice.registerProvider('providerName', {
   getCapabilityTypes(device: ProviderDevice): CapabilityType[],
-  getProviderInstances?(device, type): { providerInstanceId, name }[],  // for several instances of one type
+  getProviderInstances?(device, type): { providerInstanceId, providerInstanceName }[],  // for several instances of one type
   provideCapabilityName(): { action(device: ProviderDevice, ...) }
 });
 
@@ -207,7 +207,7 @@ await providerDevice.getCapabilityInstance('ENERGY_MONITOR', 'channel0').setCurr
 ```
 A new provider device is saved with `providerDevice.saveWithDevice(name)`, which creates a device to show it.
 
-**Consumers** (automations, routes) work with devices and never with provider ids or provider instance ids: `device.getCapabilityInstance('LIGHT')` returns the device's one instance of that capability (or an empty one that reads as defaults), typed as a `LightInstance`, and throws if the device shows several. Where it shows several, pick one by the name its provider gives it (`device.getCapabilityInstance('MOTION_SENSOR', 'Hallway')`, which is how automation config addresses a presence zone or a button), or take them all with `device.getCapabilityInstances('MOTION_SENSOR')` (every instance of every type, with no argument). `device.getCapabilityTypes()` and `Device.findByCapabilityType(type)` work with types. An event's `getCapabilityInstance()` returns the instance it was written through. An instance's and an event's `getDevices()` return every device showing the instance; `getDevice()` throws unless there's exactly one. Providers attach logs with `Log.notify({ capabilityInstances: [...] })`, which lands on every device showing them.
+**Consumers** (automations, routes) work with devices and never with provider ids or provider instance ids: `device.getCapabilityInstance('LIGHT')` returns the device's one instance of that capability (or an empty one that reads as defaults), typed as a `LightInstance`, and throws if the device shows several. Where it shows several, pick one by its `providerInstanceName` (`device.getCapabilityInstance('MOTION_SENSOR', 'Hallway')`, which is how automation config addresses a presence zone or a button), or take them all with `device.getCapabilityInstances('MOTION_SENSOR')` (every instance of every type, with no argument). `device.getCapabilityTypes()` and `Device.findByCapabilityType(type)` work with types. An event's `getCapabilityInstance()` returns the instance it was written through. An instance's and an event's `getDevices()` return every device showing the instance; `getDevice()` throws unless there's exactly one. Providers attach logs with `Log.notify({ capabilityInstances: [...] })`, which lands on every device showing them.
 
 Throughout, "capability" means a type (`CapabilityType`) and "capability instance" means one provider device's instance of it: the `CapabilityInstance` row, or the typed object (`BaseCapabilityInstance`, `LightInstance`, ...) that reads and writes its events.
 

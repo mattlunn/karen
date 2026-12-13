@@ -69,7 +69,7 @@ export default function ({ lights }: z.infer<typeof parameters>) {
       DeviceCapabilityEvents.onMotionSensorHasMotionChanged(
         device => device.name === name,
         createBackgroundTransaction('automations:light-auto-off:motion-changed', async (event: BooleanEvent) => {
-          if (zone !== undefined && event.getCapabilityInstance().name !== zone) {
+          if (zone !== undefined && event.getCapabilityInstance().providerInstanceName !== zone) {
             return;
           }
 

@@ -23,7 +23,7 @@ export default function ({ buttonName, dishwasherName, finishTimes }: z.infer<ty
   DeviceCapabilityEvents.onButtonPressed(
     device => device.name === buttonName,
     createBackgroundTransaction('automations:dishwasher', async (event: BooleanEvent) => {
-      const button = event.getCapabilityInstance().name;
+      const button = event.getCapabilityInstance().providerInstanceName;
       const finishTime = button === null ? undefined : finishTimes[button];
 
       if (finishTime === undefined) {

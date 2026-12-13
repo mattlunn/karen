@@ -43,15 +43,15 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     return [...new Map(this.#getLiveCapabilityInstances().map(({ providerDevice }) => [providerDevice!.id, providerDevice!])).values()];
   }
 
-  getCapabilityInstance<T extends CapabilityType>(type: T, name?: string): CapabilityInstanceOfType<T> {
-    const instances = this.getCapabilityInstances(type).filter((instance) => name === undefined || instance.name === name);
-    const description = name === undefined ? type : `${type} called "${name}"`;
+  getCapabilityInstance<T extends CapabilityType>(type: T, providerInstanceName?: string): CapabilityInstanceOfType<T> {
+    const instances = this.getCapabilityInstances(type).filter((instance) => providerInstanceName === undefined || instance.providerInstanceName === providerInstanceName);
+    const description = providerInstanceName === undefined ? type : `${type} called "${providerInstanceName}"`;
 
     if (instances.length > 1) {
       throw new Error(`Device ${this.id} (${this.name}) has ${instances.length} ${description} capability instances`);
     }
 
-    if (instances.length === 0 && name !== undefined) {
+    if (instances.length === 0 && providerInstanceName !== undefined) {
       throw new Error(`Device ${this.id} (${this.name}) has no ${description} capability instance`);
     }
 

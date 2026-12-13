@@ -473,7 +473,7 @@ export function getCapabilityLabel(device: Device, capability: AnyCapabilityInst
     return null;
   }
 
-  return capability.name ?? capability.providerDevice.provider;
+  return capability.providerInstanceName ?? capability.providerDevice.provider;
 }
 
 export async function mapDeviceToResponse(device: Device): Promise<RestDeviceResponse> {

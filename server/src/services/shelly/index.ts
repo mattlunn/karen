@@ -71,19 +71,19 @@ ProviderDevice.registerProvider('shelly', {
   getProviderInstances(device: ProviderDevice, capability: CapabilityType): ProviderInstance[] {
     // For Shelly Presence Gen4.
     if (capability === 'MOTION_SENSOR' && Array.isArray(device.meta.zones)) {
-      return (device.meta.zones as { id: string; name: string }[]).map(({ id, name }) => ({ providerInstanceId: id, name }));
+      return (device.meta.zones as { id: string; name: string }[]).map(({ id, name }) => ({ providerInstanceId: id, providerInstanceName: name }));
     }
 
     // For Shelly EM Gen3.
     if (capability === 'ENERGY_MONITOR' && Array.isArray(device.meta.channels)) {
-      return (device.meta.channels as { id: string; name: string }[]).map(({ id, name }) => ({ providerInstanceId: id, name }));
+      return (device.meta.channels as { id: string; name: string }[]).map(({ id, name }) => ({ providerInstanceId: id, providerInstanceName: name }));
     }
 
     if (capability === 'BUTTON' && device.model === 'SBBT-104CUS') {
-      return [1, 2, 3, 4].map((button) => ({ providerInstanceId: `button${button}`, name: `Button ${button}` }));
+      return [1, 2, 3, 4].map((button) => ({ providerInstanceId: `button${button}`, providerInstanceName: `Button ${button}` }));
     }
 
-    return [{ providerInstanceId: null, name: null }];
+    return [{ providerInstanceId: null, providerInstanceName: null }];
   },
 
   provideLightCapability() {

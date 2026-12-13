@@ -23,7 +23,7 @@ function getUnplacedCapabilityInstances(devices: Device[], providerDevices: Prov
           capabilityInstanceId: id,
           type,
           providerInstanceId,
-          name: providerDevice.getCapabilityInstance(type, providerInstanceId).name,
+          providerInstanceName: providerDevice.getCapabilityInstance(type, providerInstanceId).providerInstanceName,
           providerDevice: mapProviderDeviceToResponse(providerDevice)
         }));
     } catch (e) {
