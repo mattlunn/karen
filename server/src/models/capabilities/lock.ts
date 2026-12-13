@@ -1,9 +1,8 @@
 import { DeviceCapabilityEvents, LockBaseCapability } from './capabilities.gen';
+import { BooleanEvent } from '..';
 
 export class LockCapability extends LockBaseCapability {
   async ensureIsLocked(abortSignal: AbortSignal): Promise<void> {
-    const device = this.device;
-
     if (await this.getIsLocked()) {
       return;
     }
@@ -14,23 +13,27 @@ export class LockCapability extends LockBaseCapability {
         DeviceCapabilityEvents.offLockIsLockedStart(doorLockedHandler);
       }
 
-      function doorJammedHandler() {
-        cleanup();
-        rej(new Error('Lock is jammed'));
-      }
+      const doorJammedHandler = (e: BooleanEvent) => {
+        if (e.capabilityInstanceId === this.id) {
+          cleanup();
+          rej(new Error('Lock is jammed'));
+        }
+      };
 
-      function doorLockedHandler() {
-        cleanup();
-        res();
-      }
+      const doorLockedHandler = (e: BooleanEvent) => {
+        if (e.capabilityInstanceId === this.id) {
+          cleanup();
+          res();
+        }
+      };
 
       abortSignal.addEventListener('abort', () => {
         cleanup();
         rej(abortSignal.reason);
       });
 
-      DeviceCapabilityEvents.onLockIsJammed(d => d.id === device.id, doorJammedHandler);
-      DeviceCapabilityEvents.onLockIsLockedStart(d => d.id === device.id, doorLockedHandler);
+      DeviceCapabilityEvents.onLockIsJammed(doorJammedHandler);
+      DeviceCapabilityEvents.onLockIsLockedStart(doorLockedHandler);
 
       this.setIsLocked(true);
     });

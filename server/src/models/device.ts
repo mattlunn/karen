@@ -1,45 +1,33 @@
-import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, HasManyGetAssociationsMixin, CreationOptional, NonAttribute } from 'sequelize';
-import logger from '../logger';
-import { Event } from './event';
+import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional, NonAttribute, Op } from 'sequelize';
+import { CapabilityInstance, CapabilityInstancePlacement } from './capability-instance';
+import { ProviderDevice } from './provider-device';
 import {
   CapabilityType,
-  ProviderLightCapability,
-  ProviderLockCapability,
-  ProviderMotionSensorSensitivityCapability,
-  ProviderSpeakerCapability,
-  ProviderThermostatCapability,
-  ProviderSwitchCapability,
-  ProviderTelevisionCapability,
-  ProviderMediaPlayerCapability,
-  ProviderElectricVehicleCapability,
-  ProviderHeatPumpCapability,
-  ProviderEnergyCostCapability,
-  ProviderApplianceCapability,
-  ProviderDishwasherCapability,
-  ProviderOvenCapability,
-
-  LightSensorCapability,
-  HumiditySensorCapability,
-  LightCapability,
-  BatteryLevelIndicatorCapability,
+  CapabilityOfType,
+  createCapability,
+  AnyCapability,
+  ConnectivityCapability,
   BatteryLowIndicatorCapability,
+  BatteryLevelIndicatorCapability,
   LockCapability,
+  LightCapability,
+  ThermostatCapability,
   MotionSensorCapability,
   MotionSensorSensitivityCapability,
   TemperatureSensorCapability,
-  ThermostatCapability,
+  HeatPumpCapability,
+  LightSensorCapability,
+  HumiditySensorCapability,
+  SpeakerCapability,
   SwitchCapability,
   TelevisionCapability,
   MediaPlayerCapability,
-  HeatPumpCapability,
-  SpeakerCapability,
   ElectricVehicleCapability,
   BinCollectionCapability,
   ButtonCapability,
   DoorbellCapability,
   AlarmSensorCapability,
   ContactSensorCapability,
-  ConnectivityCapability,
   EnergyMonitorCapability,
   EnergyCostCapability,
   ApplianceCapability,
@@ -49,175 +37,167 @@ import {
 
 export class Device extends Model<InferAttributes<Device>, InferCreationAttributes<Device>> {
   declare id: CreationOptional<number>;
-  declare provider: string;
-  declare providerId: string;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
   declare deletedAt: CreationOptional<Date | null>;
-  declare name: CreationOptional<string>;
-  declare manufacturer: CreationOptional<string>;
-  declare model: CreationOptional<string>;
+  declare name: string;
   declare roomId: CreationOptional<number | null>;
-  declare metaStringified: CreationOptional<string | null>;
 
-  #metaParsed: Record<string, unknown>;
+  declare capabilityInstances?: NonAttribute<CapabilityInstance[]>;
 
-  declare getEvents: HasManyGetAssociationsMixin<{ start: Date; }>;
-
-  get meta(): NonAttribute<Record<string, unknown>> {
-    if (!this.#metaParsed) {
-      try {
-        this.#metaParsed = JSON.parse(this.metaStringified ?? '{}');
-      } catch (e) {
-        this.#metaParsed = {};
-      }
+  // Placed capabilities whose provider device still exists and still declares them.
+  #getLiveCapabilityInstances(): CapabilityInstance[] {
+    if (this.capabilityInstances === undefined) {
+      throw new Error(`Capability instances of device ${this.id} were not loaded`);
     }
 
-    return this.#metaParsed;
-  }
-
-  getConnectivityCapability(instanceId: string | null = null): ConnectivityCapability {
-    return new ConnectivityCapability(this, instanceId);
-  }
-
-  getBatteryLowIndicatorCapability(instanceId: string | null = null): BatteryLowIndicatorCapability {
-    return new BatteryLowIndicatorCapability(this, instanceId);
-  }
-
-  getBatteryLevelIndicatorCapability(instanceId: string | null = null): BatteryLevelIndicatorCapability {
-    return new BatteryLevelIndicatorCapability(this, instanceId);
-  }
-
-  getLockCapability(instanceId: string | null = null): LockCapability {
-    return new LockCapability(this, instanceId);
-  }
-
-  getLightCapability(instanceId: string | null = null): LightCapability {
-    return new LightCapability(this, instanceId);
-  }
-
-  getThermostatCapability(instanceId: string | null = null): ThermostatCapability {
-    return new ThermostatCapability(this, instanceId);
-  }
-
-  getMotionSensorCapability(instanceId: string | null = null): MotionSensorCapability {
-    return new MotionSensorCapability(this, instanceId);
-  }
-
-  getMotionSensorSensitivityCapability(instanceId: string | null = null): MotionSensorSensitivityCapability {
-    return new MotionSensorSensitivityCapability(this, instanceId);
-  }
-
-  getTemperatureSensorCapability(instanceId: string | null = null): TemperatureSensorCapability {
-    return new TemperatureSensorCapability(this, instanceId);
-  }
-
-  getHeatPumpCapability(instanceId: string | null = null): HeatPumpCapability {
-    return new HeatPumpCapability(this, instanceId);
-  }
-
-  getLightSensorCapability(instanceId: string | null = null): LightSensorCapability {
-    return new LightSensorCapability(this, instanceId);
-  }
-
-  getHumiditySensorCapability(instanceId: string | null = null): HumiditySensorCapability {
-    return new HumiditySensorCapability(this, instanceId);
-  }
-
-  getSpeakerCapability(instanceId: string | null = null): SpeakerCapability {
-    return new SpeakerCapability(this, instanceId);
-  }
-
-  getSwitchCapability(instanceId: string | null = null): SwitchCapability {
-    return new SwitchCapability(this, instanceId);
-  }
-
-  getTelevisionCapability(instanceId: string | null = null): TelevisionCapability {
-    return new TelevisionCapability(this, instanceId);
-  }
-
-  getMediaPlayerCapability(instanceId: string | null = null): MediaPlayerCapability {
-    return new MediaPlayerCapability(this, instanceId);
-  }
-
-  getElectricVehicleCapability(instanceId: string | null = null): ElectricVehicleCapability {
-    return new ElectricVehicleCapability(this, instanceId);
-  }
-
-  getBinCollectionCapability(instanceId: string | null = null): BinCollectionCapability {
-    return new BinCollectionCapability(this, instanceId);
-  }
-
-  getButtonCapability(instanceId: string | null = null): ButtonCapability {
-    return new ButtonCapability(this, instanceId);
-  }
-
-  getDoorbellCapability(instanceId: string | null = null): DoorbellCapability {
-    return new DoorbellCapability(this, instanceId);
-  }
-
-  getAlarmSensorCapability(instanceId: string | null = null): AlarmSensorCapability {
-    return new AlarmSensorCapability(this, instanceId);
-  }
-
-  getContactSensorCapability(instanceId: string | null = null): ContactSensorCapability {
-    return new ContactSensorCapability(this, instanceId);
-  }
-
-  getEnergyMonitorCapability(instanceId: string | null = null): EnergyMonitorCapability {
-    return new EnergyMonitorCapability(this, instanceId);
-  }
-
-  getEnergyCostCapability(instanceId: string | null = null): EnergyCostCapability {
-    return new EnergyCostCapability(this, instanceId);
-  }
-
-  getApplianceCapability(instanceId: string | null = null): ApplianceCapability {
-    return new ApplianceCapability(this, instanceId);
-  }
-
-  getDishwasherCapability(instanceId: string | null = null): DishwasherCapability {
-    return new DishwasherCapability(this, instanceId);
-  }
-
-  getOvenCapability(instanceId: string | null = null): OvenCapability {
-    return new OvenCapability(this, instanceId);
+    return this.capabilityInstances.filter(({ providerDevice, type, providerInstanceId }) => (
+      providerDevice
+      && ProviderDevice.isProviderRegistered(providerDevice.provider)
+      && providerDevice.declaresCapability(type, providerInstanceId)
+    ));
   }
 
   getCapabilities(): CapabilityType[] {
-    const provider = Device._providers.get(this.provider);
-
-    if (provider === undefined) {
-      throw new Error(`Provider ${this.provider} does not exist for device ${this.id} (${this.name})`);
-    }
-
-    return provider.getCapabilities(this);
+    return [...new Set(this.#getLiveCapabilityInstances().map(({ type }) => type))];
   }
 
-  /**
-   * The instances of a capability this device exposes. Providers that don't
-   * implement `getCapabilityInstances` describe a device with exactly one,
-   * unnamed instance of each capability - which is every provider today.
-   *
-   * Instance ids share one namespace across the device, so a provider
-   * returning the same id for two capabilities is what links them (e.g. a
-   * dual plug's `SWITCH` and `ENERGY_MONITOR` both reporting `plug1`).
-   */
-  getCapabilityInstances(capability: CapabilityType): CapabilityInstance[] {
-    const provider = Device._providers.get(this.provider);
-
-    if (provider === undefined) {
-      throw new Error(`Provider ${this.provider} does not exist for device ${this.id} (${this.name})`);
-    }
-
-    return provider.getCapabilityInstances?.(this, capability) ?? [{ id: null, name: null }];
+  getCapabilitiesOfType<T extends CapabilityType>(type: T): CapabilityOfType<T>[] {
+    return this.#getLiveCapabilityInstances()
+      .filter((record) => record.type === type)
+      .sort((a, b) => a.id - b.id)
+      .map((record) => createCapability(type, record.providerDevice!, record.providerInstanceId, record));
   }
 
-  async getLatestEvent(type: string, instanceId: string | null = null): Promise<Event | null> {
-    return Event.findOne({
-      where: { deviceId: this.id, type, instanceId },
-      order: [['start', 'DESC']]
-    });
+  getAllCapabilities(): AnyCapability[] {
+    return this.getCapabilities().flatMap((type) => this.getCapabilitiesOfType(type));
+  }
+
+  getProviderDevices(): ProviderDevice[] {
+    return [...new Map(this.#getLiveCapabilityInstances().map(({ providerDevice }) => [providerDevice!.id, providerDevice!])).values()];
+  }
+
+  #getOnlyCapability<T extends CapabilityType>(type: T, name?: string): CapabilityOfType<T> {
+    const capabilities = this.getCapabilitiesOfType(type).filter((capability) => name === undefined || capability.name === name);
+    const description = name === undefined ? type : `${type} called "${name}"`;
+
+    if (capabilities.length > 1) {
+      throw new Error(`Device ${this.id} (${this.name}) has ${capabilities.length} ${description} capabilities`);
+    }
+
+    if (capabilities.length === 0 && name !== undefined) {
+      throw new Error(`Device ${this.id} (${this.name}) has no ${description} capability`);
+    }
+
+    return capabilities[0] ?? createCapability(type, null, null, null);
+  }
+
+  getConnectivityCapability(name?: string): ConnectivityCapability {
+    return this.#getOnlyCapability('CONNECTIVITY', name);
+  }
+
+  getBatteryLowIndicatorCapability(name?: string): BatteryLowIndicatorCapability {
+    return this.#getOnlyCapability('BATTERY_LOW_INDICATOR', name);
+  }
+
+  getBatteryLevelIndicatorCapability(name?: string): BatteryLevelIndicatorCapability {
+    return this.#getOnlyCapability('BATTERY_LEVEL_INDICATOR', name);
+  }
+
+  getLockCapability(name?: string): LockCapability {
+    return this.#getOnlyCapability('LOCK', name);
+  }
+
+  getLightCapability(name?: string): LightCapability {
+    return this.#getOnlyCapability('LIGHT', name);
+  }
+
+  getThermostatCapability(name?: string): ThermostatCapability {
+    return this.#getOnlyCapability('THERMOSTAT', name);
+  }
+
+  getMotionSensorCapability(name?: string): MotionSensorCapability {
+    return this.#getOnlyCapability('MOTION_SENSOR', name);
+  }
+
+  getMotionSensorSensitivityCapability(name?: string): MotionSensorSensitivityCapability {
+    return this.#getOnlyCapability('MOTION_SENSOR_SENSITIVITY', name);
+  }
+
+  getTemperatureSensorCapability(name?: string): TemperatureSensorCapability {
+    return this.#getOnlyCapability('TEMPERATURE_SENSOR', name);
+  }
+
+  getHeatPumpCapability(name?: string): HeatPumpCapability {
+    return this.#getOnlyCapability('HEAT_PUMP', name);
+  }
+
+  getLightSensorCapability(name?: string): LightSensorCapability {
+    return this.#getOnlyCapability('LIGHT_SENSOR', name);
+  }
+
+  getHumiditySensorCapability(name?: string): HumiditySensorCapability {
+    return this.#getOnlyCapability('HUMIDITY_SENSOR', name);
+  }
+
+  getSpeakerCapability(name?: string): SpeakerCapability {
+    return this.#getOnlyCapability('SPEAKER', name);
+  }
+
+  getSwitchCapability(name?: string): SwitchCapability {
+    return this.#getOnlyCapability('SWITCH', name);
+  }
+
+  getTelevisionCapability(name?: string): TelevisionCapability {
+    return this.#getOnlyCapability('TELEVISION', name);
+  }
+
+  getMediaPlayerCapability(name?: string): MediaPlayerCapability {
+    return this.#getOnlyCapability('MEDIA_PLAYER', name);
+  }
+
+  getElectricVehicleCapability(name?: string): ElectricVehicleCapability {
+    return this.#getOnlyCapability('ELECTRIC_VEHICLE', name);
+  }
+
+  getBinCollectionCapability(name?: string): BinCollectionCapability {
+    return this.#getOnlyCapability('BIN_COLLECTION', name);
+  }
+
+  getButtonCapability(name?: string): ButtonCapability {
+    return this.#getOnlyCapability('BUTTON', name);
+  }
+
+  getDoorbellCapability(name?: string): DoorbellCapability {
+    return this.#getOnlyCapability('DOORBELL', name);
+  }
+
+  getAlarmSensorCapability(name?: string): AlarmSensorCapability {
+    return this.#getOnlyCapability('ALARM_SENSOR', name);
+  }
+
+  getContactSensorCapability(name?: string): ContactSensorCapability {
+    return this.#getOnlyCapability('CONTACT_SENSOR', name);
+  }
+
+  getEnergyMonitorCapability(name?: string): EnergyMonitorCapability {
+    return this.#getOnlyCapability('ENERGY_MONITOR', name);
+  }
+
+  getEnergyCostCapability(name?: string): EnergyCostCapability {
+    return this.#getOnlyCapability('ENERGY_COST', name);
+  }
+
+  getApplianceCapability(name?: string): ApplianceCapability {
+    return this.#getOnlyCapability('APPLIANCE', name);
+  }
+
+  getDishwasherCapability(name?: string): DishwasherCapability {
+    return this.#getOnlyCapability('DISHWASHER', name);
+  }
+
+  getOvenCapability(name?: string): OvenCapability {
+    return this.#getOnlyCapability('OVEN', name);
   }
 
   static findByName(name: string): Promise<Device | null> {
@@ -238,7 +218,7 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     return device;
   }
 
-  static findById(id: string) {
+  static findById(id: string | number) {
     return this.findOne({
       where: {
         id
@@ -246,7 +226,7 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     });
   }
 
-  static async findByIdOrError(id: string) {
+  static async findByIdOrError(id: string | number) {
     const device = await this.findById(id);
 
     if (device === null) {
@@ -262,104 +242,16 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     return allDevices.filter(x => x.getCapabilities().includes(capability));
   }
 
-  static findByProviderId(provider: string, id: string) {
-    return this.findOne({
-      where: {
-        provider,
-        providerId: id
-      }
-    });
-  }
+  static async findShowingCapabilityInstance(capabilityInstanceId: number): Promise<Device[]> {
+    const placements = await CapabilityInstancePlacement.findAll({ where: { capabilityInstanceId } });
 
-  static async findByProviderIdOrError(provider: string, id: string) {
-    const device = await this.findOne({
-      where: {
-        provider,
-        providerId: id
-      }
-    });
-
-    if (device === null) {
-      throw new Error(`Device ${id} from ${provider} not found`);
+    if (placements.length === 0) {
+      return [];
     }
 
-    return device;
-  }
-
-  static findByProvider(provider: string) {
-    return this.findAll({
-      where: {
-        provider
-      }
-    });
-  }
-
-  static async synchronize() {
-    for (const [name, { synchronize }] of Device._providers) {
-      logger.info(`Synchronizing ${name}`);
-
-      try {
-        await synchronize();
-      } catch (e) {
-        logger.error(e, `Unable to synchronize devices for provider ${name}`);
-      }
-    }
-  }
-
-  static _providers = new Map<string, ProviderHandler>();
-
-  static registerProvider(name: string, handlers: ProviderHandler) {
-    this._providers.set(name, handlers);
-
-    handlers.synchronize().catch(e => logger.error(e));
-  }
-
-  static getProviderCapabilities(provider: string): ProviderHandler {
-    const providerHandler = this._providers.get(provider);
-
-    if (providerHandler === undefined) {
-      throw new Error(`Provider ${provider} does not exist`);
-    }
-
-    return providerHandler;
+    return this.findAll({ where: { id: { [Op.in]: placements.map(({ deviceId }) => deviceId) } } });
   }
 }
-
-/**
- * One instance of a capability on a device. A null id means the singleton
- * instance - the device itself - and is what every provider gets by default.
- */
-export type CapabilityInstance = {
-  id: string | null;
-  name: string | null;
-};
-
-type ProviderHandler = {
-  provideLightCapability?(): ProviderLightCapability;
-  provideLockCapability?(): ProviderLockCapability;
-  provideMotionSensorSensitivityCapability?(): ProviderMotionSensorSensitivityCapability;
-  provideThermostatCapability?(): ProviderThermostatCapability;
-  provideSwitchCapability?(): ProviderSwitchCapability;
-  provideTelevisionCapability?(): ProviderTelevisionCapability;
-  provideMediaPlayerCapability?(): ProviderMediaPlayerCapability;
-  provideSpeakerCapability?(): ProviderSpeakerCapability;
-  provideElectricVehicleCapability?(): ProviderElectricVehicleCapability;
-  provideHeatPumpCapability?(): ProviderHeatPumpCapability;
-  provideEnergyCostCapability?(): ProviderEnergyCostCapability;
-  provideApplianceCapability?(): ProviderApplianceCapability;
-  provideDishwasherCapability?(): ProviderDishwasherCapability;
-  provideOvenCapability?(): ProviderOvenCapability;
-
-  getCapabilities(device: Device): CapabilityType[];
-
-  // Optional: only providers with multi-instance hardware implement this.
-  // Keyed by capability so a device can expose instances for some capabilities
-  // while staying singleton for others (e.g. per-zone MOTION_SENSOR, but one
-  // device-level CONNECTIVITY).
-  getCapabilityInstances?(device: Device, capability: CapabilityType): CapabilityInstance[];
-
-  synchronize(): Promise<void>;
-};
 
 export default function (sequelize: Sequelize) {
   Device.init({
@@ -393,36 +285,8 @@ export default function (sequelize: Sequelize) {
       unique: true
     },
 
-    provider: {
-      type: DataTypes.STRING,
-      allowNull: false
-    },
-
-    providerId: {
-      type: DataTypes.STRING,
-      allowNull: false
-    },
-
-    manufacturer: {
-      type: DataTypes.STRING,
-      allowNull: false,
-      defaultValue: 'Unknown'
-    },
-
-    model: {
-      type: DataTypes.STRING,
-      allowNull: false,
-      defaultValue: 'Unknown'
-    },
-
     roomId: {
       type: DataTypes.NUMBER,
-      allowNull: true,
-      defaultValue: null
-    },
-
-    metaStringified: {
-      type: DataTypes.TEXT,
       allowNull: true,
       defaultValue: null
     }
@@ -430,9 +294,5 @@ export default function (sequelize: Sequelize) {
     sequelize,
     paranoid: true,
     modelName: 'device'
-  });
-
-  Device.addHook('beforeSave', (instance: Device) => {
-    instance.metaStringified = JSON.stringify(instance.meta);
   });
 }

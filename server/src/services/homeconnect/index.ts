@@ -1,4 +1,4 @@
-import { Device } from '../../models';
+import { ProviderDevice, Device } from '../../models';
 import config from '../../config';
 import { DishwasherScheduledRun } from '../../models/capabilities';
 import dayjs from '../../dayjs';
@@ -38,13 +38,13 @@ type StoredRun = {
 const client = new ApiClient(getAccessToken);
 
 // A run is only scheduled until it starts; after that the appliance is just running it.
-function getPendingRun(device: Device): StoredRun | null {
+function getPendingRun(device: ProviderDevice): StoredRun | null {
   const run = device.meta.scheduledRun as StoredRun | undefined;
 
   return run !== undefined && dayjs(run.start).isAfter(new Date()) ? run : null;
 }
 
-async function setPendingRun(device: Device, run: StoredRun | undefined): Promise<void> {
+async function setPendingRun(device: ProviderDevice, run: StoredRun | undefined): Promise<void> {
   device.meta.scheduledRun = run;
 
   await device.save();
@@ -87,7 +87,7 @@ function startInRelative(start: string, now: Date): ProgramOption {
   return { key: START_IN_RELATIVE, value: Math.max(0, dayjs(start).diff(now, 'second')), unit: 'seconds' };
 }
 
-async function applyDishwasherEvent(device: Device, event: ApplianceEvent): Promise<void> {
+async function applyDishwasherEvent(device: ProviderDevice, event: ApplianceEvent): Promise<void> {
   switch (event.key) {
     case SALT_NEARLY_EMPTY:
       await device.getDishwasherCapability().setIsSaltLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
@@ -99,7 +99,7 @@ async function applyDishwasherEvent(device: Device, event: ApplianceEvent): Prom
   }
 }
 
-async function applyOvenEvent(device: Device, event: ApplianceEvent): Promise<void> {
+async function applyOvenEvent(device: ProviderDevice, event: ApplianceEvent): Promise<void> {
   switch (event.key) {
     case OPERATION_STATE:
       await device.getOvenCapability().setIsOnState(OVEN_ON_OPERATION_STATES.includes(event.value as string));
@@ -115,7 +115,7 @@ async function applyOvenEvent(device: Device, event: ApplianceEvent): Promise<vo
   }
 }
 
-async function applyEvent(device: Device, event: ApplianceEvent): Promise<void> {
+async function applyEvent(device: ProviderDevice, event: ApplianceEvent): Promise<void> {
   if (device.model === 'Dishwasher') {
     await applyDishwasherEvent(device, event);
   } else if (device.model === 'Oven') {
@@ -123,7 +123,7 @@ async function applyEvent(device: Device, event: ApplianceEvent): Promise<void> 
   }
 }
 
-async function refreshOven(device: Device): Promise<void> {
+async function refreshOven(device: ProviderDevice): Promise<void> {
   const status = await client.getStatus(device.providerId);
 
   for (const event of status) {
@@ -137,7 +137,7 @@ async function refreshOven(device: Device): Promise<void> {
   }
 }
 
-async function refreshDishwasher(device: Device): Promise<void> {
+async function refreshDishwasher(device: ProviderDevice): Promise<void> {
   const presentEventKeys = (await client.getCurrentEvents(device.providerId)).filter(event => event.value === EVENT_PRESENT_STATE_PRESENT).map(event => event.key);
   const dishwasher = device.getDishwasherCapability();
 
@@ -148,7 +148,7 @@ async function refreshDishwasher(device: Device): Promise<void> {
 // Events raised while the stream was down are never replayed, so every connect starts from the appliances' current state.
 const refreshAppliances = createBackgroundTransaction('homeconnect:refresh-appliances', async () => {
   for (const appliance of await client.getAppliances()) {
-    const device = await Device.findByProviderId('homeconnect', appliance.haId);
+    const device = await ProviderDevice.findByProviderId('homeconnect', appliance.haId);
 
     if (device === null || !appliance.connected) {
       continue;
@@ -167,7 +167,7 @@ async function handleEventStreamMessage(message: EventStreamMessage): Promise<vo
     return;
   }
 
-  const device = await Device.findByProviderId('homeconnect', message.haId);
+  const device = await ProviderDevice.findByProviderId('homeconnect', message.haId);
 
   if (device === null) {
     return;
@@ -211,7 +211,7 @@ async function monitorEventStream(): Promise<void> {
 
 monitorEventStream();
 
-Device.registerProvider('homeconnect', {
+ProviderDevice.registerProvider('homeconnect', {
   getCapabilities(device) {
     switch (device.model) {
       case 'Dishwasher':
@@ -225,7 +225,7 @@ Device.registerProvider('homeconnect', {
 
   provideOvenCapability() {
     return {
-      async setIsOn(device: Device, isOn: boolean) {
+      async setIsOn(device: ProviderDevice, isOn: boolean) {
         if (!isOn) {
           await client.stopProgram(device.providerId);
 
@@ -250,13 +250,13 @@ Device.registerProvider('homeconnect', {
 
   provideDishwasherCapability() {
     return {
-      getScheduledRun(device: Device) {
+      getScheduledRun(device: ProviderDevice) {
         const run = getPendingRun(device);
 
         return run === null ? null : toScheduledRun(run);
       },
 
-      async scheduleToFinishBy(device: Device, finishBy: Date) {
+      async scheduleToFinishBy(device: ProviderDevice, finishBy: Date) {
         const state = await client.getOperationState(device.providerId);
 
         if (state !== OPERATION_STATE_READY && state !== OPERATION_STATE_DELAYED_START) {
@@ -300,16 +300,12 @@ Device.registerProvider('homeconnect', {
         continue;
       }
 
-      let device = await Device.findByProviderId('homeconnect', appliance.haId);
-
-      if (device === null) {
-        device = Device.build({ provider: 'homeconnect', providerId: appliance.haId, name: appliance.name });
-      }
+      const device = await ProviderDevice.findByProviderId('homeconnect', appliance.haId) ?? ProviderDevice.build({ provider: 'homeconnect', providerId: appliance.haId });
 
       device.manufacturer = 'Home Connect';
       device.model = appliance.type;
 
-      await device.save();
+      await device.saveWithDevice(appliance.name);
     }
   }
 });

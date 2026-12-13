@@ -15,9 +15,10 @@ jest.mock('./actions', () => ({
   setTimer: jest.fn(),
   cancelAllTimers: jest.fn(),
   describeTimers: jest.fn(),
+  getSatelliteId: jest.fn().mockReturnValue('kitchen'),
 }));
 
-const satellite = { providerId: 'kitchen' } as Device;
+const satellite = { name: 'Kitchen' } as Device;
 
 beforeEach(() => {
   jest.mocked(logger.info).mockClear();

@@ -12,15 +12,14 @@ export default async function (req: Request, res: Response) {
   };
 
   const motionDevices = await Device.findByCapability('MOTION_SENSOR');
-  const motionInstances = motionDevices.flatMap((device) =>
-    device.getCapabilityInstances('MOTION_SENSOR').map((instance) => ({ device, instance }))
+  const motionSensors = motionDevices.flatMap((device) =>
+    device.getCapabilitiesOfType('MOTION_SENSOR').map((sensor) => ({ device, sensor }))
   );
 
   // lastMotion is the instance's latest motion event full-stop, independent of the selected
   // range - it shows the sensor is still reporting at all. Every instance gets a row, even
   // with no motion in the range.
-  const motionByDeviceHour = await asyncMap(motionInstances, async ({ device, instance }) => {
-    const sensor = device.getMotionSensorCapability(instance.id);
+  const motionByDeviceHour = await asyncMap(motionSensors, async ({ device, sensor }) => {
     const [history, lastMotionEvent] = await Promise.all([
       sensor.getHasMotionHistory(selector),
       sensor.getHasMotionEvent()
@@ -36,8 +35,8 @@ export default async function (req: Request, res: Response) {
 
     return {
       deviceId: device.id,
-      instanceId: instance.id,
-      label: instance.name ? `${device.name} · ${instance.name}` : device.name,
+      instanceId: sensor.providerInstanceId,
+      label: sensor.name ? `${device.name} · ${sensor.name}` : device.name,
       countByHour,
       lastMotion: lastMotionEvent?.start.toISOString() ?? null
     };

@@ -1,6 +1,6 @@
 import { createStateDirectory, emptyStateDirectory, stopKaren } from '../testing/fake-restart';
 
-type Handler = (event: { hasEnded: () => boolean; instanceId?: string | null }) => Promise<void>;
+type Handler = (event: { hasEnded: () => boolean }) => Promise<void>;
 type Filter = (device: { name: string }) => boolean;
 
 const mockLights: Record<string, { isOn: boolean }> = {};
@@ -73,7 +73,7 @@ async function setMotion(name: string, hasMotion: boolean) {
 
   for (const { filter, handler } of mockHandlers.motionChanged) {
     if (filter({ name })) {
-      await handler({ hasEnded: () => !hasMotion, instanceId: null });
+      await handler({ hasEnded: () => !hasMotion });
     }
   }
 }

@@ -1,5 +1,6 @@
-import { BooleanEvent, Device, Event, NumericEvent, StringEvent, Op } from "../..";
+import { BooleanEvent, Event, NumericEvent, StringEvent, Op } from "../..";
 import { enqueueWorkItem } from "../../../queue";
+import type { BaseCapability } from "../base";
 
 export type TimeRangeSelector = { since: Date; until: Date };
 export type ValueFilter =
@@ -15,37 +16,52 @@ export type HistorySelector = TimeRangeSelector & {
 };
 
 // Overlapping writes to one series each supersede the same latest event, orphaning all but one of the events they create.
-function serialiseSeriesWrite<T>(device: Device, propertyName: string, instanceId: string | null, write: () => Promise<T>): Promise<T> {
-  return enqueueWorkItem(write, `event-series ${device.id} ${propertyName} ${instanceId ?? ''}`);
+function serialiseSeriesWrite<T>(capability: BaseCapability, propertyName: string, write: (capabilityInstanceId: number) => Promise<T>): Promise<T> {
+  const { providerDevice, type, providerInstanceId } = capability;
+
+  return enqueueWorkItem(async () => write((await capability.getOrCreateRecord()).id), `event-series ${providerDevice.id} ${type} ${providerInstanceId ?? ''} ${propertyName}`);
 }
 
-export async function getBooleanProperty(device: Device, propertyName: string, instanceId: string | null): Promise<boolean> {
-  const latestEvent = await device.getLatestEvent(propertyName, instanceId);
+async function getLatestEvent(capability: BaseCapability, propertyName: string): Promise<Event | null> {
+  const record = await capability.getRecord();
+
+  if (record === null) {
+    return null;
+  }
+
+  return Event.findOne({
+    where: { capabilityInstanceId: record.id, type: propertyName },
+    order: [['start', 'DESC']]
+  });
+}
+
+export async function getBooleanProperty(capability: BaseCapability, propertyName: string): Promise<boolean> {
+  const latestEvent = await getLatestEvent(capability, propertyName);
   return !!latestEvent && !latestEvent.end;
 }
 
-export async function getLatestBooleanEvent(device: Device, propertyName: string, instanceId: string | null): Promise<BooleanEvent | null> {
-  const event = await device.getLatestEvent(propertyName, instanceId);
-  return event ? new BooleanEvent(event) : null;
+export async function getLatestBooleanEvent(capability: BaseCapability, propertyName: string): Promise<BooleanEvent | null> {
+  const event = await getLatestEvent(capability, propertyName);
+  return event ? new BooleanEvent(event, capability) : null;
 }
 
-export async function getLatestNumericEvent(device: Device, propertyName: string, instanceId: string | null): Promise<NumericEvent | null> {
-  const event = await device.getLatestEvent(propertyName, instanceId);
-  return event ? new NumericEvent(event) : null;
+export async function getLatestNumericEvent(capability: BaseCapability, propertyName: string): Promise<NumericEvent | null> {
+  const event = await getLatestEvent(capability, propertyName);
+  return event ? new NumericEvent(event, capability) : null;
 }
 
-export async function getLatestStringEvent(device: Device, propertyName: string, instanceId: string | null): Promise<StringEvent | null> {
-  const event = await device.getLatestEvent(propertyName, instanceId);
-  return event ? new StringEvent(event) : null;
+export async function getLatestStringEvent(capability: BaseCapability, propertyName: string): Promise<StringEvent | null> {
+  const event = await getLatestEvent(capability, propertyName);
+  return event ? new StringEvent(event, capability) : null;
 }
 
-export async function getStringProperty(device: Device, propertyName: string, instanceId: string | null, defaultValue = ''): Promise<string> {
-  return (await device.getLatestEvent(propertyName, instanceId))?.stringValue ?? defaultValue;
+export async function getStringProperty(capability: BaseCapability, propertyName: string, defaultValue = ''): Promise<string> {
+  return (await getLatestEvent(capability, propertyName))?.stringValue ?? defaultValue;
 }
 
-export function setBooleanProperty(device: Device, propertyName: string, instanceId: string | null, propertyValue: boolean, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
-  return serialiseSeriesWrite(device, propertyName, instanceId, async () => {
-    const lastEvent = await device.getLatestEvent(propertyName, instanceId);
+export function setBooleanProperty(capability: BaseCapability, propertyName: string, propertyValue: boolean, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
+  return serialiseSeriesWrite(capability, propertyName, async (capabilityInstanceId) => {
+    const lastEvent = await getLatestEvent(capability, propertyName);
 
     // Reject historic inserts - use reset script instead
     if (lastEvent && stateTimestamp < lastEvent.start) {
@@ -75,13 +91,12 @@ export function setBooleanProperty(device: Device, propertyName: string, instanc
 
     if (isMomentary) {
       return await Event.create({
-        deviceId: device.id,
+        capabilityInstanceId,
         start: stateTimestamp,
         end: stateTimestamp,
         lastReported: reportedAt,
         value: Number(propertyValue),
-        type: propertyName,
-        instanceId
+        type: propertyName
       });
     } else {
       const valueHasChanged = !lastEvent || !lastEvent.end !== propertyValue;
@@ -99,12 +114,11 @@ export function setBooleanProperty(device: Device, propertyName: string, instanc
 
         if (propertyValue === true) {
           return await Event.create({
-            deviceId: device.id,
+            capabilityInstanceId,
             start: stateTimestamp,
             lastReported: reportedAt,
             value: Number(propertyValue),
-            type: propertyName,
-            instanceId
+            type: propertyName
           });
         }
       } else if (lastEvent) {
@@ -118,13 +132,13 @@ export function setBooleanProperty(device: Device, propertyName: string, instanc
   });
 }
 
-export async function getNumericProperty(device: Device, propertyName: string, instanceId: string | null, defaultValue = 0): Promise<number> {
-  return (await device.getLatestEvent(propertyName, instanceId))?.value ?? defaultValue;
+export async function getNumericProperty(capability: BaseCapability, propertyName: string, defaultValue = 0): Promise<number> {
+  return (await getLatestEvent(capability, propertyName))?.value ?? defaultValue;
 }
 
-export function setNumericProperty(device: Device, propertyName: string, instanceId: string | null, propertyValue: number, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
-  return serialiseSeriesWrite(device, propertyName, instanceId, async () => {
-    const lastEvent = await device.getLatestEvent(propertyName, instanceId);
+export function setNumericProperty(capability: BaseCapability, propertyName: string, propertyValue: number, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
+  return serialiseSeriesWrite(capability, propertyName, async (capabilityInstanceId) => {
+    const lastEvent = await getLatestEvent(capability, propertyName);
 
     // Reject historic inserts - use reset script instead
     if (lastEvent && stateTimestamp < lastEvent.start) {
@@ -143,13 +157,12 @@ export function setNumericProperty(device: Device, propertyName: string, instanc
 
     if (isMomentary) {
       return await Event.create({
-        deviceId: device.id,
+        capabilityInstanceId,
         start: stateTimestamp,
         end: stateTimestamp,
         lastReported: reportedAt,
         value: propertyValue,
-        type: propertyName,
-        instanceId
+        type: propertyName
       });
     } else {
       // Normal forward flow
@@ -163,12 +176,11 @@ export function setNumericProperty(device: Device, propertyName: string, instanc
         }
 
         return await Event.create({
-          deviceId: device.id,
+          capabilityInstanceId,
           start: stateTimestamp,
           lastReported: reportedAt,
           value: propertyValue,
-          type: propertyName,
-          instanceId
+          type: propertyName
         });
       }
 
@@ -180,9 +192,9 @@ export function setNumericProperty(device: Device, propertyName: string, instanc
   });
 }
 
-export function setStringProperty(device: Device, propertyName: string, instanceId: string | null, propertyValue: string, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
-  return serialiseSeriesWrite(device, propertyName, instanceId, async () => {
-    const lastEvent = await device.getLatestEvent(propertyName, instanceId);
+export function setStringProperty(capability: BaseCapability, propertyName: string, propertyValue: string, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
+  return serialiseSeriesWrite(capability, propertyName, async (capabilityInstanceId) => {
+    const lastEvent = await getLatestEvent(capability, propertyName);
 
     // Reject historic inserts - use reset script instead
     if (lastEvent && stateTimestamp < lastEvent.start) {
@@ -201,13 +213,12 @@ export function setStringProperty(device: Device, propertyName: string, instance
 
     if (isMomentary) {
       return await Event.create({
-        deviceId: device.id,
+        capabilityInstanceId,
         start: stateTimestamp,
         end: stateTimestamp,
         lastReported: reportedAt,
         stringValue: propertyValue,
-        type: propertyName,
-        instanceId
+        type: propertyName
       });
     } else {
       const valueHasChanged = !lastEvent || propertyValue !== lastEvent.stringValue;
@@ -220,12 +231,11 @@ export function setStringProperty(device: Device, propertyName: string, instance
         }
 
         return await Event.create({
-          deviceId: device.id,
+          capabilityInstanceId,
           start: stateTimestamp,
           lastReported: reportedAt,
           stringValue: propertyValue,
-          type: propertyName,
-          instanceId
+          type: propertyName
         });
       }
 
@@ -237,7 +247,7 @@ export function setStringProperty(device: Device, propertyName: string, instance
   });
 }
 
-async function getEventsInRange(device: Device, propertyName: string, instanceId: string | null, selector: HistorySelector): Promise<Event[]> {
+async function getEventsInRange(capability: BaseCapability, propertyName: string, selector: HistorySelector): Promise<Event[]> {
   let valueWhere: Record<string, unknown> = {};
 
   if (selector.value) {
@@ -250,11 +260,16 @@ async function getEventsInRange(device: Device, propertyName: string, instanceId
     else if ('lte' in f) valueWhere = { value: { [Op.lte]: f.lte } };
   }
 
+  const record = await capability.getRecord();
+
+  if (record === null) {
+    return [];
+  }
+
   return Event.findAll({
     where: {
-      deviceId: device.id,
+      capabilityInstanceId: record.id,
       type: propertyName,
-      instanceId,
       ...valueWhere,
       [Op.or]: [
         {
@@ -281,24 +296,24 @@ async function getEventsInRange(device: Device, propertyName: string, instanceId
   });
 }
 
-export async function getPropertyHistory<T extends (BooleanEvent | NumericEvent)>(device: Device, propertyName: string, instanceId: string | null, timeRangeSelector: HistorySelector, eventMapper: (event: Event) => T): Promise<T[]> {
+export async function getPropertyHistory<T extends (BooleanEvent | NumericEvent)>(capability: BaseCapability, propertyName: string, timeRangeSelector: HistorySelector, eventMapper: (event: Event) => T): Promise<T[]> {
   // Returns all events where:
   // - start is after since and before until, OR
   // - start is before since, and end is null or past since
-  const events = await getEventsInRange(device, propertyName, instanceId, timeRangeSelector);
+  const events = await getEventsInRange(capability, propertyName, timeRangeSelector);
 
   return events.map((event) => eventMapper(event));
 }
 
-export async function getBooleanPropertyHistory(device: Device, propertyName: string, instanceId: string | null, timeRangeSelector: HistorySelector): Promise<BooleanEvent[]> {
-  return getPropertyHistory(device, propertyName, instanceId, timeRangeSelector, (event) => new BooleanEvent(event));
+export async function getBooleanPropertyHistory(capability: BaseCapability, propertyName: string, timeRangeSelector: HistorySelector): Promise<BooleanEvent[]> {
+  return getPropertyHistory(capability, propertyName, timeRangeSelector, (event) => new BooleanEvent(event, capability));
 }
 
-export async function getNumericPropertyHistory(device: Device, propertyName: string, instanceId: string | null, timeRangeSelector: HistorySelector): Promise<NumericEvent[]> {
-  return getPropertyHistory(device, propertyName, instanceId, timeRangeSelector, (event) => new NumericEvent(event));
+export async function getNumericPropertyHistory(capability: BaseCapability, propertyName: string, timeRangeSelector: HistorySelector): Promise<NumericEvent[]> {
+  return getPropertyHistory(capability, propertyName, timeRangeSelector, (event) => new NumericEvent(event, capability));
 }
 
-export async function getStringPropertyHistory(device: Device, propertyName: string, instanceId: string | null, timeRangeSelector: HistorySelector): Promise<StringEvent[]> {
-  const events = await getEventsInRange(device, propertyName, instanceId, timeRangeSelector);
-  return events.map((event) => new StringEvent(event));
+export async function getStringPropertyHistory(capability: BaseCapability, propertyName: string, timeRangeSelector: HistorySelector): Promise<StringEvent[]> {
+  const events = await getEventsInRange(capability, propertyName, timeRangeSelector);
+  return events.map((event) => new StringEvent(event, capability));
 }

@@ -66,7 +66,7 @@ async function main() {
       const roomId = await askForRoomId(rl);
       const device = await installWifiDevice(ip, name, roomId);
 
-      console.log(`Installed device ${device.id} (${device.model}) as "${device.name}"`);
+      console.log(`Installed ${device.model} ${device.providerId} as "${name}"`);
 
       if (device.model === 'SNPL-00112UK') {
         const capabilityType = await rl.question('Is this plug a Light or a Switch? (light/switch): ');
@@ -84,7 +84,7 @@ async function main() {
       const roomId = await askForRoomId(rl);
       const device = await installWifiDevice(ip, name, roomId);
 
-      console.log(`Installed device ${device.id} (${device.model}) as "${device.name}"`);
+      console.log(`Installed ${device.model} ${device.providerId} as "${name}"`);
       console.log('Waiting for the device to come back online after reboot...');
 
       const withZones = await withRetries(() => installPresenceZones(ip));
@@ -97,7 +97,7 @@ async function main() {
       const roomId = await askForRoomId(rl);
       const device = await installWifiDevice(ip, name, roomId);
 
-      console.log(`Installed device ${device.id} (${device.model}) as "${device.name}"`);
+      console.log(`Installed ${device.model} ${device.providerId} as "${name}"`);
       console.log('Waiting for the device to come back online after reboot...');
 
       const withChannels = await withRetries(() => installEnergyMeterChannels(ip));
@@ -111,7 +111,7 @@ async function main() {
       const roomId = await askForRoomId(rl);
       const device = await installBluSensor(ip, mac, name, roomId, type.model);
 
-      console.log(`Installed device ${device.id} (${device.model}) as "${device.name}"`);
+      console.log(`Installed ${device.model} ${device.providerId} as "${name}"`);
     }
   } finally {
     rl.close();

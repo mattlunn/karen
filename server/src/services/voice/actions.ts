@@ -129,8 +129,12 @@ export async function preheatOven(ovens: FoundDevices): Promise<string> {
   return `Preheating the ${name}.`;
 }
 
+export function getSatelliteId(satellite: Device): string {
+  return satellite.getSpeakerCapability().providerDevice.providerId;
+}
+
 export async function setTimer(satellite: Device, seconds: number, name: string | null): Promise<string> {
-  await startTimer(satellite.providerId, seconds, name);
+  await startTimer(getSatelliteId(satellite), seconds, name);
 
   if (name === null) {
     return `Timer set for ${formatDuration(seconds)}.`;
@@ -140,13 +144,13 @@ export async function setTimer(satellite: Device, seconds: number, name: string 
 }
 
 export async function cancelAllTimers(satellite: Device): Promise<string> {
-  const cancelled = await cancelTimers(satellite.providerId);
+  const cancelled = await cancelTimers(getSatelliteId(satellite));
 
   return cancelled === 0 ? "There aren't any timers." : 'Cancelled.';
 }
 
 export function describeTimers(satellite: Device): string {
-  const timers = runningTimers(satellite.providerId);
+  const timers = runningTimers(getSatelliteId(satellite));
 
   if (timers.length === 0) {
     return "There aren't any timers.";

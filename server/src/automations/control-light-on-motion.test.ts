@@ -1,16 +1,20 @@
 import { createStateDirectory, emptyStateDirectory, stopKaren } from '../testing/fake-restart';
 
-type Handler = (event: { instanceId: string | null, hasEnded: () => boolean, getDevice: () => Promise<unknown> }) => Promise<void>;
+type Handler = (event: { hasEnded: () => boolean, getCapabilityInstance: () => { name: string | null } }) => Promise<void>;
 type Filter = (device: { name: string }) => boolean;
 
 const mockHandlers: Record<string, { filter: Filter, handler: Handler }[]> = { motion: [], lightOff: [] };
 const mockLights: Record<string, { isOn: boolean }> = {};
 const mockSensors: Record<string, { hasMotion: boolean }> = {};
 
-async function mockEmit(type: string, deviceName: string, hasEnded: boolean) {
+function mockSensorKey(name: string, zone: string | null = null) {
+  return `${name}/${zone ?? ''}`;
+}
+
+async function mockEmit(type: string, deviceName: string, hasEnded: boolean, zone: string | null = null) {
   for (const { filter, handler } of mockHandlers[type]) {
     if (filter({ name: deviceName })) {
-      await handler({ instanceId: null, hasEnded: () => hasEnded, getDevice: async () => mockDevice(deviceName) });
+      await handler({ hasEnded: () => hasEnded, getCapabilityInstance: () => ({ name: zone }) });
     }
   }
 }
@@ -32,8 +36,8 @@ function mockDevice(name: string) {
       setIsOn: (isOn: boolean) => mockSetLight(name, isOn),
       setBrightness: () => mockSetLight(name, true)
     }),
-    getMotionSensorCapability: () => ({
-      getHasMotion: async () => mockSensors[name].hasMotion
+    getMotionSensorCapability: (zone?: string) => ({
+      getHasMotion: async () => mockSensors[mockSensorKey(name, zone)].hasMotion
     }),
     getLightSensorCapability: () => ({
       getIlluminance: async () => 0
@@ -98,7 +102,7 @@ async function setUp({ lightIsOn = false, hasMotion = false } = {}) {
   };
 
   mockLights[lightName] = { isOn: lightIsOn };
-  mockSensors[sensorName] = { hasMotion };
+  mockSensors[mockSensorKey(sensorName)] = { hasMotion };
 
   startKaren(parameters);
 
@@ -107,14 +111,14 @@ async function setUp({ lightIsOn = false, hasMotion = false } = {}) {
   return { lightName, sensorName, parameters };
 }
 
-async function startMotion(sensorName: string) {
-  mockSensors[sensorName].hasMotion = true;
-  await mockEmit('motion', sensorName, false);
+async function startMotion(sensorName: string, zone: string | null = null) {
+  mockSensors[mockSensorKey(sensorName, zone)] = { hasMotion: true };
+  await mockEmit('motion', sensorName, false, zone);
 }
 
-async function endMotion(sensorName: string) {
-  mockSensors[sensorName].hasMotion = false;
-  await mockEmit('motion', sensorName, true);
+async function endMotion(sensorName: string, zone: string | null = null) {
+  mockSensors[mockSensorKey(sensorName, zone)] = { hasMotion: false };
+  await mockEmit('motion', sensorName, true, zone);
 }
 
 async function advanceSeconds(seconds: number) {
@@ -217,6 +221,29 @@ describe('control-light-on-motion', () => {
     await endMotion(sensorName);
 
     await advanceSeconds(3600);
+    expect(mockLights[lightName].isOn).toBe(true);
+  });
+
+  it('only reacts to motion in the zone it watches', async () => {
+    const lightName = `Light ${++nextId}`;
+    const sensorName = `Sensor ${nextId}`;
+
+    mockLights[lightName] = { isOn: false };
+    mockSensors[mockSensorKey(sensorName, 'Zone A')] = { hasMotion: false };
+
+    startKaren({
+      sensors: [{ name: sensorName, zone: 'Zone A' }],
+      lightName,
+      offDelaySeconds: 600,
+      between: [{ start: '00:00', end: '00:00 + 1d', brightness: 100 }]
+    });
+
+    await jest.advanceTimersByTimeAsync(0);
+
+    await startMotion(sensorName, 'Zone B');
+    expect(mockLights[lightName].isOn).toBe(false);
+
+    await startMotion(sensorName, 'Zone A');
     expect(mockLights[lightName].isOn).toBe(true);
   });
 });

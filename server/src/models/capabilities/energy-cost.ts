@@ -1,5 +1,4 @@
 import { EnergyCostBaseCapability } from './capabilities.gen';
-import { Device } from '..';
 import { PriceSlot, toPriceSlots, startOfSlot } from '../../helpers/prices';
 
 export class EnergyCostCapability extends EnergyCostBaseCapability {
@@ -17,9 +16,8 @@ export class EnergyCostCapability extends EnergyCostBaseCapability {
       return settled;
     }
 
-    const forecast = await Device.getProviderCapabilities(this.device.provider)
-      .provideEnergyCostCapability!()
-      .getForecastSlots(this.device, frontier, until);
+    const forecast = await this.provider.provideEnergyCostCapability!()
+      .getForecastSlots(this.providerDevice, frontier, until);
 
     return [...settled, ...forecast];
   }

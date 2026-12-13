@@ -1,4 +1,4 @@
-import { Device, Log } from '../../models';
+import { ProviderDevice, Log } from '../../models';
 import { HeatPumpMode, HeatPumpDHWMode } from '../../models/capabilities';
 import config from '../../config';
 import dayjs from '../../dayjs';
@@ -22,41 +22,36 @@ const STATUSCODE_TO_MODE: Record<string, HeatPumpMode> = {
 // The 10kW aroTHERM Plus is the 12kW unit, software-limited to this compressor speed.
 const MAX_COMPRESSOR_MODULATION = 82;
 
-Device.registerProvider('ebusd', {
-  getCapabilities(device) {
+ProviderDevice.registerProvider('ebusd', {
+  getCapabilities() {
     return ['HEAT_PUMP', 'ENERGY_MONITOR', 'CONNECTIVITY'];
   },
 
   provideHeatPumpCapability() {
     return {
-      setDHWMode: (_device: Device, mode: HeatPumpDHWMode) => setDHWMode(mode),
-      setDHWBoost: (_device: Device, on: boolean) => setDHWBoost(on),
-      getPlannedDHWWindow: (device: Device) => getPlannedDHWWindow(device),
-      getLegionellaCycles: (device: Device, since: Date, until: Date, limit?: number) => getLegionellaCycles(device, since, until, limit),
+      setDHWMode: (_device: ProviderDevice, mode: HeatPumpDHWMode) => setDHWMode(mode),
+      setDHWBoost: (_device: ProviderDevice, on: boolean) => setDHWBoost(on),
+      getPlannedDHWWindow: (device: ProviderDevice) => getPlannedDHWWindow(device),
+      getLegionellaCycles: (device: ProviderDevice, since: Date, until: Date, limit?: number) => getLegionellaCycles(device, since, until, limit),
     };
   },
 
   async synchronize() {
-    let device = await Device.findByProviderId('ebusd', 'heatpump');
-
-    if (device === null) {
-      device = Device.build({
-        provider: 'ebusd',
-        providerId: 'heatpump',
-        name: 'Heat Pump',
-      });
-    }
+    const device = await ProviderDevice.findByProviderId('ebusd', 'heatpump') ?? ProviderDevice.build({
+      provider: 'ebusd',
+      providerId: 'heatpump',
+    });
 
     device.manufacturer = 'Vaillant';
     device.model = 'aroTHERM Plus';
 
-    await device.save();
+    await device.saveWithDevice('Heat Pump');
   }
 });
 
 nowAndSetCron(createBackgroundTransaction('ebusd:poll', async () => {
   const client = new EbusClient(config.ebusd.host, config.ebusd.port);
-  const device = await Device.findByProviderIdOrError('ebusd', 'heatpump');
+  const device = await ProviderDevice.findByProviderIdOrError('ebusd', 'heatpump');
   const heatPumpCapability = device.getHeatPumpCapability();
   const energyMonitorCapability = device.getEnergyMonitorCapability();
 
@@ -115,7 +110,7 @@ nowAndSetCron(createBackgroundTransaction('ebusd:poll', async () => {
 
 // Averaged, as the pressure briefly dips each time the heat pump cycles.
 setCron(createBackgroundTransaction('ebusd:system-pressure', async () => {
-  const device = await Device.findByProviderIdOrError('ebusd', 'heatpump');
+  const device = await ProviderDevice.findByProviderIdOrError('ebusd', 'heatpump');
   const heatPumpCapability = device.getHeatPumpCapability();
   const until = new Date();
   const since = dayjs(until).subtract(config.ebusd.system_pressure_average_minutes, 'minute').toDate();
@@ -140,7 +135,7 @@ setCron(createBackgroundTransaction('ebusd:system-pressure', async () => {
     if (await heatPumpCapability.setIsSystemPressureLowState(true)) {
       await Log.notify({
         severity: 'notice',
-        devices: [device],
+        capabilities: [heatPumpCapability],
         message: 'Heating system pressure is low.'
       });
     }
@@ -150,7 +145,7 @@ setCron(createBackgroundTransaction('ebusd:system-pressure', async () => {
     if (event) {
       await Log.notify({
         severity: 'notice',
-        devices: [device],
+        capabilities: [heatPumpCapability],
         message: `✅ Heating system pressure has recovered, after being low for ${formatDuration(dayjs(event.end).diff(event.start, 'second'))}.`
       });
     }
@@ -158,7 +153,7 @@ setCron(createBackgroundTransaction('ebusd:system-pressure', async () => {
 }), config.ebusd.system_pressure_check_cron);
 
 nowAndSetCron(createBackgroundTransaction('ebusd:daily-metrics', async () => {
-  const device = await Device.findByProviderIdOrError('ebusd', 'heatpump');
+  const device = await ProviderDevice.findByProviderIdOrError('ebusd', 'heatpump');
 
   await storeRunningMetrics(device, device.getHeatPumpCapability());
 }), '*/15 * * * *');

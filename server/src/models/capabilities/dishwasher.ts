@@ -1,17 +1,14 @@
 import { DishwasherBaseCapability } from './capabilities.gen';
-import { Device } from '..';
 import { DishwasherScheduledRun } from './index';
 
 export class DishwasherCapability extends DishwasherBaseCapability {
   getScheduledRun(): DishwasherScheduledRun | null {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideDishwasherCapability!()
-      .getScheduledRun(this.device);
+    return this.provider.provideDishwasherCapability!()
+      .getScheduledRun(this.providerDevice);
   }
 
   scheduleToFinishBy(finishBy: Date): Promise<DishwasherScheduledRun> {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideDishwasherCapability!()
-      .scheduleToFinishBy(this.device, finishBy);
+    return this.provider.provideDishwasherCapability!()
+      .scheduleToFinishBy(this.providerDevice, finishBy);
   }
 }

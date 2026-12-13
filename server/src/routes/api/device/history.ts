@@ -57,6 +57,16 @@ export type HistoryResponse = {
 
 type HistoryFetcher = (device: Device, selector: TimeRangeSelector, instanceId: string | null) => Promise<HistoryResponse>;
 
+function findEnergyMonitor(device: Device, instanceId: string | null): EnergyMonitorCapability {
+  const energyMonitor = device.getCapabilitiesOfType('ENERGY_MONITOR').find((capability) => capability.providerInstanceId === instanceId);
+
+  if (energyMonitor === undefined) {
+    throw new Error(`Device ${device.id} has no ENERGY_MONITOR ${instanceId ?? ''}`);
+  }
+
+  return energyMonitor;
+}
+
 // Helpers
 
 type AwaitedObject<T> = {
@@ -428,7 +438,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Energy Monitor - Power
   ['energy-power', async (device, selector, instanceId) => {
-    const energyMonitor = device.getEnergyMonitorCapability(instanceId);
+    const energyMonitor = findEnergyMonitor(device, instanceId);
 
     return {
       lines: [
@@ -442,7 +452,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Energy Monitor - Daily Energy & Cost
   ['energy-daily', async (device, selector, instanceId) => {
-    const energyMonitor = device.getEnergyMonitorCapability(instanceId);
+    const energyMonitor = findEnergyMonitor(device, instanceId);
 
     return awaitPromises({
       bars: energyBars(energyMonitor, selector),
@@ -455,7 +465,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Energy Monitor - Effective Unit Rate (p/kWh per day = day cost / day energy)
   ['energy-unit-rate-daily', async (device, selector, instanceId) => {
-    const energyMonitor = device.getEnergyMonitorCapability(instanceId);
+    const energyMonitor = findEnergyMonitor(device, instanceId);
     const [bars, costPenceByDay, energyByDay] = await Promise.all([
       energyBars(energyMonitor, selector),
       mapNumericHistoryToResponse((hs) => energyMonitor.getDayCostHistory(hs), selector).then(bucketByDay),

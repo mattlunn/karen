@@ -1,4 +1,4 @@
-import { Device } from '../../models';
+import { ProviderDevice } from '../../models';
 import { EnergyMonitorCapability, EnergyCostCapability } from '../../models/capabilities';
 import { NumericEvent } from '../../models/event';
 import { filterClampAndSortHistory } from '../../helpers/history';
@@ -38,7 +38,7 @@ function calculateDayCost(
 }
 
 async function storeDailyEnergyForMonitor(
-  device: Device,
+  device: ProviderDevice,
   energyMonitor: EnergyMonitorCapability,
   energyCost: EnergyCostCapability
 ): Promise<void> {
@@ -74,8 +74,8 @@ async function storeDailyEnergyForMonitor(
 
 export async function storeDailyEnergy(): Promise<void> {
   const [monitorDevices, costDevices] = await Promise.all([
-    Device.findByCapability('ENERGY_MONITOR'),
-    Device.findByCapability('ENERGY_COST'),
+    ProviderDevice.findByCapability('ENERGY_MONITOR'),
+    ProviderDevice.findByCapability('ENERGY_COST'),
   ]);
 
   if (costDevices.length !== 1) {
@@ -85,11 +85,11 @@ export async function storeDailyEnergy(): Promise<void> {
   const energyCost = costDevices[0].getEnergyCostCapability();
 
   for (const device of monitorDevices) {
-    for (const instance of device.getCapabilityInstances('ENERGY_MONITOR')) {
+    for (const instance of device.getProviderInstances('ENERGY_MONITOR')) {
       try {
-        await storeDailyEnergyForMonitor(device, device.getEnergyMonitorCapability(instance.id), energyCost);
+        await storeDailyEnergyForMonitor(device, device.getEnergyMonitorCapability(instance.providerInstanceId), energyCost);
       } catch (e) {
-        logger.error(e, `Failed to store daily energy for device ${device.id} (${instance.name ?? device.name})`);
+        logger.error(e, `Failed to store daily energy for ${device.provider} device ${device.providerId} (${instance.name ?? 'all'})`);
       }
     }
   }

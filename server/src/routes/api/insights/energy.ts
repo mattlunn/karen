@@ -30,10 +30,10 @@ type MonitoredLoad = {
 };
 
 function monitoredLoadsFor(device: Device): MonitoredLoad[] {
-  return device.getCapabilityInstances('ENERGY_MONITOR').map((instance) => ({
+  return device.getCapabilitiesOfType('ENERGY_MONITOR').map((energyMonitor) => ({
     device,
-    label: instance.name ?? device.name,
-    energyMonitor: device.getEnergyMonitorCapability(instance.id)
+    label: energyMonitor.name ?? device.name,
+    energyMonitor
   }));
 }
 

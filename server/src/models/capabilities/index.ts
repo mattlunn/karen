@@ -1,4 +1,5 @@
-import { Device } from '../';
+import type { ProviderDevice } from '../provider-device';
+import type { CapabilityInstance } from '../capability-instance';
 import { ProviderThermostatCapabilityBase, ProviderElectricVehicleCapabilityBase, ProviderTelevisionCapabilityBase, ProviderMediaPlayerCapabilityBase, ProviderHeatPumpCapabilityBase, ProviderMotionSensorSensitivityCapabilityBase } from './capabilities.gen';
 import { PriceSlot } from '../../helpers/prices';
 
@@ -16,6 +17,79 @@ export { EnergyCostCapability } from './energy-cost';
 export { ApplianceCapability } from './appliance';
 export { DishwasherCapability } from './dishwasher';
 export * from './capabilities.gen';
+export { BaseCapability } from './base';
+
+import { LightCapability } from './light';
+import { LockCapability } from './lock';
+import { MotionSensorSensitivityCapability } from './motion-sensor-sensitivity';
+import { SpeakerCapability } from './speaker';
+import { ThermostatCapability } from './thermostat';
+import { ElectricVehicleCapability } from './electric-vehicle';
+import { HeatPumpCapability } from './heat-pump';
+import { TelevisionCapability } from './television';
+import { MediaPlayerCapability } from './media-player';
+import { BinCollectionCapability } from './bin-collection';
+import { EnergyCostCapability } from './energy-cost';
+import { ApplianceCapability } from './appliance';
+import { DishwasherCapability } from './dishwasher';
+import {
+  CapabilityType,
+  BatteryLevelIndicatorCapability,
+  BatteryLowIndicatorCapability,
+  HumiditySensorCapability,
+  LightSensorCapability,
+  MotionSensorCapability,
+  SwitchCapability,
+  TemperatureSensorCapability,
+  CameraCapability,
+  ButtonCapability,
+  DoorbellCapability,
+  AlarmSensorCapability,
+  ContactSensorCapability,
+  ConnectivityCapability,
+  EnergyMonitorCapability,
+  OvenCapability
+} from './capabilities.gen';
+
+const capabilityClasses = {
+  BATTERY_LEVEL_INDICATOR: BatteryLevelIndicatorCapability,
+  BATTERY_LOW_INDICATOR: BatteryLowIndicatorCapability,
+  HEAT_PUMP: HeatPumpCapability,
+  HUMIDITY_SENSOR: HumiditySensorCapability,
+  LIGHT_SENSOR: LightSensorCapability,
+  LIGHT: LightCapability,
+  LOCK: LockCapability,
+  MOTION_SENSOR: MotionSensorCapability,
+  MOTION_SENSOR_SENSITIVITY: MotionSensorSensitivityCapability,
+  SWITCH: SwitchCapability,
+  TEMPERATURE_SENSOR: TemperatureSensorCapability,
+  THERMOSTAT: ThermostatCapability,
+  SPEAKER: SpeakerCapability,
+  TELEVISION: TelevisionCapability,
+  MEDIA_PLAYER: MediaPlayerCapability,
+  CAMERA: CameraCapability,
+  ELECTRIC_VEHICLE: ElectricVehicleCapability,
+  BIN_COLLECTION: BinCollectionCapability,
+  BUTTON: ButtonCapability,
+  DOORBELL: DoorbellCapability,
+  ALARM_SENSOR: AlarmSensorCapability,
+  CONTACT_SENSOR: ContactSensorCapability,
+  CONNECTIVITY: ConnectivityCapability,
+  ENERGY_MONITOR: EnergyMonitorCapability,
+  ENERGY_COST: EnergyCostCapability,
+  APPLIANCE: ApplianceCapability,
+  DISHWASHER: DishwasherCapability,
+  OVEN: OvenCapability
+} satisfies Record<CapabilityType, unknown>;
+
+export type CapabilityOfType<T extends CapabilityType> = InstanceType<(typeof capabilityClasses)[T]>;
+
+export type AnyCapability = CapabilityOfType<CapabilityType>;
+
+export function createCapability<T extends CapabilityType>(type: T, providerDevice: ProviderDevice | null, providerInstanceId: string | null, record: CapabilityInstance | null): CapabilityOfType<T> {
+  return new capabilityClasses[type](providerDevice, providerInstanceId, record) as CapabilityOfType<T>;
+}
+
 
 export type DHWTargetReason = 'STANDARD' | 'PLUNGE' | 'LEGIONELLA';
 
@@ -27,8 +101,8 @@ export interface DHWPlannedWindow {
 }
 
 export interface ProviderHeatPumpCapability extends ProviderHeatPumpCapabilityBase {
-  getPlannedDHWWindow(device: Device): DHWPlannedWindow | null;
-  getLegionellaCycles(device: Device, since: Date, until: Date, limit?: number): Promise<Date[]>;
+  getPlannedDHWWindow(device: ProviderDevice): DHWPlannedWindow | null;
+  getLegionellaCycles(device: ProviderDevice, since: Date, until: Date, limit?: number): Promise<Date[]>;
 }
 
 export type ScheduledChange = {
@@ -37,11 +111,11 @@ export type ScheduledChange = {
 };
 
 export interface ProviderThermostatCapability extends ProviderThermostatCapabilityBase {
-  getNextScheduledChange(device: Device): Promise<ScheduledChange | null>;
-  getScheduledTemperatureAtTime(device: Device, timestamp: Date): Promise<number | null>;
-  setTargetTemperatureUntilNextScheduledChange(device: Device, value: number): Promise<void>;
-  setTargetTemperatureUntil(device: Device, value: number, until: Date): Promise<void>;
-  getWarmupRate(device: Device): Promise<number>;
+  getNextScheduledChange(device: ProviderDevice): Promise<ScheduledChange | null>;
+  getScheduledTemperatureAtTime(device: ProviderDevice, timestamp: Date): Promise<number | null>;
+  setTargetTemperatureUntilNextScheduledChange(device: ProviderDevice, value: number): Promise<void>;
+  setTargetTemperatureUntil(device: ProviderDevice, value: number, until: Date): Promise<void>;
+  getWarmupRate(device: ProviderDevice): Promise<number>;
 }
 
 export interface ScheduleChargeRequest {
@@ -65,9 +139,9 @@ export interface PlannedChargeBlock {
 }
 
 export interface ProviderElectricVehicleCapability extends ProviderElectricVehicleCapabilityBase {
-  getNextChargeSchedule(device: Device): ScheduledCharge | null;
-  setManualChargeSchedule(device: Device, schedule: ScheduleChargeRequest | null): Promise<void>;
-  getPlannedChargeBlocks(device: Device): PlannedChargeBlock[];
+  getNextChargeSchedule(device: ProviderDevice): ScheduledCharge | null;
+  setManualChargeSchedule(device: ProviderDevice, schedule: ScheduleChargeRequest | null): Promise<void>;
+  getPlannedChargeBlocks(device: ProviderDevice): PlannedChargeBlock[];
 }
 
 export interface ProviderMotionSensorSensitivityCapability extends ProviderMotionSensorSensitivityCapabilityBase {
@@ -76,7 +150,7 @@ export interface ProviderMotionSensorSensitivityCapability extends ProviderMotio
   // all) is the provider's own business - e.g. Z-Wave nodes sleep, so a write sits
   // unconfirmed until the device next checks in, whereas mains-powered devices
   // confirm synchronously and never report one.
-  getPendingSensitivity(device: Device): number | null;
+  getPendingSensitivity(device: ProviderDevice): number | null;
 }
 
 export interface TelevisionSource {
@@ -85,7 +159,7 @@ export interface TelevisionSource {
 }
 
 export interface ProviderTelevisionCapability extends ProviderTelevisionCapabilityBase {
-  getAvailableSources(device: Device): TelevisionSource[];
+  getAvailableSources(device: ProviderDevice): TelevisionSource[];
 }
 
 export type PlaybackAction = 'pause' | 'resume' | 'stop' | 'next';
@@ -99,11 +173,11 @@ export interface MediaSearchResult {
 }
 
 export interface ProviderMediaPlayerCapability extends ProviderMediaPlayerCapabilityBase {
-  playMedia(device: Device, uri: string): Promise<void>;
-  controlPlayback(device: Device, action: PlaybackAction): Promise<void>;
+  playMedia(device: ProviderDevice, uri: string): Promise<void>;
+  controlPlayback(device: ProviderDevice, action: PlaybackAction): Promise<void>;
   // The first is used when no account is asked for.
-  getAccounts(device: Device): string[];
-  searchMedia(device: Device, query: string, type: MediaType, account: string | null, signal?: AbortSignal): Promise<MediaSearchResult | null>;
+  getAccounts(device: ProviderDevice): string[];
+  searchMedia(device: ProviderDevice, query: string, type: MediaType, account: string | null, signal?: AbortSignal): Promise<MediaSearchResult | null>;
 }
 
 export type SpeakerSound = 'beeps' | 'siren' | 'doorbell';
@@ -112,11 +186,11 @@ export type SpeakerSound = 'beeps' | 'siren' | 'doorbell';
 export type Announcement = { text: string; voice?: string } | { sound: SpeakerSound };
 
 export type ProviderSpeakerCapability = {
-  emitSound(device: Device, announcements: Announcement[]): Promise<void>;
+  emitSound(device: ProviderDevice, announcements: Announcement[]): Promise<void>;
 }
 
 export type ProviderEnergyCostCapability = {
-  getForecastSlots(device: Device, since: Date, until: Date): Promise<PriceSlot[]>;
+  getForecastSlots(device: ProviderDevice, since: Date, until: Date): Promise<PriceSlot[]>;
 }
 
 export interface DishwasherScheduledRun {
@@ -126,6 +200,6 @@ export interface DishwasherScheduledRun {
 }
 
 export type ProviderDishwasherCapability = {
-  getScheduledRun(device: Device): DishwasherScheduledRun | null;
-  scheduleToFinishBy(device: Device, finishBy: Date): Promise<DishwasherScheduledRun>;
+  getScheduledRun(device: ProviderDevice): DishwasherScheduledRun | null;
+  scheduleToFinishBy(device: ProviderDevice, finishBy: Date): Promise<DishwasherScheduledRun>;
 }

@@ -1,5 +1,5 @@
 import type { BridgeVehicle } from './types';
-import { Device } from '../../models';
+import { ProviderDevice } from '../../models';
 import { ElectricVehicleCapability } from '../../models/capabilities';
 import config from '../../config';
 import { distanceInMetres } from '../../helpers/geo';
@@ -17,7 +17,7 @@ export async function isAtHome(ev: ElectricVehicleCapability): Promise<boolean> 
 }
 
 // Charging elsewhere is on someone else's meter, so it isn't this house's load.
-async function updateCurrentPower(device: Device, now: Date, reportedAt: Date): Promise<void> {
+async function updateCurrentPower(device: ProviderDevice, now: Date, reportedAt: Date): Promise<void> {
   const ev = device.getElectricVehicleCapability();
   const [isCharging, atHome] = await Promise.all([ev.getIsCharging(), isAtHome(ev)]);
 
@@ -28,7 +28,7 @@ async function updateCurrentPower(device: Device, now: Date, reportedAt: Date): 
   );
 }
 
-export async function processVehicle(device: Device, vehicle: BridgeVehicle): Promise<void> {
+export async function processVehicle(device: ProviderDevice, vehicle: BridgeVehicle): Promise<void> {
   const ev = device.getElectricVehicleCapability();
   const now = new Date();
   const reportedAt = vehicle.last_updated_at === null ? now : dayjs(vehicle.last_updated_at).toDate();

@@ -37,7 +37,7 @@ const latestInvocationForLight = new Map<string, symbol>();
 export const parameters = z.object({
   sensors: z.array(z.object({
     name: z.string(),
-    zone: z.string().nullish()
+    zone: z.string().optional()
   })),
   lightName: z.string(),
   offDelaySeconds: z.number().nonnegative(),
@@ -53,8 +53,9 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
   // rather than trust only the event that fired, so two sensors changing at once (e.g. one
   // motion-end and one motion-start) are both accounted for in the same decision.
   async function isAnySensorOccupied(): Promise<boolean> {
-    const states = await Promise.all(sensors.map(async ({ name, zone = null }) => {
+    const states = await Promise.all(sensors.map(async ({ name, zone }) => {
       const device = await Device.findByNameOrError(name);
+
       return device.getMotionSensorCapability(zone).getHasMotion();
     }));
 
@@ -69,18 +70,18 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
     })
   );
 
-  for (const { name, zone = null } of sensors) {
+  for (const { name, zone } of sensors) {
     DeviceCapabilityEvents.onMotionSensorHasMotionChanged(
       device => device.name === name,
       createBackgroundTransaction('automations:control-light-on-motion:motion-sensor-changed', async (event: BooleanEvent) => {
-        if (event.instanceId !== zone) {
+        if (zone !== undefined && event.getCapabilityInstance().name !== zone) {
           return;
         }
 
         const myInvocation = Symbol();
         latestInvocationForLight.set(lightName, myInvocation);
 
-        const sensor = await event.getDevice();
+        const sensor = await Device.findByNameOrError(name);
 
         for (const { start, end, illuminance = null, brightness } of between) {
           if (isWithinTime(start, end)) {

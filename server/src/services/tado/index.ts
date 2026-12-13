@@ -1,4 +1,4 @@
-import { Device } from '../../models';
+import { ProviderDevice } from '../../models';
 import { ScheduledChange } from '../../models/capabilities';
 import TadoClient, { TadoClientError, Zone, ZoneOverlayResponse, ZoneState, ZoneTimetableBlock, ZonesState, exchangeRefreshTokenForAccessToken } from './client';
 import config from '../../config';
@@ -75,14 +75,14 @@ async function getZonesFetchedWithinTheLastHour(client: TadoClient): Promise<Zon
   return zonesCache.zones;
 }
 
-async function updateTargetTemperatureFromOverlay(device: Device, overlay: ZoneOverlayResponse): Promise<void> {
+async function updateTargetTemperatureFromOverlay(device: ProviderDevice, overlay: ZoneOverlayResponse): Promise<void> {
   const thermostat = device.getThermostatCapability();
   const targetTemp = overlay.setting.power === 'ON' ? overlay.setting.temperature.celsius : 0;
 
   await thermostat.setTargetTemperatureState(targetTemp, new Date());
 }
 
-Device.registerProvider('tado', {
+ProviderDevice.registerProvider('tado', {
   getCapabilities() {
     return [
       'HUMIDITY_SENSOR',
@@ -95,21 +95,21 @@ Device.registerProvider('tado', {
 
   provideThermostatCapability() {
     return {
-      async setTargetTemperature(device: Device, value: number) {
+      async setTargetTemperature(device: ProviderDevice, value: number) {
         const client = new TadoClient(await getAccessToken(), config.tado.home_id);
         const response = await client.setHeatingPowerForZone(device.providerId, value, 'MANUAL');
 
         await updateTargetTemperatureFromOverlay(device, response);
       },
 
-      async setTargetTemperatureUntilNextScheduledChange(device: Device, value: number) {
+      async setTargetTemperatureUntilNextScheduledChange(device: ProviderDevice, value: number) {
         const client = new TadoClient(await getAccessToken(), config.tado.home_id);
         const response = await client.setHeatingPowerForZone(device.providerId, value, 'NEXT_TIME_BLOCK');
 
         await updateTargetTemperatureFromOverlay(device, response);
       },
 
-      async setTargetTemperatureUntil(device: Device, value: number, until: Date) {
+      async setTargetTemperatureUntil(device: ProviderDevice, value: number, until: Date) {
         const client = new TadoClient(await getAccessToken(), config.tado.home_id);
         const durationInSeconds = Math.round(dayjs(until).diff(dayjs(), 'second', true));
         const response = await client.setHeatingPowerForZone(device.providerId, value, { durationInSeconds });
@@ -117,7 +117,7 @@ Device.registerProvider('tado', {
         await updateTargetTemperatureFromOverlay(device, response);
       },
 
-      async setIsOn(device: Device, isOn: boolean) {
+      async setIsOn(device: ProviderDevice, isOn: boolean) {
         const client = new TadoClient(await getAccessToken(), config.tado.home_id);
 
         if (isOn === true) {
@@ -135,7 +135,7 @@ Device.registerProvider('tado', {
         }
       },
 
-      async getNextScheduledChange(device: Device): Promise<ScheduledChange | null> {
+      async getNextScheduledChange(device: ProviderDevice): Promise<ScheduledChange | null> {
         let nextScheduleChange = nextScheduledChangeCache.get(device.providerId);
 
         if (nextScheduleChange === undefined || (nextScheduleChange && nextScheduleChange.start < new Date().toISOString())) {
@@ -157,7 +157,7 @@ Device.registerProvider('tado', {
         return null;
       },
 
-      async getScheduledTemperatureAtTime(device: Device, timestamp: Date): Promise<number | null> {
+      async getScheduledTemperatureAtTime(device: ProviderDevice, timestamp: Date): Promise<number | null> {
         let timetableBlocks = deviceTimetableCache.get(device.providerId);
 
         if (timetableBlocks === undefined) {
@@ -171,7 +171,7 @@ Device.registerProvider('tado', {
         return getTimetabledTemperature(timetableBlocks, dayjs(timestamp));
       },
 
-      async getWarmupRate(device: Device): Promise<number> {
+      async getWarmupRate(device: ProviderDevice): Promise<number> {
         const thermostat = device.getThermostatCapability();
         const until = new Date();
         const since = dayjs(until).subtract(90, 'days').toDate();
@@ -219,20 +219,15 @@ Device.registerProvider('tado', {
     for (const zone of zones) {
       if (zone.type === 'HEATING') {
         const zoneId = String(zone.id);
-        let knownDevice = await Device.findByProviderId('tado', zoneId);
-
-        if (!knownDevice) {
-          knownDevice = Device.build({
-            provider: 'tado',
-            providerId: zoneId
-          });
-        }
+        const knownDevice = await ProviderDevice.findByProviderId('tado', zoneId) ?? ProviderDevice.build({
+          provider: 'tado',
+          providerId: zoneId
+        });
 
         knownDevice.manufacturer = 'tado';
         knownDevice.model = zone.devices[0]?.deviceType ?? 'Unknown';
-        knownDevice.name = `${zone.name} Thermostat`;
 
-        await knownDevice.save();
+        await knownDevice.saveWithDevice(`${zone.name} Thermostat`);
         await knownDevice.getThermostatCapability().setSetbackTemperatureState(await client.getMinimumAwayTemperatureForZone(zoneId));
       }
     }
@@ -241,7 +236,7 @@ Device.registerProvider('tado', {
 
 nowAndSetCron(createBackgroundTransaction('tado:sync', async () => {
   const client = new TadoClient(await getAccessToken(), config.tado.home_id);
-  const devices = await Device.findByProvider('tado');
+  const devices = await ProviderDevice.findByProvider('tado');
   const zonesState = await client.getZonesState();
   const zones = await getZonesFetchedWithinTheLastHour(client);
 
@@ -250,13 +245,14 @@ nowAndSetCron(createBackgroundTransaction('tado:sync', async () => {
     const zoneState = zonesState[Number(device.providerId)];
 
     if (zoneState === undefined) {
-      logger.warn(`Tado: No zone state found for device ${device.name} (provider id ${device.providerId})`);
+      logger.warn(`Tado: No zone state found for zone ${device.providerId}`);
       continue;
     }
 
     const zoneDevices = zones.find(z => String(z.id) === device.providerId)?.devices ?? [];
     // A valve whose battery is too flat to drive its motor stays stuck calibrating, while still reporting temperature and staying ONLINE.
     const hasUncalibratedValve = zoneDevices.some(d => d.mountingState && d.mountingState.value !== 'CALIBRATED');
+    const isPassive = config.tado.passive_zone_ids.includes(Number(device.providerId));
 
     await Promise.all([
       device.getBatteryLowIndicatorCapability().setIsBatteryLowState(zoneDevices.some(d => d.batteryState === 'LOW')),
@@ -266,7 +262,7 @@ nowAndSetCron(createBackgroundTransaction('tado:sync', async () => {
       thermostatCapability.setIsOnState(zoneState.activityDataPoints.heatingPower.percentage > 0, new Date(zoneState.activityDataPoints.heatingPower.timestamp)),
       device.getTemperatureSensorCapability().setCurrentTemperatureState(zoneState.sensorDataPoints.insideTemperature.celsius, new Date(zoneState.sensorDataPoints.insideTemperature.timestamp)),
       thermostatCapability.setTargetTemperatureState(zoneState.setting.power === 'ON' ? zoneState.setting.temperature.celsius : 0, new Date()),
-      thermostatCapability.setIsPassiveState(config.tado.passive_zone_names.includes(device.name)),
+      thermostatCapability.setIsPassiveState(isPassive),
       device.getConnectivityCapability().setIsConnectedState(zoneState.link.state === 'ONLINE' && !hasUncalibratedValve)
     ]);
   }

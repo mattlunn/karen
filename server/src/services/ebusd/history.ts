@@ -4,7 +4,7 @@ import { HeatPumpMode, HeatPumpCapability } from '../../models/capabilities';
 import { filterClampAndSortHistory } from '../../helpers/history';
 import { calculateWattHours } from '../../helpers/energy';
 import config from '../../config';
-import { Device } from '../../models';
+import { ProviderDevice } from '../../models';
 import logger from '../../logger';
 
 interface TimeWindow {
@@ -163,7 +163,7 @@ export async function calculateDailyHeatPumpMetrics(
   }
 }
 
-export async function storeRunningMetrics(device: Device, capability: HeatPumpCapability): Promise<void> {
+export async function storeRunningMetrics(device: ProviderDevice, capability: HeatPumpCapability): Promise<void> {
   const latestEvents = await Promise.all([
     capability.getDayCoPEvent(),
     capability.getDayPowerEvent(),

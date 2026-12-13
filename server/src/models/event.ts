@@ -1,20 +1,18 @@
-import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, HasOneGetAssociationMixin, CreationOptional } from 'sequelize';
-import { Device } from './device';
+import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional } from 'sequelize';
+import type { Device } from './device';
+import { onlyDevice, type BaseCapability } from './capabilities/base';
 
 export class Event extends Model<InferAttributes<Event>, InferCreationAttributes<Event>> {
   declare public id: CreationOptional<number>;
-  declare public deviceId: number;
+  declare public capabilityInstanceId: number;
   declare public start: Date;
   declare public end: Date | null;
   declare public lastReported: Date;
   declare public type: string;
-  declare public instanceId: CreationOptional<string | null>;
   declare public value: CreationOptional<number>;
   declare public stringValue: CreationOptional<string | null>;
   declare public createdAt: CreationOptional<Date>;
   declare public updatedAt: CreationOptional<Date>;
-
-  declare getDevice: HasOneGetAssociationMixin<Device>;
 }
 
 export default function (sequelize: Sequelize) {
@@ -26,7 +24,7 @@ export default function (sequelize: Sequelize) {
       allowNull: false,
     },
 
-    deviceId: {
+    capabilityInstanceId: {
       type: DataTypes.INTEGER,
       allowNull: false
     },
@@ -50,12 +48,6 @@ export default function (sequelize: Sequelize) {
     type: {
       type: DataTypes.STRING,
       allowNull: false
-    },
-
-    instanceId: {
-      type: DataTypes.STRING(64),
-      allowNull: true,
-      defaultValue: null
     },
 
     value: {
@@ -85,93 +77,74 @@ export default function (sequelize: Sequelize) {
   });
 }
 
-export class BooleanEvent {
+abstract class CapabilityEvent<T> {
   protected event: Event;
+  #capability: BaseCapability;
+  #devices: Promise<Device[]> | undefined;
 
   public id: number;
+  public capabilityInstanceId: number;
   public type: string;
-  public value: boolean;
-  public instanceId: string | null;
   public start: Date;
   public end: Date | null;
   public lastReported: Date;
   public updatedAt: Date;
+  public abstract value: T;
 
-  constructor(e: Event) {
+  constructor(e: Event, capability: BaseCapability) {
     this.event = e;
+    this.#capability = capability;
     this.id = e.id;
+    this.capabilityInstanceId = e.capabilityInstanceId;
     this.type = e.type;
-    this.value = !!e.value;
-    this.instanceId = e.instanceId ?? null;
     this.start = e.start;
     this.end = e.end;
     this.lastReported = e.lastReported;
     this.updatedAt = e.updatedAt;
+  }
+
+  getCapabilityInstance(): BaseCapability {
+    return this.#capability;
+  }
+
+  getDevices(): Promise<Device[]> {
+    this.#devices ??= this.#capability.getDevices();
+
+    return this.#devices;
+  }
+
+  async getDevice(): Promise<Device> {
+    return onlyDevice(await this.getDevices(), this.#capability);
+  }
+}
+
+export class BooleanEvent extends CapabilityEvent<boolean> {
+  public value: boolean;
+
+  constructor(e: Event, capability: BaseCapability) {
+    super(e, capability);
+    this.value = !!e.value;
   }
 
   hasEnded() {
     return !!this.event.end;
   }
-
-  getDevice() {
-    return this.event.getDevice();
-  }
 }
 
-export class NumericEvent {
-  protected event: Event;
-
-  public id: number;
-  public type: string;
+export class NumericEvent extends CapabilityEvent<number> {
   public value: number;
-  public instanceId: string | null;
-  public start: Date;
-  public end: Date | null;
-  public lastReported: Date;
-  public updatedAt: Date;
 
-  constructor(e: Event) {
-    this.event = e;
-    this.id = e.id;
-    this.type = e.type;
+  constructor(e: Event, capability: BaseCapability) {
+    super(e, capability);
     this.value = e.value;
-    this.instanceId = e.instanceId ?? null;
-    this.start = e.start;
-    this.end = e.end;
-    this.lastReported = e.lastReported;
-    this.updatedAt = e.updatedAt;
-  }
-
-  getDevice() {
-    return this.event.getDevice();
   }
 }
 
-export class StringEvent {
-  protected event: Event;
-
-  public id: number;
-  public type: string;
+export class StringEvent extends CapabilityEvent<string> {
   public value: string;
-  public instanceId: string | null;
-  public start: Date;
-  public end: Date | null;
-  public lastReported: Date;
-  public updatedAt: Date;
 
-  constructor(e: Event) {
-    this.event = e;
-    this.id = e.id;
-    this.type = e.type;
+  constructor(e: Event, capability: BaseCapability) {
+    super(e, capability);
     this.value = e.stringValue ?? '';
-    this.instanceId = e.instanceId ?? null;
-    this.start = e.start;
-    this.end = e.end;
-    this.lastReported = e.lastReported;
-    this.updatedAt = e.updatedAt;
-  }
-
-  getDevice() {
-    return this.event.getDevice();
   }
 }

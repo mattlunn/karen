@@ -1,35 +1,29 @@
 import { ThermostatBaseCapability } from './capabilities.gen';
-import { Device } from '..';
 import { ScheduledChange } from './index';
 
 export class ThermostatCapability extends ThermostatBaseCapability {
   setTargetTemperatureUntilNextScheduledChange(value: number): Promise<void> {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideThermostatCapability!()
-      .setTargetTemperatureUntilNextScheduledChange(this.device, value);
+    return this.provider.provideThermostatCapability!()
+      .setTargetTemperatureUntilNextScheduledChange(this.providerDevice, value);
   }
 
   setTargetTemperatureUntil(value: number, until: Date): Promise<void> {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideThermostatCapability!()
-      .setTargetTemperatureUntil(this.device, value, until);
+    return this.provider.provideThermostatCapability!()
+      .setTargetTemperatureUntil(this.providerDevice, value, until);
   }
 
   async getNextScheduledChange(): Promise<ScheduledChange | null> {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideThermostatCapability!()
-      .getNextScheduledChange(this.device);
+    return this.provider.provideThermostatCapability!()
+      .getNextScheduledChange(this.providerDevice);
   }
 
   async getScheduledTemperatureAtTime(timestamp: Date): Promise<number | null> {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideThermostatCapability!()
-      .getScheduledTemperatureAtTime(this.device, timestamp);
+    return this.provider.provideThermostatCapability!()
+      .getScheduledTemperatureAtTime(this.providerDevice, timestamp);
   }
 
   async getWarmupRate(): Promise<number> {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideThermostatCapability!()
-      .getWarmupRate(this.device);
+    return this.provider.provideThermostatCapability!()
+      .getWarmupRate(this.providerDevice);
   }
 }

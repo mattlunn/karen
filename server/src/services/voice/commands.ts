@@ -2,7 +2,7 @@ import dayjs from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log } from '../../models';
 import type { CapabilityType } from '../../models/capabilities';
-import { cancelAllTimers, describeTemperature, describeTimers, findDevices, FoundDevices, preheatOven, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
+import { cancelAllTimers, describeTemperature, describeTimers, findDevices, FoundDevices, getSatelliteId, preheatOven, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
 import { askClaude } from './claude';
 import { Intent, parseIntent } from './intents';
 
@@ -78,7 +78,7 @@ async function answer(satellite: Device, text: string, intent: Intent | null): P
 export async function respondTo(satellite: Device, text: string): Promise<string> {
   const startedAt = dayjs();
   const intent = parseIntent(text);
-  const context = { satellite: satellite.providerId, text, localIntent: intent?.type ?? null };
+  const context = { satellite: getSatelliteId(satellite), text, localIntent: intent?.type ?? null };
 
   try {
     const { speech, ...details } = await answer(satellite, text, intent);

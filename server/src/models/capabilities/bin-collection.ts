@@ -24,10 +24,10 @@ export interface BinScheduleData {
 
 export class BinCollectionCapability extends BinCollectionBaseCapability {
   #getBinItem(): BinItemConfig {
-    const bin = config.bins.items.find(b => b.id === this.device.providerId);
+    const bin = config.bins.items.find(b => b.id === this.providerDevice.providerId);
 
     if (!bin) {
-      throw new Error(`No bin config for providerId ${this.device.providerId}`);
+      throw new Error(`No bin config for providerId ${this.providerDevice.providerId}`);
     }
 
     return bin;

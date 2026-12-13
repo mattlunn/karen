@@ -4,7 +4,7 @@ import dayjs from '../../dayjs';
 export class ApplianceCapability extends ApplianceBaseCapability {
   async getRunsPerWeek(now: Date = new Date()): Promise<number> {
     const windowStart = dayjs(now).subtract(28, 'day');
-    const since = windowStart.isAfter(this.device.createdAt) ? windowStart : dayjs(this.device.createdAt);
+    const since = windowStart.isAfter(this.providerDevice.createdAt) ? windowStart : dayjs(this.providerDevice.createdAt);
     const days = dayjs(now).diff(since, 'day', true);
 
     if (days <= 0) {

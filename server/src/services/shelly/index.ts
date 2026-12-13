@@ -1,4 +1,4 @@
-import { Device, CapabilityInstance } from '../../models';
+import { ProviderDevice, ProviderInstance } from '../../models';
 import { CapabilityType } from '../../models/capabilities';
 import logger from '../../logger';
 import { publishCommand, getSensorSnr, setSensorSnr } from './mqtt';
@@ -17,7 +17,7 @@ function sensitivityToSnr(sensitivity: number): number {
   return Math.round(100 - sensitivity / 100 * (100 - 10));
 }
 
-Device.registerProvider('shelly', {
+ProviderDevice.registerProvider('shelly', {
   getCapabilities(device) {
     switch (device.model) {
       case 'SHDM-2':       // Shelly Dimmer 2
@@ -36,7 +36,8 @@ Device.registerProvider('shelly', {
             : ['SWITCH', 'ENERGY_MONITOR', 'CONNECTIVITY'];
         }
 
-        throw new Error(`Device ${device.id} (${device.model}) is missing required meta.capabilityType`);
+        // Installed, but not yet told what it's wired to.
+        return ['ENERGY_MONITOR', 'CONNECTIVITY'];
       }
 
       case 'S3SW-001X8EU': // Shelly Plus 1 Mini (Heating)
@@ -67,27 +68,27 @@ Device.registerProvider('shelly', {
     }
   },
 
-  getCapabilityInstances(device: Device, capability: CapabilityType): CapabilityInstance[] {
+  getProviderInstances(device: ProviderDevice, capability: CapabilityType): ProviderInstance[] {
     // For Shelly Presence Gen4.
     if (capability === 'MOTION_SENSOR' && Array.isArray(device.meta.zones)) {
-      return (device.meta.zones as { id: string; name: string }[]).map(({ id, name }) => ({ id, name }));
+      return (device.meta.zones as { id: string; name: string }[]).map(({ id, name }) => ({ providerInstanceId: id, name }));
     }
 
     // For Shelly EM Gen3.
     if (capability === 'ENERGY_MONITOR' && Array.isArray(device.meta.channels)) {
-      return (device.meta.channels as { id: string; name: string }[]).map(({ id, name }) => ({ id, name }));
+      return (device.meta.channels as { id: string; name: string }[]).map(({ id, name }) => ({ providerInstanceId: id, name }));
     }
 
     if (capability === 'BUTTON' && device.model === 'SBBT-104CUS') {
-      return [1, 2, 3, 4].map((button) => ({ id: `button${button}`, name: `Button ${button}` }));
+      return [1, 2, 3, 4].map((button) => ({ providerInstanceId: `button${button}`, name: `Button ${button}` }));
     }
 
-    return [{ id: null, name: null }];
+    return [{ providerInstanceId: null, name: null }];
   },
 
   provideLightCapability() {
     return {
-      setBrightness(device: Device, brightness: number) {
+      setBrightness(device: ProviderDevice, brightness: number) {
         if (device.model === 'SNPL-00112UK') {
           throw new Error('Shelly Plus Plug UK has no dimming - it\'s a relay, not a dimmer');
         }
@@ -98,7 +99,7 @@ Device.registerProvider('shelly', {
         );
       },
 
-      setIsOn(device: Device, isOn: boolean) {
+      setIsOn(device: ProviderDevice, isOn: boolean) {
         if (device.model === 'SNPL-00112UK') {
           return device.getSwitchCapability().setIsOn(isOn);
         }
@@ -113,7 +114,7 @@ Device.registerProvider('shelly', {
 
   provideSwitchCapability() {
     return {
-      setIsOn(device: Device, isOn: boolean) {
+      setIsOn(device: ProviderDevice, isOn: boolean) {
         return publishCommand(
           `${TOPIC_PREFIX}/${device.providerId}/command/switch:0`,
           isOn ? 'on' : 'off'
@@ -131,7 +132,7 @@ Device.registerProvider('shelly', {
         return null;
       },
 
-      async setSensitivity(device: Device, sensitivity: number) {
+      async setSensitivity(device: ProviderDevice, sensitivity: number) {
         await setSensorSnr(device.providerId, sensitivityToSnr(sensitivity));
 
         await device.getMotionSensorSensitivityCapability().setSensitivityState(sensitivity);
@@ -141,14 +142,14 @@ Device.registerProvider('shelly', {
 
   provideApplianceCapability() {
     return {
-      async setTabletsLastCounted(device: Device, value: number) {
+      async setTabletsLastCounted(device: ProviderDevice, value: number) {
         await device.getApplianceCapability().setTabletsLastCountedState(value);
       },
     };
   },
 
   async synchronize() {
-    const devices = await Device.findByProvider('shelly');
+    const devices = await ProviderDevice.findByProvider('shelly');
 
     for (const device of devices) {
       try {

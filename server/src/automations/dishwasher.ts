@@ -9,7 +9,7 @@ import { timeString } from './schema';
 export const parameters = z.object({
   buttonName: z.string(),
   dishwasherName: z.string(),
-  // Keyed by the button's instance id, e.g. `button1`.
+  // Keyed by button name, e.g. `Button 1`.
   finishTimes: z.record(z.string(), timeString),
 });
 
@@ -23,10 +23,11 @@ export default function ({ buttonName, dishwasherName, finishTimes }: z.infer<ty
   DeviceCapabilityEvents.onButtonPressed(
     device => device.name === buttonName,
     createBackgroundTransaction('automations:dishwasher', async (event: BooleanEvent) => {
-      const finishTime = finishTimes[event.instanceId!];
+      const button = event.getCapabilityInstance().name;
+      const finishTime = button === null ? undefined : finishTimes[button];
 
       if (finishTime === undefined) {
-        throw new Error(`${buttonName} ${event.instanceId} has no finish time configured`);
+        throw new Error(`${buttonName} ${button ?? '(unnamed button)'} has no finish time configured`);
       }
 
       let device: Device | null = null;
