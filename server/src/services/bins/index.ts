@@ -1,12 +1,12 @@
 import { Device } from '../../models';
 import config from '../../config';
 import logger from '../../logger';
-import type { Capability } from '../../models/capabilities';
+import type { CapabilityType } from '../../models/capabilities';
 
 const items = config.bins?.items ?? [];
 
 Device.registerProvider('bins', {
-  getCapabilities(): Capability[] {
+  getCapabilities(): CapabilityType[] {
     return ['BIN_COLLECTION'];
   },
 

@@ -2,7 +2,7 @@ import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, 
 import logger from '../logger';
 import { Event } from './event';
 import {
-  Capability,
+  CapabilityType,
   ProviderLightCapability,
   ProviderLockCapability,
   ProviderMotionSensorSensitivityCapability,
@@ -184,7 +184,7 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     return new OvenCapability(this, instanceId);
   }
 
-  getCapabilities(): Capability[] {
+  getCapabilities(): CapabilityType[] {
     const provider = Device._providers.get(this.provider);
 
     if (provider === undefined) {
@@ -203,7 +203,7 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
    * returning the same id for two capabilities is what links them (e.g. a
    * dual plug's `SWITCH` and `ENERGY_MONITOR` both reporting `plug1`).
    */
-  getCapabilityInstances(capability: Capability): CapabilityInstance[] {
+  getCapabilityInstances(capability: CapabilityType): CapabilityInstance[] {
     const provider = Device._providers.get(this.provider);
 
     if (provider === undefined) {
@@ -256,7 +256,7 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     return device;
   }
 
-  static async findByCapability(capability: Capability) {
+  static async findByCapability(capability: CapabilityType) {
     const allDevices = await this.findAll();
 
     return allDevices.filter(x => x.getCapabilities().includes(capability));
@@ -350,13 +350,13 @@ type ProviderHandler = {
   provideDishwasherCapability?(): ProviderDishwasherCapability;
   provideOvenCapability?(): ProviderOvenCapability;
 
-  getCapabilities(device: Device): Capability[];
+  getCapabilities(device: Device): CapabilityType[];
 
   // Optional: only providers with multi-instance hardware implement this.
   // Keyed by capability so a device can expose instances for some capabilities
   // while staying singleton for others (e.g. per-zone MOTION_SENSOR, but one
   // device-level CONNECTIVITY).
-  getCapabilityInstances?(device: Device, capability: Capability): CapabilityInstance[];
+  getCapabilityInstances?(device: Device, capability: CapabilityType): CapabilityInstance[];
 
   synchronize(): Promise<void>;
 };

@@ -1,5 +1,5 @@
 import { Device, CapabilityInstance } from '../../models';
-import { Capability } from '../../models/capabilities';
+import { CapabilityType } from '../../models/capabilities';
 import logger from '../../logger';
 import { publishCommand, getSensorSnr, setSensorSnr } from './mqtt';
 import { watchApplianceRuns } from './appliance-runs';
@@ -67,7 +67,7 @@ Device.registerProvider('shelly', {
     }
   },
 
-  getCapabilityInstances(device: Device, capability: Capability): CapabilityInstance[] {
+  getCapabilityInstances(device: Device, capability: CapabilityType): CapabilityInstance[] {
     // For Shelly Presence Gen4.
     if (capability === 'MOTION_SENSOR' && Array.isArray(device.meta.zones)) {
       return (device.meta.zones as { id: string; name: string }[]).map(({ id, name }) => ({ id, name }));

@@ -1,7 +1,7 @@
 import dayjs, { Dayjs } from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log, Room, Stay } from '../../models';
-import type { Capability, ElectricVehicleCapability, MediaType, PlaybackAction } from '../../models/capabilities';
+import type { CapabilityType, ElectricVehicleCapability, MediaType, PlaybackAction } from '../../models/capabilities';
 import { formatDuration, normalise } from './intents';
 import { cancelTimers, runningTimers, startTimer } from './timers';
 
@@ -11,7 +11,7 @@ export interface FoundDevices {
   missing: string[];
 }
 
-export async function findDevices(satellite: Device, capability: Capability, targets: string[]): Promise<FoundDevices> {
+export async function findDevices(satellite: Device, capability: CapabilityType, targets: string[]): Promise<FoundDevices> {
   const [devices, rooms] = await Promise.all([Device.findByCapability(capability), Room.findAll()]);
   const chosen = new Set<Device>();
   const missing: string[] = [];

@@ -1,6 +1,6 @@
 import { Device, Log, Recording, BooleanEvent, Op } from '../../models';
 import dayjs from '../../dayjs';
-import { Capability } from '../../models/capabilities';
+import { CapabilityType } from '../../models/capabilities';
 import { TimeRangeSelector } from '../../models/capabilities/helpers';
 import { CapabilityTimelineEventApiResponse, CapabilityTimelineEventPayload, LogTimelineEventApiResponse, TimelineCapability } from '../../api/types';
 
@@ -33,7 +33,7 @@ function durationSeconds(event: BooleanEvent & { end: Date }): number {
   return dayjs(event.end).diff(event.start, 'second');
 }
 
-function getTimelineEventSource(device: Device, capability: Capability, instanceId: string | null, selector: TimeRangeSelector): TimelineEventSource | null {
+function getTimelineEventSource(device: Device, capability: CapabilityType, instanceId: string | null, selector: TimeRangeSelector): TimelineEventSource | null {
   switch (capability) {
     case 'LIGHT':
       return {

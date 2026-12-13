@@ -1,6 +1,6 @@
 import dayjs from '../../dayjs';
 import { Device } from '../../models';
-import { Capability } from '../../models/capabilities';
+import { CapabilityType } from '../../models/capabilities';
 import ZWaveClient from './lib/client';
 import logger from '../../logger';
 import config from '../../config';
@@ -19,7 +19,7 @@ function sensitivityToZwave(sensitivity: number): number {
   return Math.round(255 - sensitivity / 100 * (255 - 8));
 }
 
-const deviceCapabilitiesMap = new Map<string, Capability[]>([
+const deviceCapabilitiesMap = new Map<string, CapabilityType[]>([
   ['Fibargroup FGMS001', ['LIGHT_SENSOR', 'TEMPERATURE_SENSOR', 'MOTION_SENSOR', 'MOTION_SENSOR_SENSITIVITY', 'BATTERY_LEVEL_INDICATOR', 'BATTERY_LOW_INDICATOR', 'CONNECTIVITY']],
   ['Fibargroup FGD212', ['LIGHT', 'ENERGY_MONITOR', 'CONNECTIVITY']],
   ['Zooz ZSE44', ['TEMPERATURE_SENSOR', 'HUMIDITY_SENSOR', 'BATTERY_LEVEL_INDICATOR', 'BATTERY_LOW_INDICATOR', 'CONNECTIVITY']],

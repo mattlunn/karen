@@ -161,7 +161,7 @@ export type {{#if providerClassName}}{{providerClassName}}{{else}}Provider{{capa
 
 {{/each}}
 
-export type Capability =
+export type CapabilityType =
   {{#each capabilities}}
   | '{{capabilityEnumName}}'
   {{/each}}

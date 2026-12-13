@@ -6,7 +6,7 @@ import setCron from '../../helpers/set-cron';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 import logger from '../../logger';
 import { haveForecastThrough, PriceSlot, repeatLatestDay, toPriceSlots } from '../../helpers/prices';
-import type { Capability } from '../../models/capabilities';
+import type { CapabilityType } from '../../models/capabilities';
 import { getAgreements, getUnitRates, getStandingCharges, getSmartMeterDeviceId, getTelemetry } from './clients/octopus';
 
 const PROVIDER_ID = 'electricity-meter';
@@ -18,7 +18,7 @@ const PROVIDER_ID = 'electricity-meter';
 const FORWARD_WINDOW_HOURS = 48;
 
 Device.registerProvider('octopus', {
-  getCapabilities(): Capability[] {
+  getCapabilities(): CapabilityType[] {
     return ['ENERGY_MONITOR', 'ENERGY_COST'];
   },
 

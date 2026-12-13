@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { Device, Log, Arming, AlarmActivation, Stay, User, Op } from '../../models';
-import { Capability } from '../../models/capabilities';
+import { CapabilityType } from '../../models/capabilities';
 import { TimeRangeSelector } from '../../models/capabilities/helpers';
 import { TimelineApiResponse, TimelineDevice, TimelineEventApiResponse } from '../../api/types';
 import { getDeviceTimelineEvents, isWithinRange, mapLogToTimelineEvent, sortByTimestamp } from './timeline-helpers';
@@ -78,7 +78,7 @@ export default async function (req: Request, res: Response) {
   };
 
   const deviceCapabilities = typeof req.query.deviceCapabilities === 'string'
-    ? req.query.deviceCapabilities.split(',') as Capability[]
+    ? req.query.deviceCapabilities.split(',') as CapabilityType[]
     : null;
 
   const devices = (await Device.findAll()).filter((device) =>
