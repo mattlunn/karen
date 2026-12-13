@@ -25,6 +25,7 @@ const POWER_STATE = 'BSH.Common.Setting.PowerState';
 const POWER_STATE_ON = 'BSH.Common.EnumType.PowerState.On';
 const HOT_AIR = 'Cooking.Oven.Program.HeatingMode.HotAir';
 const PREHEAT_TEMPERATURE = 200;
+const POWER_ON_READY_TIMEOUT_SECONDS = 10;
 const EVENT_STREAM_MIN_RETRY_SECONDS = 10;
 const EVENT_STREAM_MAX_RETRY_SECONDS = 60 * 60;
 
@@ -65,6 +66,21 @@ async function getForwardSlots(until: Date): Promise<PriceSlot[]> {
   }
 
   return energyCostDevice.getEnergyCostCapability().getForwardUnitRates(until);
+}
+
+// An oven rejects programs while it's still waking from standby.
+async function powerOn(haId: string): Promise<void> {
+  await client.setSetting(haId, POWER_STATE, POWER_STATE_ON);
+
+  for (let second = 0; second < POWER_ON_READY_TIMEOUT_SECONDS; second++) {
+    await sleep(1000);
+
+    if (await client.getOperationState(haId) === OPERATION_STATE_READY) {
+      return;
+    }
+  }
+
+  throw new Error(`Home Connect: ${haId} wasn't ready ${POWER_ON_READY_TIMEOUT_SECONDS}s after powering on`);
 }
 
 function startInRelative(start: string, now: Date): ProgramOption {
@@ -221,7 +237,7 @@ Device.registerProvider('homeconnect', {
         }
 
         if (await client.getSetting(device.providerId, POWER_STATE) !== POWER_STATE_ON) {
-          await client.setSetting(device.providerId, POWER_STATE, POWER_STATE_ON);
+          await powerOn(device.providerId);
         }
 
         await client.startProgram(device.providerId, {
