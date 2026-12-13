@@ -58,14 +58,13 @@ Device.registerProvider('ups', {
       name: 'UPS',
     });
 
-    try {
-      const variables = await fetchVariables();
+    // Saved before reading the UPS, so the poll has a device to mark offline when the NAS can't be reached.
+    await device.save();
 
-      device.manufacturer = variables['device.mfr'] ?? variables['ups.mfr'] ?? device.manufacturer;
-      device.model = variables['device.model'] ?? variables['ups.model'] ?? device.model;
-    } catch (e) {
-      logger.warn({ err: e }, 'Unable to read the UPS from its NUT server; keeping its existing manufacturer and model');
-    }
+    const variables = await fetchVariables();
+
+    device.manufacturer = variables['device.mfr'] ?? variables['ups.mfr'] ?? device.manufacturer;
+    device.model = variables['device.model'] ?? variables['ups.model'] ?? device.model;
 
     await device.save();
   }
