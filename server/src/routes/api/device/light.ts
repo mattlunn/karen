@@ -13,7 +13,7 @@ router.put<Record<string, never>, DeviceApiResponse | ApiErrorResponse, LightUpd
     return;
   }
 
-  const light = device.getLightCapability();
+  const light = device.getCapabilityInstance('LIGHT');
   if (!light) {
     res.status(400).json({ error: 'Device does not have light capability' });
     return;

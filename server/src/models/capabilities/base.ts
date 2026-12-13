@@ -3,7 +3,7 @@ import type { CapabilityInstance } from '../capability-instance';
 import type { ProviderDevice, ProviderHandler } from '../provider-device';
 import { Device } from '../device';
 
-export abstract class BaseCapability {
+export abstract class BaseCapabilityInstance {
   abstract readonly type: CapabilityType;
   readonly providerInstanceId: string | null;
   readonly #providerDevice: ProviderDevice | null;
@@ -38,7 +38,7 @@ export abstract class BaseCapability {
 
   async getRecord(): Promise<CapabilityInstance | null> {
     if (this.#record === null && this.#providerDevice !== null) {
-      this.#record = await this.#providerDevice.findCapabilityInstance(this.type, this.providerInstanceId);
+      this.#record = await this.#providerDevice.findCapabilityInstanceRecord(this.type, this.providerInstanceId);
     }
 
     return this.#record;
@@ -55,15 +55,15 @@ export abstract class BaseCapability {
   }
 
   async getOrCreateRecord(): Promise<CapabilityInstance> {
-    this.#record ??= await this.providerDevice.findOrCreateCapabilityInstance(this.type, this.providerInstanceId);
+    this.#record ??= await this.providerDevice.findOrCreateCapabilityInstanceRecord(this.type, this.providerInstanceId);
 
     return this.#record;
   }
 }
 
-export function onlyDevice(devices: Device[], capability: BaseCapability): Device {
+export function onlyDevice(devices: Device[], capability: BaseCapabilityInstance): Device {
   if (devices.length !== 1) {
-    throw new Error(`${capability.type} capability ${capability.id} is shown on ${devices.length} devices, so has no single device`);
+    throw new Error(`${capability.type} capability instance ${capability.id} is shown on ${devices.length} devices, so has no single device`);
   }
 
   return devices[0];

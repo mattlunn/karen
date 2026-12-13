@@ -12,9 +12,9 @@ export default async function (req: Request, res: Response) {
     until: new Date(req.query.until as string)
   };
 
-  const motionDevices = await Device.findByCapability('MOTION_SENSOR');
+  const motionDevices = await Device.findByCapabilityType('MOTION_SENSOR');
   const motionSensors = motionDevices.flatMap((device) =>
-    device.getCapabilitiesOfType('MOTION_SENSOR').map((sensor) => ({ device, sensor }))
+    device.getCapabilityInstances('MOTION_SENSOR').map((sensor) => ({ device, sensor }))
   );
 
   // lastMotion is the instance's latest motion event full-stop, independent of the selected

@@ -1,6 +1,6 @@
-import { LightBaseCapability } from './capabilities.gen';
+import { LightBaseInstance } from './capabilities.gen';
 
-export class LightCapability extends LightBaseCapability {
+export class LightInstance extends LightBaseInstance {
   setBrightness(brightness: number): Promise<void> { 
     if (brightness === 0) {
       return this.provider.provideLightCapability!().setIsOn(this.providerDevice, false);

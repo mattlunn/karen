@@ -1,6 +1,6 @@
 import { Device, Log, Recording, BooleanEvent, Op } from '../../models';
 import dayjs from '../../dayjs';
-import { AnyCapability } from '../../models/capabilities';
+import { AnyCapabilityInstance } from '../../models/capabilities';
 import { TimeRangeSelector } from '../../models/capabilities/helpers';
 import { getCapabilityLabel } from './device-helpers';
 import { CapabilityTimelineEventApiResponse, CapabilityTimelineEventPayload, LogTimelineEventApiResponse, TimelineCapability } from '../../api/types';
@@ -34,7 +34,7 @@ function durationSeconds(event: BooleanEvent & { end: Date }): number {
   return dayjs(event.end).diff(event.start, 'second');
 }
 
-function getTimelineEventSource(capability: AnyCapability, selector: TimeRangeSelector): TimelineEventSource | null {
+function getTimelineEventSource(capability: AnyCapabilityInstance, selector: TimeRangeSelector): TimelineEventSource | null {
   switch (capability.type) {
     case 'LIGHT':
       return {
@@ -177,7 +177,7 @@ export function isWithinRange(timestamp: string, { since, until }: TimeRangeSele
 }
 
 export async function getDeviceTimelineEvents(device: Device, selector: TimeRangeSelector): Promise<CapabilityTimelineEventApiResponse[]> {
-  const eventLists = await Promise.all(device.getAllCapabilities().map(async (capability) => {
+  const eventLists = await Promise.all(device.getCapabilityInstances().map(async (capability) => {
     const source = getTimelineEventSource(capability, selector);
 
     if (source === null) {

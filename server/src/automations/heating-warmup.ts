@@ -45,13 +45,13 @@ export default function ({
 }: z.infer<typeof parameters>) {
   async function calculateWarmupStartTime(device: Device, nextTarget: number, targetTime: Date): Promise<Dayjs | null>{
     const [currentTemp, currentTarget] = await Promise.all([
-      device.getTemperatureSensorCapability().getCurrentTemperature(),
-      device.getThermostatCapability().getTargetTemperature()
+      device.getCapabilityInstance('TEMPERATURE_SENSOR').getCurrentTemperature(),
+      device.getCapabilityInstance('THERMOSTAT').getTargetTemperature()
     ]);
 
     if (nextTarget <= currentTarget) return null;
 
-    const warmupRate = Math.max(await device.getThermostatCapability().getWarmupRate(), minWarmUpRatePerHour);
+    const warmupRate = Math.max(await device.getCapabilityInstance('THERMOSTAT').getWarmupRate(), minWarmUpRatePerHour);
 
     if (warmupRate === 0) return null;
 
@@ -62,14 +62,14 @@ export default function ({
   }
 
   async function checkAtHomeWarmup(): Promise<void> {
-    const thermostatDevices = await Device.findByCapability('THERMOSTAT');
+    const thermostatDevices = await Device.findByCapabilityType('THERMOSTAT');
     const now = new Date();
     const offsetWindow = getMatchingOffsetWindow(now, targetOffsetWindows);
 
     currentWarmupState = null;
 
     for (const device of thermostatDevices) {
-      const thermostat = device.getThermostatCapability();
+      const thermostat = device.getCapabilityInstance('THERMOSTAT');
       const targetTemperature = await thermostat.getTargetTemperature();
       if (targetTemperature === 0) {
         continue;
@@ -117,8 +117,8 @@ export default function ({
     const etaWindow = getMatchingOffsetWindow(etaTime, targetOffsetWindows);
     let earliestWarmup: Dayjs | null = null;
 
-    for (const device of await Device.findByCapability('THERMOSTAT')) {
-      const thermostat = device.getThermostatCapability();
+    for (const device of await Device.findByCapabilityType('THERMOSTAT')) {
+      const thermostat = device.getCapabilityInstance('THERMOSTAT');
       const scheduledTemp = await thermostat.getScheduledTemperatureAtTime(etaTime);
 
       if (scheduledTemp) {
@@ -152,7 +152,7 @@ export default function ({
     // day-ahead decision, so it's gated independently of the thermostat warmup
     // below (an hours-ahead calculation that would otherwise return early).
     if (dayjs(etaTime).diff(dayjs(), 'hour') <= dhwAutoLeadTimeHours) {
-      const heatPump = (await Device.findByCapability('HEAT_PUMP'))[0]?.getHeatPumpCapability();
+      const heatPump = (await Device.findByCapabilityType('HEAT_PUMP'))[0]?.getCapabilityInstance('HEAT_PUMP');
 
       if (heatPump && await heatPump.getDHWMode() === 'OFF') {
         await heatPump.setDHWMode('AUTO');

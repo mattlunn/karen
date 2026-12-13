@@ -4,11 +4,11 @@ import { useThermostatMutation } from '../../hooks/mutations/use-device-mutation
 import { formatValueOrUnknown as v } from '../../helpers/format';
 import type { RestDeviceResponse, CapabilityApiResponse } from '../../api/types';
 
-type ThermostatCapability = Extract<CapabilityApiResponse, { type: 'THERMOSTAT' }>;
+type ThermostatInstance = Extract<CapabilityApiResponse, { type: 'THERMOSTAT' }>;
 
 interface ThermostatModalProps {
   device: RestDeviceResponse;
-  capability: ThermostatCapability;
+  capability: ThermostatInstance;
   closeModal: () => void;
 }
 

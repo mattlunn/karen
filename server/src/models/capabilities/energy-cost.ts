@@ -1,7 +1,7 @@
-import { EnergyCostBaseCapability } from './capabilities.gen';
+import { EnergyCostBaseInstance } from './capabilities.gen';
 import { PriceSlot, toPriceSlots, startOfSlot } from '../../helpers/prices';
 
-export class EnergyCostCapability extends EnergyCostBaseCapability {
+export class EnergyCostInstance extends EnergyCostBaseInstance {
   // Splices forecast slots on past the published frontier, flagged
   // `isEstimated` - callers that must only act on settled prices filter them out.
   async getForwardUnitRates(until: Date): Promise<PriceSlot[]> {

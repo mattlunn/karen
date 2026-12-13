@@ -6,7 +6,7 @@ import type { CapabilityType } from '../../models/capabilities';
 const items = config.bins?.items ?? [];
 
 ProviderDevice.registerProvider('bins', {
-  getCapabilities(): CapabilityType[] {
+  getCapabilityTypes(): CapabilityType[] {
     return ['BIN_COLLECTION'];
   },
 

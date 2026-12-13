@@ -85,7 +85,7 @@ npm run encrypt-secret   # Encrypt a value for app.json with this environment's 
 - **Always use curly braces for `if` statements**, even single-line bodies. Never write `if (x) doSomething();`.
 - **Prefer `dayjs` over raw `Date` arithmetic.** For anything date/time — adding or subtracting a duration, diffing two instants, start/end of period, comparisons — go through `dayjs` (imported from `../dayjs`, never the npm package directly). Don't hand-roll millisecond maths like `new Date(Date.now() + hours * 60 * 60 * 1000)` or `(a.getTime() - b.getTime()) / 3600000`; use `dayjs().add(hours, 'hour')` and `dayjs(a).diff(b, 'hour', true)`. Converting back with `.toDate()` at the boundary is fine. Tight numeric loops over fixed slot widths (e.g. stepping half-hour price slots) may stay as plain millisecond arithmetic where dayjs would only obscure them.
 - **Blank line after a declaration group, and around blocks.** After the last `const`/`let` in a contiguous group of declarations, add a blank line before the next non-declaration statement (a call, `if`, `for`, `return`, etc.). Likewise, surround `if`/`for`/`while`/`try` blocks with a blank line before (if preceded by other statements) and after (if followed by other statements) — see `routes/api/device/timeline.ts`'s `SWITCH` case for a clean example. Exceptions, applied consistently across the codebase:
-  - No blank line when the declaration is immediately consumed by the very next statement (e.g. `const capability = device.getFooCapability(); somePromise.push(...)`, or `const x = foo(); return x;`).
+  - No blank line when the declaration is immediately consumed by the very next statement (e.g. `const light = device.getCapabilityInstance('LIGHT'); somePromise.push(...)`, or `const x = foo(); return x;`).
   - Consecutive short, related declarations can be grouped without blank lines between them — just add the one blank line before the next *distinct* statement.
   - No leading blank line for the first statement right after an opening `{`, and none right before a closing `}` — including a guard clause that's the first line of a function.
   - Trivial one- or two-statement bodies don't need any separating blank lines (nothing to separate).
@@ -197,29 +197,31 @@ When a provider device reports a capability instance it hasn't before, the insta
 **Integrations** work with provider devices:
 ```typescript
 ProviderDevice.registerProvider('providerName', {
-  getCapabilities(device: ProviderDevice): CapabilityType[],
+  getCapabilityTypes(device: ProviderDevice): CapabilityType[],
   getProviderInstances?(device, type): { providerInstanceId, name }[],  // for several instances of one type
   provideCapabilityName(): { action(device: ProviderDevice, ...) }
 });
 
 const providerDevice = await ProviderDevice.findByProviderIdOrError('providerName', id);
-await providerDevice.getEnergyMonitorCapability('channel0').setCurrentPowerState(watts);
+await providerDevice.getCapabilityInstance('ENERGY_MONITOR', 'channel0').setCurrentPowerState(watts);
 ```
 A new provider device is saved with `providerDevice.saveWithDevice(name)`, which creates a device to show it.
 
-**Consumers** (automations, routes) work with devices and never with provider ids or provider instance ids: `device.getXCapability()` returns a handle on the device's one instance of that capability (or an empty handle that reads as defaults), and throws if the device shows several. Where it shows several, pick one by the name its provider gives it (`device.getMotionSensorCapability('Hallway')`, which is how automation config addresses a presence zone or a button), or take them all with `device.getCapabilitiesOfType(type)`. An event's `getCapabilityInstance()` returns the handle it was written through. A handle's and an event's `getDevices()` return every device showing the capability instance; `getDevice()` throws unless there's exactly one. Providers attach logs with `Log.notify({ capabilities: [...] })`, which lands on every device showing them.
+**Consumers** (automations, routes) work with devices and never with provider ids or provider instance ids: `device.getCapabilityInstance('LIGHT')` returns the device's one instance of that capability (or an empty one that reads as defaults), typed as a `LightInstance`, and throws if the device shows several. Where it shows several, pick one by the name its provider gives it (`device.getCapabilityInstance('MOTION_SENSOR', 'Hallway')`, which is how automation config addresses a presence zone or a button), or take them all with `device.getCapabilityInstances('MOTION_SENSOR')` (every instance of every type, with no argument). `device.getCapabilityTypes()` and `Device.findByCapabilityType(type)` work with types. An event's `getCapabilityInstance()` returns the instance it was written through. An instance's and an event's `getDevices()` return every device showing the instance; `getDevice()` throws unless there's exactly one. Providers attach logs with `Log.notify({ capabilityInstances: [...] })`, which lands on every device showing them.
 
-**Capability Codegen**: Capability classes are auto-generated from `capabilities.json` via Handlebars templates (`codegen/templates/capabilities.ts.hbs`) into `models/capabilities/capabilities.gen.ts`. Run `npm run codegen` after changing `capabilities.json` or the template. Do not hand-edit `capabilities.gen.ts`.
+Throughout, "capability" means a type (`CapabilityType`) and "capability instance" means one provider device's instance of it: the `CapabilityInstance` row, or the typed object (`BaseCapabilityInstance`, `LightInstance`, ...) that reads and writes its events.
 
-**`providerDevice.meta` vs `capabilities.json`**: Use `providerDevice.meta` only for provider-specific runtime data that stays within that provider's own code (e.g. Shelly's hardware `generation`, Vehicle's `chargeSchedule`). If a property needs to be accessible to automations or the API in a provider-agnostic way — even if it's static config rather than a live sensor reading — add it to `capabilities.json` instead. Custom capability subclass methods (like `getNextScheduledChange`) are for provider-specific *behaviours* that can't be meaningfully generalised across providers, not for properties.
+**Capability Codegen**: Capability instance classes are auto-generated from `capabilities.json` via Handlebars templates (`codegen/templates/capabilities.ts.hbs`) into `models/capabilities/capabilities.gen.ts`. Run `npm run codegen` after changing `capabilities.json` or the template. Do not hand-edit `capabilities.gen.ts`.
 
-**Never read or write `providerDevice.meta` outside `services/<provider>/`.** `meta` is that provider's private storage; its shape is an implementation detail nothing else may depend on. This specifically includes `models/capabilities/*` — a custom capability subclass must **not** reach into `meta`, even to expose a value the provider stores there. Nor may `routes/`, `automations/`, or `components/`.
+**`providerDevice.meta` vs `capabilities.json`**: Use `providerDevice.meta` only for provider-specific runtime data that stays within that provider's own code (e.g. Shelly's hardware `generation`, Vehicle's `chargeSchedule`). If a property needs to be accessible to automations or the API in a provider-agnostic way — even if it's static config rather than a live sensor reading — add it to `capabilities.json` instead. Custom capability instance subclass methods (like `getNextScheduledChange`) are for provider-specific *behaviours* that can't be meaningfully generalised across providers, not for properties.
+
+**Never read or write `providerDevice.meta` outside `services/<provider>/`.** `meta` is that provider's private storage; its shape is an implementation detail nothing else may depend on. This specifically includes `models/capabilities/*` — a custom capability instance subclass must **not** reach into `meta`, even to expose a value the provider stores there. Nor may `routes/`, `automations/`, or `components/`.
 
 To expose provider-specific state through a capability, delegate to the provider instead (this is what `capabilityProviderClassName` exists for):
 
 1. Set `"capabilityProviderClassName": "ProviderFooCapabilityBase"` in `capabilities.json` and run `npm run codegen`.
 2. Declare the extended interface in `models/capabilities/index.ts`: `export interface ProviderFooCapability extends ProviderFooCapabilityBase { getBar(device: ProviderDevice): Bar; }`.
-3. In the capability subclass, delegate — never touch `meta`:
+3. In the capability instance subclass, delegate — never touch `meta`:
    ```typescript
    getBar(): Bar {
      return this.provider.provideFooCapability!()
@@ -228,11 +230,11 @@ To expose provider-specific state through a capability, delegate to the provider
    ```
 4. Each provider implements `getBar` in its own `services/<provider>/index.ts`, where reading `providerDevice.meta` is fine — and different providers may answer differently, or not store it in `meta` at all.
 
-See `ElectricVehicleCapability.getNextChargeSchedule` (`models/capabilities/electric-vehicle.ts`) and `TelevisionCapability.getAvailableSources` (`models/capabilities/television.ts`) for the established pattern.
+See `ElectricVehicleInstance.getNextChargeSchedule` (`models/capabilities/electric-vehicle.ts`) and `TelevisionInstance.getAvailableSources` (`models/capabilities/television.ts`) for the established pattern.
 
 **Available Capabilities**: Light, Lock, Thermostat, Switch, Camera, Speaker, BatteryLevelIndicator, BatteryLowIndicator, HeatPump, HumiditySensor, TemperatureSensor, LightSensor, MotionSensor, ElectricVehicle, BinCollection.
 
-**Custom Capability Subclasses**: For capabilities that need methods beyond codegen'd event properties, set `"capabilityModelClassName": "FooBase"` in `capabilities.json` so codegen generates a base class (e.g. `FooBaseCapability`), then create a custom subclass `FooCapability` extending it (e.g. `models/capabilities/bin-collection.ts`). Export the custom class from `models/capabilities/index.ts`.
+**Custom Capability Instance Subclasses**: For capabilities that need methods beyond codegen'd event properties, set `"capabilityModelClassName": "FooBase"` in `capabilities.json` so codegen generates a base class (e.g. `FooBaseInstance`), then create a custom subclass `FooInstance` extending it (e.g. `models/capabilities/bin-collection.ts`). Export the custom class from `models/capabilities/index.ts`.
 
 **Event Time-Series Model**: The `events` table is used for both real-time state tracking and daily aggregates. Each row belongs to a capability instance (`capabilityInstanceId`), and `type` is the property name within it. Key fields: `start` (when the value began), `end` (when it was superseded, null if current), `lastReported` (timestamp of the last observation that confirmed this value). The helpers `setNumericProperty` and `setBooleanProperty` (`models/capabilities/helpers/index.ts`) manage event lifecycle — notably, when a new observation has the same value as the current event, no new row is created; only `lastReported` is updated.
 

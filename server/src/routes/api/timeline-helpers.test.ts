@@ -21,8 +21,7 @@ function fakeDevice(...capabilities: Record<string, unknown>[]): Device {
   const all = capabilities.map((capability, i): Record<string, unknown> => ({ id: i + 1, providerInstanceId: null, name: null, ...capability }));
 
   return {
-    getAllCapabilities: () => all,
-    getCapabilitiesOfType: (type: string) => all.filter((capability) => capability.type === type)
+    getCapabilityInstances: (type?: string) => all.filter((capability) => type === undefined || capability.type === type)
   } as unknown as Device;
 }
 

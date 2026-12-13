@@ -18,7 +18,7 @@ async function play(device: ProviderDevice, announcements: Announcement[]): Prom
 }
 
 ProviderDevice.registerProvider('voice', {
-  getCapabilities() {
+  getCapabilityTypes() {
     return ['SPEAKER', 'CONNECTIVITY'];
   },
 
@@ -46,7 +46,7 @@ ProviderDevice.registerProvider('voice', {
     for (const satellite of await listSatellites()) {
       const device = await ProviderDevice.findByProviderId('voice', satellite.id);
 
-      await device?.getConnectivityCapability().setIsConnectedState(satellite.connected);
+      await device?.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(satellite.connected);
     }
   }
 });
@@ -64,7 +64,7 @@ export async function handleWebhook(request: VoiceWebhookRequest): Promise<Voice
   switch (request.event) {
     case 'connected':
     case 'disconnected':
-      await device.getConnectivityCapability().setIsConnectedState(request.event === 'connected');
+      await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(request.event === 'connected');
 
       return null;
 
@@ -75,7 +75,7 @@ export async function handleWebhook(request: VoiceWebhookRequest): Promise<Voice
       let speech: string;
 
       try {
-        const satellite = await device.getSpeakerCapability().getDevice();
+        const satellite = await device.getCapabilityInstance('SPEAKER').getDevice();
 
         speech = await respondTo(satellite, request.text);
       } catch (e) {

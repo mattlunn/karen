@@ -21,7 +21,7 @@ type MotionSensors = NonNullable<z.infer<typeof parameters>['lights'][number]['m
 const offTimer = durableTimer('light-auto-off', async (lightName: string, { offDelayMinutes, isMotionAware }: { offDelayMinutes: number; isMotionAware?: boolean }) => {
   const light = await Device.findByNameOrError(lightName);
 
-  await light.getLightCapability().setIsOn(false);
+  await light.getCapabilityInstance('LIGHT').setIsOn(false);
 
   const reason = isMotionAware ? 'there has been no motion' : 'it has been left on';
 
@@ -36,7 +36,7 @@ async function isAnySensorDetectingMotion(motionSensors: MotionSensors): Promise
   const states = await Promise.all(motionSensors.map(async ({ name, zone }) => {
     const device = await Device.findByNameOrError(name);
 
-    return device.getMotionSensorCapability(zone).getHasMotion();
+    return device.getCapabilityInstance('MOTION_SENSOR', zone).getHasMotion();
   }));
 
   return states.some(Boolean);
@@ -75,7 +75,7 @@ export default function ({ lights }: z.infer<typeof parameters>) {
 
           const light = await Device.findByNameOrError(lightName);
 
-          if (await light.getLightCapability().getIsOn()) {
+          if (await light.getCapabilityInstance('LIGHT').getIsOn()) {
             await startTimerUnlessMotion();
           }
         })

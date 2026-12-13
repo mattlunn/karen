@@ -1,6 +1,6 @@
 import { Device, NumericEvent, BooleanEvent, StringEvent } from '../../models';
 import type { ProviderDevice } from '../../models';
-import { EnergyMonitorCapability, ElectricVehicleCapability, COMPUTED_EVENT_TYPES, AnyCapability } from '../../models/capabilities';
+import { EnergyMonitorInstance, ElectricVehicleInstance, COMPUTED_EVENT_TYPES, AnyCapabilityInstance } from '../../models/capabilities';
 import { NumericStateApiResponse, BooleanStateApiResponse, EnumStateApiResponse, RestDeviceResponse, CapabilityApiResponse, CapabilityApiResponseBase, ProviderDeviceApiResponse } from '../../api/types';
 import dayjs from '../../dayjs';
 import { awaitPromises } from '../../helpers/promises';
@@ -10,7 +10,7 @@ import { filterClampAndSortHistory } from '../../helpers/history';
 // unit prices and totals only cover the tariff the house is on now.
 export const CURRENT_TARIFF_START = dayjs.tz('2026-11-08 00:00', 'Europe/London').toDate();
 
-async function calculateAvgUnitPrice(energyMonitor: EnergyMonitorCapability, since: Date): Promise<number | null> {
+async function calculateAvgUnitPrice(energyMonitor: EnergyMonitorInstance, since: Date): Promise<number | null> {
   const until = new Date();
   const [energyHistory, costHistory] = await Promise.all([
     energyMonitor.getDayEnergyHistory({ since, until }),
@@ -24,7 +24,7 @@ async function calculateAvgUnitPrice(energyMonitor: EnergyMonitorCapability, sin
 }
 
 // Priced per % of battery used rather than per kWh bought, so charge still in the battery isn't spread over the miles.
-async function calculatePencePerMile(ev: ElectricVehicleCapability, energyMonitor: EnergyMonitorCapability, since: Date): Promise<number | null> {
+async function calculatePencePerMile(ev: ElectricVehicleInstance, energyMonitor: EnergyMonitorInstance, since: Date): Promise<number | null> {
   const until = new Date();
   const [odometerHistory, chargeHistory, atHomeHistory, costHistory] = await Promise.all([
     ev.getOdometerHistory({ since, until }),
@@ -120,7 +120,7 @@ export function mapStringState(eventPromise: Promise<StringEvent | null>, device
   });
 }
 
-export async function getCapabilityData(device: Device, capability: AnyCapability): Promise<CapabilityApiResponseBase> {
+export async function getCapabilityData(device: Device, capability: AnyCapabilityInstance): Promise<CapabilityApiResponseBase> {
   switch (capability.type) {
     case 'CAMERA': {
       const now = new Date().toISOString();
@@ -356,7 +356,7 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
         isPrecooling: mapBooleanState(ev.getIsPrecoolingEvent(), device),
         odometer: mapNumericState(ev.getOdometerEvent(), device),
         chargeSchedule: ev.getNextChargeSchedule(),
-        pencePerMile: calculatePencePerMile(ev, capability.providerDevice.getEnergyMonitorCapability(), pencePerMileSince),
+        pencePerMile: calculatePencePerMile(ev, capability.providerDevice.getCapabilityInstance('ENERGY_MONITOR'), pencePerMileSince),
         pencePerMileSince: pencePerMileSince.toISOString(),
       });
     }
@@ -468,8 +468,8 @@ export function mapProviderDeviceToResponse(providerDevice: ProviderDevice): Pro
   };
 }
 
-export function getCapabilityLabel(device: Device, capability: AnyCapability): string | null {
-  if (device.getCapabilitiesOfType(capability.type).length < 2) {
+export function getCapabilityLabel(device: Device, capability: AnyCapabilityInstance): string | null {
+  if (device.getCapabilityInstances(capability.type).length < 2) {
     return null;
   }
 
@@ -477,7 +477,7 @@ export function getCapabilityLabel(device: Device, capability: AnyCapability): s
 }
 
 export async function mapDeviceToResponse(device: Device): Promise<RestDeviceResponse> {
-  const capabilityData = await Promise.all(device.getAllCapabilities().map(async (capability) => ({
+  const capabilityData = await Promise.all(device.getCapabilityInstances().map(async (capability) => ({
     ...await getCapabilityData(device, capability),
     capabilityInstanceId: capability.id!,
     providerDeviceId: capability.providerDevice.id,

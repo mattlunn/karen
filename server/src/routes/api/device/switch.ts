@@ -8,7 +8,7 @@ const router = express.Router({ mergeParams: true });
 router.put<Record<string, never>, DeviceApiResponse, SwitchUpdateRequest>('/', async (req, res) => {
   const device = await Device.findByIdOrError(req.params.id);
 
-  await device.getSwitchCapability().setIsOn(req.body.isOn);
+  await device.getCapabilityInstance('SWITCH').setIsOn(req.body.isOn);
 
   res.json({ device: await mapDeviceToResponse(device) });
 });

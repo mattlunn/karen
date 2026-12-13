@@ -56,7 +56,7 @@ function findSource(device: ProviderDevice, label: string): SonySource | undefin
 }
 
 ProviderDevice.registerProvider('sony-bravia', {
-  getCapabilities() {
+  getCapabilityTypes() {
     return ['SWITCH', 'TELEVISION', 'CONNECTIVITY'];
   },
 
@@ -64,7 +64,7 @@ ProviderDevice.registerProvider('sony-bravia', {
     return {
       async setIsOn(device: ProviderDevice, isOn: boolean) {
         await clientFor(device).setIsOn(isOn);
-        await device.getSwitchCapability().setIsOnState(isOn);
+        await device.getCapabilityInstance('SWITCH').setIsOnState(isOn);
       },
     };
   },
@@ -118,8 +118,8 @@ ProviderDevice.registerProvider('sony-bravia', {
 
 async function pollDevice(device: ProviderDevice) {
   const client = clientFor(device);
-  const tv = device.getTelevisionCapability();
-  const sw = device.getSwitchCapability();
+  const tv = device.getCapabilityInstance('TELEVISION');
+  const sw = device.getCapabilityInstance('SWITCH');
   const isOn = await client.getIsOn();
 
   await sw.setIsOnState(isOn);
@@ -138,13 +138,13 @@ nowAndSetCron(createBackgroundTransaction('sony-bravia:poll', async () => {
   await Promise.all(devices.map(async device => {
     try {
       await pollDevice(device);
-      await device.getConnectivityCapability().setIsConnectedState(true);
+      await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(true);
     } catch {
       // A poll failure while the TV is off/unreachable is expected, not
       // exceptional — setIsConnectedState(false) is the meaningful signal
       // here, so don't also propagate the error and spam the background
       // transaction with a failure on every single poll interval.
-      await device.getConnectivityCapability().setIsConnectedState(false);
+      await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false);
     }
   }));
 }), config.sony_bravia.poll_cron);

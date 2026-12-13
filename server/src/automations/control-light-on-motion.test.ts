@@ -31,17 +31,19 @@ async function mockSetLight(name: string, isOn: boolean) {
 function mockDevice(name: string) {
   return {
     name,
-    getLightCapability: () => ({
-      getIsOn: async () => mockLights[name].isOn,
-      setIsOn: (isOn: boolean) => mockSetLight(name, isOn),
-      setBrightness: () => mockSetLight(name, true)
-    }),
-    getMotionSensorCapability: (zone?: string) => ({
-      getHasMotion: async () => mockSensors[mockSensorKey(name, zone)].hasMotion
-    }),
-    getLightSensorCapability: () => ({
-      getIlluminance: async () => 0
-    })
+    getCapabilityInstance: (type: string, zone?: string) => ({
+      LIGHT: {
+        getIsOn: async () => mockLights[name].isOn,
+        setIsOn: (isOn: boolean) => mockSetLight(name, isOn),
+        setBrightness: () => mockSetLight(name, true)
+      },
+      MOTION_SENSOR: {
+        getHasMotion: async () => mockSensors[mockSensorKey(name, zone)].hasMotion
+      },
+      LIGHT_SENSOR: {
+        getIlluminance: async () => 0
+      }
+    })[type]
   };
 }
 

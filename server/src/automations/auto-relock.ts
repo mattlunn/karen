@@ -22,7 +22,7 @@ const relockTimer = durableTimer('auto-relock', async (lockName: string, { doorS
   ]);
 
   // The door can open while Karen is down, when nothing is listening to cancel this relock.
-  if (await doorSensor.getContactSensorCapability().getIsOpen()) {
+  if (await doorSensor.getCapabilityInstance('CONTACT_SENSOR').getIsOpen()) {
     return;
   }
 
@@ -31,7 +31,7 @@ const relockTimer = durableTimer('auto-relock', async (lockName: string, { doorS
   relocksInProgress.set(lockName, controller);
 
   try {
-    await lock.getLockCapability().ensureIsLocked(controller.signal);
+    await lock.getCapabilityInstance('LOCK').ensureIsLocked(controller.signal);
   } catch (err) {
     // An abort means a newer unlock (or a door opening) superseded this
     // relock; that's expected, not a failure worth alerting on.
@@ -78,7 +78,7 @@ export default function ({ locks }: z.infer<typeof parameters>) {
           throw new Error(`Auto-relock for lock '${lockName}' is misconfigured: door sensor '${doorSensorName}' does not exist`);
         }
 
-        if (await doorSensor.getContactSensorCapability().getIsOpen()) {
+        if (await doorSensor.getCapabilityInstance('CONTACT_SENSOR').getIsOpen()) {
           return;
         }
 

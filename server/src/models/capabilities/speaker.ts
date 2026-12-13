@@ -1,7 +1,7 @@
-import { SpeakerBaseCapability } from './capabilities.gen';
+import { SpeakerBaseInstance } from './capabilities.gen';
 import type { Announcement } from '.';
 
-export class SpeakerCapability extends SpeakerBaseCapability {
+export class SpeakerInstance extends SpeakerBaseInstance {
   emitSound(announcements: Announcement[]): Promise<void> {
     return this.provider.provideSpeakerCapability!().emitSound(this.providerDevice, announcements);
   }

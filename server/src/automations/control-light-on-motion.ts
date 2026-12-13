@@ -11,7 +11,7 @@ import state from '../state';
 const offTimer = durableTimer('control-light-on-motion', async (lightName: string) => {
   const light = await Device.findByNameOrError(lightName);
 
-  await light.getLightCapability().setIsOn(false);
+  await light.getCapabilityInstance('LIGHT').setIsOn(false);
 });
 
 function turnedOnByMotionKey(lightName: string): string {
@@ -56,7 +56,7 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
     const states = await Promise.all(sensors.map(async ({ name, zone }) => {
       const device = await Device.findByNameOrError(name);
 
-      return device.getMotionSensorCapability(zone).getHasMotion();
+      return device.getCapabilityInstance('MOTION_SENSOR', zone).getHasMotion();
     }));
 
     return states.some(Boolean);
@@ -86,8 +86,8 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
         for (const { start, end, illuminance = null, brightness } of between) {
           if (isWithinTime(start, end)) {
             const light = await Device.findByNameOrError(lightName);
-            const lightIsOn = await light.getLightCapability().getIsOn();
-            const belowIlluminanceThreshold = lightIsOn || illuminance === null || await sensor.getLightSensorCapability().getIlluminance() < illuminance;
+            const lightIsOn = await light.getCapabilityInstance('LIGHT').getIsOn();
+            const belowIlluminanceThreshold = lightIsOn || illuminance === null || await sensor.getCapabilityInstance('LIGHT_SENSOR').getIlluminance() < illuminance;
             const lightDesiredOn = await isAnySensorOccupied() && belowIlluminanceThreshold;
 
             if (latestInvocationForLight.get(lightName) !== myInvocation) {
@@ -99,7 +99,7 @@ export default function ({ sensors, lightName, between, offDelaySeconds }: z.inf
 
             if (lightDesiredOn && !lightIsOn) {
               state.set(turnedOnByMotionKey(lightName), true);
-              light.getLightCapability().setBrightness(brightness);
+              light.getCapabilityInstance('LIGHT').setBrightness(brightness);
             } else if (!lightDesiredOn && lightIsOn && state.get<boolean>(turnedOnByMotionKey(lightName)) === true) {
               offTimer.start(lightName, dayjs.duration(offDelaySeconds, 'second'), null);
             }

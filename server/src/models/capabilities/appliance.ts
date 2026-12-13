@@ -1,7 +1,7 @@
-import { ApplianceBaseCapability } from './capabilities.gen';
+import { ApplianceBaseInstance } from './capabilities.gen';
 import dayjs from '../../dayjs';
 
-export class ApplianceCapability extends ApplianceBaseCapability {
+export class ApplianceInstance extends ApplianceBaseInstance {
   async getRunsPerWeek(now: Date = new Date()): Promise<number> {
     const windowStart = dayjs(now).subtract(28, 'day');
     const since = windowStart.isAfter(this.providerDevice.createdAt) ? windowStart : dayjs(this.providerDevice.createdAt);

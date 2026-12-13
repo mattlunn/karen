@@ -18,7 +18,7 @@ function sensitivityToSnr(sensitivity: number): number {
 }
 
 ProviderDevice.registerProvider('shelly', {
-  getCapabilities(device) {
+  getCapabilityTypes(device) {
     switch (device.model) {
       case 'SHDM-2':       // Shelly Dimmer 2
         return ['LIGHT', 'ENERGY_MONITOR', 'CONNECTIVITY'];
@@ -101,7 +101,7 @@ ProviderDevice.registerProvider('shelly', {
 
       setIsOn(device: ProviderDevice, isOn: boolean) {
         if (device.model === 'SNPL-00112UK') {
-          return device.getSwitchCapability().setIsOn(isOn);
+          return device.getCapabilityInstance('SWITCH').setIsOn(isOn);
         }
 
         return publishCommand(
@@ -135,7 +135,7 @@ ProviderDevice.registerProvider('shelly', {
       async setSensitivity(device: ProviderDevice, sensitivity: number) {
         await setSensorSnr(device.providerId, sensitivityToSnr(sensitivity));
 
-        await device.getMotionSensorSensitivityCapability().setSensitivityState(sensitivity);
+        await device.getCapabilityInstance('MOTION_SENSOR_SENSITIVITY').setSensitivityState(sensitivity);
       }
     };
   },
@@ -143,7 +143,7 @@ ProviderDevice.registerProvider('shelly', {
   provideApplianceCapability() {
     return {
       async setTabletsLastCounted(device: ProviderDevice, value: number) {
-        await device.getApplianceCapability().setTabletsLastCountedState(value);
+        await device.getCapabilityInstance('APPLIANCE').setTabletsLastCountedState(value);
       },
     };
   },
@@ -153,7 +153,7 @@ ProviderDevice.registerProvider('shelly', {
 
     for (const device of devices) {
       try {
-        if (!device.getCapabilities().includes('MOTION_SENSOR_SENSITIVITY')) {
+        if (!device.getCapabilityTypes().includes('MOTION_SENSOR_SENSITIVITY')) {
           continue;
         }
 
@@ -164,7 +164,7 @@ ProviderDevice.registerProvider('shelly', {
         const snr = await getSensorSnr(device.providerId);
 
         if (typeof snr === 'number') {
-          const event = await device.getMotionSensorSensitivityCapability().setSensitivityState(snrToSensitivity(snr));
+          const event = await device.getCapabilityInstance('MOTION_SENSOR_SENSITIVITY').setSensitivityState(snrToSensitivity(snr));
 
           if (event !== null) {
             logger.info(`Sensitivity for shelly motion sensor device ${device.id} is now ${event.value}%`);

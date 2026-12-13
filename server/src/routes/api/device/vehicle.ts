@@ -14,7 +14,7 @@ router.put<Record<string, never>, DeviceApiResponse, VehicleUpdateRequest>('/', 
     return;
   }
 
-  const ev = device.getElectricVehicleCapability();
+  const ev = device.getCapabilityInstance('ELECTRIC_VEHICLE');
   if (!ev) {
     res.status(400).json({ error: 'Device does not have electric vehicle capability' } as any);
     return;

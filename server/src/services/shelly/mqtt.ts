@@ -92,10 +92,10 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
     return;
   }
 
-  const capabilities = device.getCapabilities();
+  const capabilities = device.getCapabilityTypes();
 
   if (subtopic === 'online') {
-    await device.getConnectivityCapability().setIsConnectedState(payload === 'true');
+    await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(payload === 'true');
     return;
   }
 
@@ -103,8 +103,8 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
     const data = JSON.parse(payload);
 
     if (capabilities.includes('LIGHT')) {
-      await device.getLightCapability().setIsOnState(data.ison);
-      await device.getLightCapability().setBrightnessState(data.brightness);
+      await device.getCapabilityInstance('LIGHT').setIsOnState(data.ison);
+      await device.getCapabilityInstance('LIGHT').setBrightnessState(data.brightness);
     }
 
     return;
@@ -112,7 +112,7 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
 
   if (subtopic === 'light/0/power') {
     if (capabilities.includes('ENERGY_MONITOR')) {
-      await device.getEnergyMonitorCapability().setCurrentPowerState(parseFloat(payload));
+      await device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(parseFloat(payload));
     }
 
     return;
@@ -122,14 +122,14 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
     const data = JSON.parse(payload);
 
     if (capabilities.includes('SWITCH')) {
-      await device.getSwitchCapability().setIsOnState(data.output);
+      await device.getCapabilityInstance('SWITCH').setIsOnState(data.output);
     } else if (capabilities.includes('LIGHT')) {
-      await device.getLightCapability().setIsOnState(data.output);
+      await device.getCapabilityInstance('LIGHT').setIsOnState(data.output);
     }
 
     // Not every switch is metered, so apower is absent on some models.
     if (capabilities.includes('ENERGY_MONITOR') && typeof data.apower === 'number') {
-      await device.getEnergyMonitorCapability().setCurrentPowerState(data.apower);
+      await device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(data.apower);
     }
 
     return;
@@ -143,7 +143,7 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
     if (capabilities.includes('ENERGY_MONITOR') && typeof data.act_power === 'number') {
       // A clamp around an appliance circuit can't see export, so a negative reading is a
       // phase-error artefact of reactive standby current near the bottom of the clamp's range.
-      await device.getEnergyMonitorCapability(providerInstanceId).setCurrentPowerState(Math.max(0, data.act_power));
+      await device.getCapabilityInstance('ENERGY_MONITOR', providerInstanceId).setCurrentPowerState(Math.max(0, data.act_power));
     }
 
     return;
@@ -153,7 +153,7 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
     const data = JSON.parse(payload);
 
     if (capabilities.includes('ENERGY_MONITOR') && typeof data.apower === 'number') {
-      await device.getEnergyMonitorCapability().setCurrentPowerState(data.apower);
+      await device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(data.apower);
     }
 
     return;
@@ -162,7 +162,7 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
   if (subtopic === 'status/input:0' && capabilities.includes('ALARM_SENSOR')) {
     const data = JSON.parse(payload);
 
-    await device.getAlarmSensorCapability().setIsTriggeredState(data.state);
+    await device.getCapabilityInstance('ALARM_SENSOR').setIsTriggeredState(data.state);
 
     return;
   }
@@ -184,7 +184,7 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
     const data = JSON.parse(payload);
 
     if (capabilities.includes('MOTION_SENSOR')) {
-      await device.getMotionSensorCapability(zoneId).setHasMotionState(data.value);
+      await device.getCapabilityInstance('MOTION_SENSOR', zoneId).setHasMotionState(data.value);
     }
 
     return;
@@ -224,7 +224,7 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
         continue;
       }
 
-      await child.getButtonCapability(`button${event.idx + 1}`).setPressedState(true, new Date(event.ts * 1000));
+      await child.getCapabilityInstance('BUTTON', `button${event.idx + 1}`).setPressedState(true, new Date(event.ts * 1000));
 
       // The gateway only publishes a sensor's status when its value changes, so this is the
       // only regular battery report.
@@ -250,9 +250,9 @@ async function setBluSensorValue(child: ProviderDevice, sensorId: string, value:
   const property = (child.meta.sensors as Record<string, string>)[sensorId];
 
   if (property === 'contact') {
-    await child.getContactSensorCapability().setIsOpenState(Boolean(value));
+    await child.getCapabilityInstance('CONTACT_SENSOR').setIsOpenState(Boolean(value));
   } else if (property === 'battery') {
-    await child.getBatteryLevelIndicatorCapability().setBatteryPercentageState(value as number);
+    await child.getCapabilityInstance('BATTERY_LEVEL_INDICATOR').setBatteryPercentageState(value as number);
   }
 }
 

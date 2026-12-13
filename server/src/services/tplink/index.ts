@@ -76,17 +76,17 @@ nowAndSetCron(async () => {
     const plug = await connect(device);
 
     if (plug === null) {
-      await device.getConnectivityCapability().setIsConnectedState(false);
+      await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false);
       continue;
     }
 
-    await device.getLightCapability().setIsOnState(await plug.getIsOn());
-    await device.getConnectivityCapability().setIsConnectedState(true);
+    await device.getCapabilityInstance('LIGHT').setIsOnState(await plug.getIsOn());
+    await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(true);
   }
 }, config.tplink.sync_cron);
 
 ProviderDevice.registerProvider('tplink', {
-  getCapabilities() {
+  getCapabilityTypes() {
     return ['LIGHT', 'CONNECTIVITY'];
   },
 
@@ -101,7 +101,7 @@ ProviderDevice.registerProvider('tplink', {
 
         if (plug) {
           await plug.setIsOn(isOn);
-          await device.getLightCapability().setIsOnState(isOn);
+          await device.getCapabilityInstance('LIGHT').setIsOnState(isOn);
         }
       }
     };

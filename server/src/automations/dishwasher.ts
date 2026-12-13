@@ -35,7 +35,7 @@ export default function ({ buttonName, dishwasherName, finishTimes }: z.infer<ty
       try {
         device = await Device.findByNameOrError(dishwasherName);
 
-        const dishwasher = device.getDishwasherCapability();
+        const dishwasher = device.getCapabilityInstance('DISHWASHER');
         const run = await dishwasher.scheduleToFinishBy(finishByFor(finishTime, new Date()));
         const [isSaltLow, isRinseAidLow] = await Promise.all([dishwasher.getIsSaltLow(), dishwasher.getIsRinseAidLow()]);
         const lowSupplies = [isSaltLow && 'salt', isRinseAidLow && 'rinse aid'].filter(supply => supply !== false);

@@ -5,14 +5,14 @@ import { HeatingUpdateRequest, HeatingStatusResponse, CentralHeatingMode, ApiErr
 
 const router = express.Router();
 
-async function getHeatPumpCapability() {
-  return (await Device.findByCapability('HEAT_PUMP'))[0].getHeatPumpCapability();
+async function findHeatPumpInstance() {
+  return (await Device.findByCapabilityType('HEAT_PUMP'))[0].getCapabilityInstance('HEAT_PUMP');
 }
 
 async function buildHeatingStatus(): Promise<HeatingStatusResponse> {
   const [heatPump, thermostatDevices] = await Promise.all([
-    getHeatPumpCapability(),
-    Device.findByCapability('THERMOSTAT')
+    findHeatPumpInstance(),
+    Device.findByCapabilityType('THERMOSTAT')
   ]);
 
   const [dhwMode, dhwBoost] = await Promise.all([
@@ -22,7 +22,7 @@ async function buildHeatingStatus(): Promise<HeatingStatusResponse> {
 
   const thermostatData = await Promise.all(
     thermostatDevices.map(async device => {
-      const thermostat = device.getThermostatCapability();
+      const thermostat = device.getCapabilityInstance('THERMOSTAT');
       const [targetTemperature, setbackTemperature] = await Promise.all([
         thermostat.getTargetTemperature(),
         thermostat.getSetbackTemperature()
@@ -75,10 +75,10 @@ router.put<Record<string, never>, HeatingStatusResponse | ApiErrorResponse, Heat
       return;
     }
 
-    const devices = await Device.findByCapability('THERMOSTAT');
+    const devices = await Device.findByCapabilityType('THERMOSTAT');
 
     for (const device of devices) {
-      const thermostat = device.getThermostatCapability();
+      const thermostat = device.getCapabilityInstance('THERMOSTAT');
 
       switch (centralHeating) {
         case 'OFF':
@@ -102,11 +102,11 @@ router.put<Record<string, never>, HeatingStatusResponse | ApiErrorResponse, Heat
       return;
     }
 
-    await (await getHeatPumpCapability()).setDHWMode(dhw);
+    await (await findHeatPumpInstance()).setDHWMode(dhw);
   }
 
   if (dhwBoost !== undefined) {
-    await (await getHeatPumpCapability()).setDHWBoost(dhwBoost);
+    await (await findHeatPumpInstance()).setDHWBoost(dhwBoost);
   }
 
   res.status(200).json(await buildHeatingStatus());

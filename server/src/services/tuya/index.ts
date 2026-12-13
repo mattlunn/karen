@@ -49,7 +49,7 @@ async function withConnection<T>(device: ProviderDevice, fn: (client: TuyaDevice
 }
 
 ProviderDevice.registerProvider('tuya', {
-  getCapabilities() {
+  getCapabilityTypes() {
     return ['SWITCH', 'CONNECTIVITY'];
   },
 
@@ -57,7 +57,7 @@ ProviderDevice.registerProvider('tuya', {
     return {
       async setIsOn(device: ProviderDevice, isOn: boolean) {
         await withConnection(device, client => client.set({ dps: SWITCH_DPS, set: isOn }));
-        await device.getSwitchCapability().setIsOnState(isOn);
+        await device.getCapabilityInstance('SWITCH').setIsOnState(isOn);
       },
     };
   },
@@ -83,15 +83,15 @@ nowAndSetCron(createBackgroundTransaction('tuya:poll', async () => {
     try {
       const isOn = await withConnection(device, client => client.get({ dps: SWITCH_DPS })) as boolean;
 
-      await device.getSwitchCapability().setIsOnState(isOn);
-      await device.getConnectivityCapability().setIsConnectedState(true);
+      await device.getCapabilityInstance('SWITCH').setIsOnState(isOn);
+      await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(true);
     } catch (e) {
       // A poll failure while the device is off/unreachable is expected, not
       // exceptional, so don't rethrow and crash the poll loop - but log it
       // so the actual connectivity failure reason is visible.
       logger.error(e, `Failed to poll tuya device ${device.providerId}`);
 
-      await device.getConnectivityCapability().setIsConnectedState(false);
+      await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false);
     }
   }));
 }), config.tuya.poll_cron);

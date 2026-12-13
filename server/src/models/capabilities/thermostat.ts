@@ -1,7 +1,7 @@
-import { ThermostatBaseCapability } from './capabilities.gen';
+import { ThermostatBaseInstance } from './capabilities.gen';
 import { ScheduledChange } from './index';
 
-export class ThermostatCapability extends ThermostatBaseCapability {
+export class ThermostatInstance extends ThermostatBaseInstance {
   setTargetTemperatureUntilNextScheduledChange(value: number): Promise<void> {
     return this.provider.provideThermostatCapability!()
       .setTargetTemperatureUntilNextScheduledChange(this.providerDevice, value);

@@ -18,12 +18,12 @@ function getUnplacedCapabilityInstances(devices: Device[], providerDevices: Prov
   return providerDevices.filter(({ provider }) => ProviderDevice.isProviderRegistered(provider)).flatMap((providerDevice) => {
     try {
       return (providerDevice.capabilityInstances ?? [])
-        .filter(({ id, type, providerInstanceId }) => !placedCapabilityInstanceIds.has(id) && providerDevice.declaresCapability(type, providerInstanceId))
+        .filter(({ id, type, providerInstanceId }) => !placedCapabilityInstanceIds.has(id) && providerDevice.declaresCapabilityInstance(type, providerInstanceId))
         .map(({ id, type, providerInstanceId }) => ({
           capabilityInstanceId: id,
           type,
           providerInstanceId,
-          name: providerDevice.getCapability(type, providerInstanceId).name,
+          name: providerDevice.getCapabilityInstance(type, providerInstanceId).name,
           providerDevice: mapProviderDeviceToResponse(providerDevice)
         }));
     } catch (e) {

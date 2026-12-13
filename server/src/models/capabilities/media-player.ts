@@ -1,7 +1,7 @@
-import { MediaPlayerBaseCapability } from './capabilities.gen';
+import { MediaPlayerBaseInstance } from './capabilities.gen';
 import { MediaSearchResult, MediaType, PlaybackAction } from './index';
 
-export class MediaPlayerCapability extends MediaPlayerBaseCapability {
+export class MediaPlayerInstance extends MediaPlayerBaseInstance {
   playMedia(uri: string): Promise<void> {
     return this.provider.provideMediaPlayerCapability!()
       .playMedia(this.providerDevice, uri);

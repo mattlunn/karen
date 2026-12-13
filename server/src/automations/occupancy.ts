@@ -10,16 +10,16 @@ export const parameters = z.object({
 });
 
 async function turnOffLights(): Promise<Device[]> {
-  const lights = await Device.findByCapability('LIGHT');
+  const lights = await Device.findByCapabilityType('LIGHT');
   const failedToTurnOff: Device[] = [];
 
   await Promise.all(lights.map(async (light) => {
-    if (!await light.getLightCapability().getIsOn()) {
+    if (!await light.getCapabilityInstance('LIGHT').getIsOn()) {
       return;
     }
 
     try {
-      await light.getLightCapability().setIsOn(false);
+      await light.getCapabilityInstance('LIGHT').setIsOn(false);
     } catch {
       failedToTurnOff.push(light);
     }
@@ -29,9 +29,9 @@ async function turnOffLights(): Promise<Device[]> {
 }
 
 async function getOpenContactSensors(): Promise<Device[]> {
-  const sensors = await Device.findByCapability('CONTACT_SENSOR');
+  const sensors = await Device.findByCapabilityType('CONTACT_SENSOR');
 
-  return asyncFilter(sensors, sensor => sensor.getContactSensorCapability().getIsOpen());
+  return asyncFilter(sensors, sensor => sensor.getCapabilityInstance('CONTACT_SENSOR').getIsOpen());
 }
 
 function promiseOrAbort<T>(promise: Promise<T>, abortSignal: AbortSignal): Promise<T> {
@@ -64,18 +64,18 @@ export default function (config: z.infer<typeof parameters>) {
     }
 
     async function getUnsecuredLocks(): Promise<Device[]> {
-      const doors = await Device.findByCapability('LOCK');
+      const doors = await Device.findByCapabilityType('LOCK');
       const doorsConfirmedLocked = await Promise.allSettled(doors.map(async (door) => {
-        return await door.getLockCapability().ensureIsLocked(abortController.signal);
+        return await door.getCapabilityInstance('LOCK').ensureIsLocked(abortController.signal);
       }));
 
       return doors.filter((x, i) => doorsConfirmedLocked[i].status !== 'fulfilled');
     }
   
     async function ensureHeatingOff() {
-      const thermostats = await Device.findByCapability('THERMOSTAT');
+      const thermostats = await Device.findByCapabilityType('THERMOSTAT');
       const results = await Promise.all(thermostats.map(async (thermostat) => {
-        const capability = thermostat.getThermostatCapability();
+        const capability = thermostat.getCapabilityInstance('THERMOSTAT');
         const targetTemperature = await capability.getTargetTemperature();
 
         if (targetTemperature <= 0) {
@@ -159,12 +159,12 @@ export default function (config: z.infer<typeof parameters>) {
       await activeArming.save();
     }
 
-    const thermostats = await Device.findByCapability('THERMOSTAT');
+    const thermostats = await Device.findByCapabilityType('THERMOSTAT');
     await Promise.all(thermostats.map(async (thermostat) => {
-      const targetTemperature = await thermostat.getThermostatCapability().getTargetTemperature();
+      const targetTemperature = await thermostat.getCapabilityInstance('THERMOSTAT').getTargetTemperature();
 
       if (targetTemperature !== 0) {
-        await thermostat.getThermostatCapability().setIsOn(true);
+        await thermostat.getCapabilityInstance('THERMOSTAT').setIsOn(true);
       }
     }));
   }));

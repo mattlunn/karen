@@ -4,7 +4,7 @@ import { MediaType, PlaybackAction } from '../../models/capabilities';
 import { command, Player, searchMusic, watchPlayers } from './client';
 
 ProviderDevice.registerProvider('music-assistant', {
-  getCapabilities() {
+  getCapabilityTypes() {
     return ['MEDIA_PLAYER', 'CONNECTIVITY'];
   },
 
@@ -12,7 +12,7 @@ ProviderDevice.registerProvider('music-assistant', {
     return {
       async setVolume(device: ProviderDevice, volume: number) {
         await command('players/cmd/volume_set', { player_id: device.providerId, volume_level: volume });
-        await device.getMediaPlayerCapability().setVolumeState(volume);
+        await device.getCapabilityInstance('MEDIA_PLAYER').setVolumeState(volume);
       },
 
       async playMedia(device: ProviderDevice, uri: string) {
@@ -64,9 +64,9 @@ async function recordPlayer(player: Player): Promise<void> {
     return;
   }
 
-  const mediaPlayer = device.getMediaPlayerCapability();
+  const mediaPlayer = device.getCapabilityInstance('MEDIA_PLAYER');
 
-  await device.getConnectivityCapability().setIsConnectedState(player.isAvailable);
+  await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(player.isAvailable);
   await mediaPlayer.setIsPlayingState(player.isPlaying);
 
   if (player.volume !== null) {
@@ -77,7 +77,7 @@ async function recordPlayer(player: Player): Promise<void> {
 async function recordDisconnected(): Promise<void> {
   const devices = await ProviderDevice.findByProvider('music-assistant');
 
-  await Promise.all(devices.map((device) => device.getConnectivityCapability().setIsConnectedState(false)));
+  await Promise.all(devices.map((device) => device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false)));
 }
 
 watchPlayers(recordPlayer, recordDisconnected);

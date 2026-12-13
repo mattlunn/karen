@@ -1,7 +1,7 @@
-import { DeviceCapabilityEvents, LockBaseCapability } from './capabilities.gen';
+import { DeviceCapabilityEvents, LockBaseInstance } from './capabilities.gen';
 import { BooleanEvent } from '..';
 
-export class LockCapability extends LockBaseCapability {
+export class LockInstance extends LockBaseInstance {
   async ensureIsLocked(abortSignal: AbortSignal): Promise<void> {
     if (await this.getIsLocked()) {
       return;

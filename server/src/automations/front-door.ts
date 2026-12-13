@@ -18,7 +18,7 @@ export default function ({ doorLockName }: z.infer<typeof parameters>) {
         stay.getUser(),
       ]);
 
-      await device.getLockCapability().setIsLocked(false);
+      await device.getCapabilityInstance('LOCK').setIsLocked(false);
 
       await Log.notify({
         severity: 'notice',

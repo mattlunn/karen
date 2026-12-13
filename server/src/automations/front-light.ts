@@ -12,7 +12,7 @@ const TIMER_KEY = 'arrival';
 const offTimer = durableTimer('front-light', async (_key: string, lightNamesToTurnOff: string[]) => {
   const devices = await Promise.all(lightNamesToTurnOff.map(lightName => Device.findByNameOrError(lightName)));
 
-  await Promise.all(devices.map(device => device.getLightCapability().setIsOn(false)));
+  await Promise.all(devices.map(device => device.getCapabilityInstance('LIGHT').setIsOn(false)));
 });
 
 export const parameters = timeRange.extend({
@@ -30,8 +30,8 @@ export default function ({ offDelayInMinutes, start, end, lightNames }: z.infer<
       const lightNamesToTurnOff = new Set(offTimer.getPendingPayload(TIMER_KEY));
 
       for (const device of devices) {
-        if (!await device.getLightCapability().getIsOn()) {
-          device.getLightCapability().setIsOn(true);
+        if (!await device.getCapabilityInstance('LIGHT').getIsOn()) {
+          device.getCapabilityInstance('LIGHT').setIsOn(true);
           lightNamesToTurnOff.add(device.name);
         }
       }

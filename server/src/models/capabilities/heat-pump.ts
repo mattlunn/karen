@@ -1,7 +1,7 @@
-import { HeatPumpBaseCapability } from './capabilities.gen';
+import { HeatPumpBaseInstance } from './capabilities.gen';
 import { DHWPlannedWindow } from './index';
 
-export class HeatPumpCapability extends HeatPumpBaseCapability {
+export class HeatPumpInstance extends HeatPumpBaseInstance {
   getPlannedDHWWindow(): DHWPlannedWindow | null {
     return this.provider.provideHeatPumpCapability!()
       .getPlannedDHWWindow(this.providerDevice);

@@ -59,13 +59,13 @@ function toScheduledRun(run: StoredRun): DishwasherScheduledRun {
 }
 
 async function getForwardSlots(until: Date): Promise<PriceSlot[]> {
-  const [energyCostDevice] = await Device.findByCapability('ENERGY_COST');
+  const [energyCostDevice] = await Device.findByCapabilityType('ENERGY_COST');
 
   if (energyCostDevice === undefined) {
     throw new Error('There is no energy cost device to plan the dishwasher run against');
   }
 
-  return energyCostDevice.getEnergyCostCapability().getForwardUnitRates(until);
+  return energyCostDevice.getCapabilityInstance('ENERGY_COST').getForwardUnitRates(until);
 }
 
 // An oven rejects programs while it's still waking from standby.
@@ -90,11 +90,11 @@ function startInRelative(start: string, now: Date): ProgramOption {
 async function applyDishwasherEvent(device: ProviderDevice, event: ApplianceEvent): Promise<void> {
   switch (event.key) {
     case SALT_NEARLY_EMPTY:
-      await device.getDishwasherCapability().setIsSaltLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
+      await device.getCapabilityInstance('DISHWASHER').setIsSaltLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
       break;
 
     case RINSE_AID_NEARLY_EMPTY:
-      await device.getDishwasherCapability().setIsRinseAidLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
+      await device.getCapabilityInstance('DISHWASHER').setIsRinseAidLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
       break;
   }
 }
@@ -102,15 +102,15 @@ async function applyDishwasherEvent(device: ProviderDevice, event: ApplianceEven
 async function applyOvenEvent(device: ProviderDevice, event: ApplianceEvent): Promise<void> {
   switch (event.key) {
     case OPERATION_STATE:
-      await device.getOvenCapability().setIsOnState(OVEN_ON_OPERATION_STATES.includes(event.value as string));
+      await device.getCapabilityInstance('OVEN').setIsOnState(OVEN_ON_OPERATION_STATES.includes(event.value as string));
       break;
 
     case CURRENT_CAVITY_TEMPERATURE:
-      await device.getOvenCapability().setCurrentTemperatureState(event.value as number);
+      await device.getCapabilityInstance('OVEN').setCurrentTemperatureState(event.value as number);
       break;
 
     case SETPOINT_TEMPERATURE:
-      await device.getOvenCapability().setTargetTemperatureState(event.value as number);
+      await device.getCapabilityInstance('OVEN').setTargetTemperatureState(event.value as number);
       break;
   }
 }
@@ -130,7 +130,7 @@ async function refreshOven(device: ProviderDevice): Promise<void> {
     await applyOvenEvent(device, event);
   }
 
-  if (await device.getOvenCapability().getIsOn()) {
+  if (await device.getCapabilityInstance('OVEN').getIsOn()) {
     for (const option of (await client.getActiveProgram(device.providerId)).options) {
       await applyOvenEvent(device, option);
     }
@@ -139,7 +139,7 @@ async function refreshOven(device: ProviderDevice): Promise<void> {
 
 async function refreshDishwasher(device: ProviderDevice): Promise<void> {
   const presentEventKeys = (await client.getCurrentEvents(device.providerId)).filter(event => event.value === EVENT_PRESENT_STATE_PRESENT).map(event => event.key);
-  const dishwasher = device.getDishwasherCapability();
+  const dishwasher = device.getCapabilityInstance('DISHWASHER');
 
   await dishwasher.setIsSaltLowState(presentEventKeys.includes(SALT_NEARLY_EMPTY));
   await dishwasher.setIsRinseAidLowState(presentEventKeys.includes(RINSE_AID_NEARLY_EMPTY));
@@ -212,7 +212,7 @@ async function monitorEventStream(): Promise<void> {
 monitorEventStream();
 
 ProviderDevice.registerProvider('homeconnect', {
-  getCapabilities(device) {
+  getCapabilityTypes(device) {
     switch (device.model) {
       case 'Dishwasher':
         return ['DISHWASHER'];

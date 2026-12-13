@@ -1,7 +1,7 @@
-import { DishwasherBaseCapability } from './capabilities.gen';
+import { DishwasherBaseInstance } from './capabilities.gen';
 import { DishwasherScheduledRun } from './index';
 
-export class DishwasherCapability extends DishwasherBaseCapability {
+export class DishwasherInstance extends DishwasherBaseInstance {
   getScheduledRun(): DishwasherScheduledRun | null {
     return this.provider.provideDishwasherCapability!()
       .getScheduledRun(this.providerDevice);

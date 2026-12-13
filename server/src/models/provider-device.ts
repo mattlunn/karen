@@ -5,8 +5,8 @@ import { Device } from './device';
 import { Log } from './log';
 import {
   CapabilityType,
-  CapabilityOfType,
-  createCapability,
+  CapabilityInstanceOfType,
+  createCapabilityInstance,
   ProviderLightCapability,
   ProviderLockCapability,
   ProviderMotionSensorSensitivityCapability,
@@ -20,35 +20,7 @@ import {
   ProviderEnergyCostCapability,
   ProviderApplianceCapability,
   ProviderDishwasherCapability,
-  ProviderOvenCapability,
-
-  LightSensorCapability,
-  HumiditySensorCapability,
-  LightCapability,
-  BatteryLevelIndicatorCapability,
-  BatteryLowIndicatorCapability,
-  LockCapability,
-  MotionSensorCapability,
-  MotionSensorSensitivityCapability,
-  TemperatureSensorCapability,
-  ThermostatCapability,
-  SwitchCapability,
-  TelevisionCapability,
-  MediaPlayerCapability,
-  HeatPumpCapability,
-  SpeakerCapability,
-  ElectricVehicleCapability,
-  BinCollectionCapability,
-  ButtonCapability,
-  DoorbellCapability,
-  AlarmSensorCapability,
-  ContactSensorCapability,
-  ConnectivityCapability,
-  EnergyMonitorCapability,
-  EnergyCostCapability,
-  ApplianceCapability,
-  DishwasherCapability,
-  OvenCapability
+  ProviderOvenCapability
 } from './capabilities';
 
 export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, InferCreationAttributes<ProviderDevice>> {
@@ -82,8 +54,8 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     return ProviderDevice.getProviderCapabilities(this.provider);
   }
 
-  getCapabilities(): CapabilityType[] {
-    return this.getProvider().getCapabilities(this);
+  getCapabilityTypes(): CapabilityType[] {
+    return this.getProvider().getCapabilityTypes(this);
   }
 
   /**
@@ -95,129 +67,48 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     return this.getProvider().getProviderInstances?.(this, type) ?? [{ providerInstanceId: null, name: null }];
   }
 
-  declaresCapability(type: CapabilityType, providerInstanceId: string | null): boolean {
-    return this.getCapabilities().includes(type) && this.getProviderInstances(type).some((instance) => instance.providerInstanceId === providerInstanceId);
+  declaresCapabilityInstance(type: CapabilityType, providerInstanceId: string | null): boolean {
+    return this.getCapabilityTypes().includes(type) && this.getProviderInstances(type).some((instance) => instance.providerInstanceId === providerInstanceId);
   }
 
-  getCapability<T extends CapabilityType>(type: T, providerInstanceId: string | null = null): CapabilityOfType<T> {
+  getCapabilityInstance<T extends CapabilityType>(type: T, providerInstanceId: string | null = null): CapabilityInstanceOfType<T> {
     const record = this.capabilityInstances?.find((instance) => instance.type === type && instance.providerInstanceId === providerInstanceId) ?? null;
 
-    return createCapability(type, this, providerInstanceId, record);
+    return createCapabilityInstance(type, this, providerInstanceId, record);
   }
 
-  getConnectivityCapability(providerInstanceId: string | null = null): ConnectivityCapability {
-    return this.getCapability('CONNECTIVITY', providerInstanceId);
-  }
 
-  getBatteryLowIndicatorCapability(providerInstanceId: string | null = null): BatteryLowIndicatorCapability {
-    return this.getCapability('BATTERY_LOW_INDICATOR', providerInstanceId);
-  }
 
-  getBatteryLevelIndicatorCapability(providerInstanceId: string | null = null): BatteryLevelIndicatorCapability {
-    return this.getCapability('BATTERY_LEVEL_INDICATOR', providerInstanceId);
-  }
 
-  getLockCapability(providerInstanceId: string | null = null): LockCapability {
-    return this.getCapability('LOCK', providerInstanceId);
-  }
 
-  getLightCapability(providerInstanceId: string | null = null): LightCapability {
-    return this.getCapability('LIGHT', providerInstanceId);
-  }
 
-  getThermostatCapability(providerInstanceId: string | null = null): ThermostatCapability {
-    return this.getCapability('THERMOSTAT', providerInstanceId);
-  }
 
-  getMotionSensorCapability(providerInstanceId: string | null = null): MotionSensorCapability {
-    return this.getCapability('MOTION_SENSOR', providerInstanceId);
-  }
 
-  getMotionSensorSensitivityCapability(providerInstanceId: string | null = null): MotionSensorSensitivityCapability {
-    return this.getCapability('MOTION_SENSOR_SENSITIVITY', providerInstanceId);
-  }
 
-  getTemperatureSensorCapability(providerInstanceId: string | null = null): TemperatureSensorCapability {
-    return this.getCapability('TEMPERATURE_SENSOR', providerInstanceId);
-  }
 
-  getHeatPumpCapability(providerInstanceId: string | null = null): HeatPumpCapability {
-    return this.getCapability('HEAT_PUMP', providerInstanceId);
-  }
 
-  getLightSensorCapability(providerInstanceId: string | null = null): LightSensorCapability {
-    return this.getCapability('LIGHT_SENSOR', providerInstanceId);
-  }
 
-  getHumiditySensorCapability(providerInstanceId: string | null = null): HumiditySensorCapability {
-    return this.getCapability('HUMIDITY_SENSOR', providerInstanceId);
-  }
 
-  getSpeakerCapability(providerInstanceId: string | null = null): SpeakerCapability {
-    return this.getCapability('SPEAKER', providerInstanceId);
-  }
 
-  getSwitchCapability(providerInstanceId: string | null = null): SwitchCapability {
-    return this.getCapability('SWITCH', providerInstanceId);
-  }
 
-  getTelevisionCapability(providerInstanceId: string | null = null): TelevisionCapability {
-    return this.getCapability('TELEVISION', providerInstanceId);
-  }
 
-  getMediaPlayerCapability(providerInstanceId: string | null = null): MediaPlayerCapability {
-    return this.getCapability('MEDIA_PLAYER', providerInstanceId);
-  }
 
-  getElectricVehicleCapability(providerInstanceId: string | null = null): ElectricVehicleCapability {
-    return this.getCapability('ELECTRIC_VEHICLE', providerInstanceId);
-  }
 
-  getBinCollectionCapability(providerInstanceId: string | null = null): BinCollectionCapability {
-    return this.getCapability('BIN_COLLECTION', providerInstanceId);
-  }
 
-  getButtonCapability(providerInstanceId: string | null = null): ButtonCapability {
-    return this.getCapability('BUTTON', providerInstanceId);
-  }
 
-  getDoorbellCapability(providerInstanceId: string | null = null): DoorbellCapability {
-    return this.getCapability('DOORBELL', providerInstanceId);
-  }
 
-  getAlarmSensorCapability(providerInstanceId: string | null = null): AlarmSensorCapability {
-    return this.getCapability('ALARM_SENSOR', providerInstanceId);
-  }
 
-  getContactSensorCapability(providerInstanceId: string | null = null): ContactSensorCapability {
-    return this.getCapability('CONTACT_SENSOR', providerInstanceId);
-  }
 
-  getEnergyMonitorCapability(providerInstanceId: string | null = null): EnergyMonitorCapability {
-    return this.getCapability('ENERGY_MONITOR', providerInstanceId);
-  }
 
-  getEnergyCostCapability(providerInstanceId: string | null = null): EnergyCostCapability {
-    return this.getCapability('ENERGY_COST', providerInstanceId);
-  }
 
-  getApplianceCapability(providerInstanceId: string | null = null): ApplianceCapability {
-    return this.getCapability('APPLIANCE', providerInstanceId);
-  }
 
-  getDishwasherCapability(providerInstanceId: string | null = null): DishwasherCapability {
-    return this.getCapability('DISHWASHER', providerInstanceId);
-  }
 
-  getOvenCapability(providerInstanceId: string | null = null): OvenCapability {
-    return this.getCapability('OVEN', providerInstanceId);
-  }
 
-  findCapabilityInstance(type: CapabilityType, providerInstanceId: string | null): Promise<CapabilityInstance | null> {
+  findCapabilityInstanceRecord(type: CapabilityType, providerInstanceId: string | null): Promise<CapabilityInstance | null> {
     return CapabilityInstance.findOne({ where: { providerDeviceId: this.id, type, providerInstanceId } });
   }
 
-  async findOrCreateCapabilityInstance(type: CapabilityType, providerInstanceId: string | null): Promise<CapabilityInstance> {
+  async findOrCreateCapabilityInstanceRecord(type: CapabilityType, providerInstanceId: string | null): Promise<CapabilityInstance> {
     const [record, created] = await CapabilityInstance.findOrCreate({ where: { providerDeviceId: this.id, type, providerInstanceId } });
 
     if (created) {
@@ -262,7 +153,7 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
 
     const device = await Device.create({ name: deviceName, roomId });
 
-    for (const type of this.getCapabilities()) {
+    for (const type of this.getCapabilityTypes()) {
       for (const { providerInstanceId } of this.getProviderInstances(type)) {
         const record = await CapabilityInstance.create({ providerDeviceId: this.id, type, providerInstanceId });
 
@@ -272,9 +163,9 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
   }
 
   async createDeclaredCapabilities(): Promise<void> {
-    for (const type of this.getCapabilities()) {
+    for (const type of this.getCapabilityTypes()) {
       for (const { providerInstanceId } of this.getProviderInstances(type)) {
-        await this.findOrCreateCapabilityInstance(type, providerInstanceId);
+        await this.findOrCreateCapabilityInstanceRecord(type, providerInstanceId);
       }
     }
   }
@@ -303,10 +194,10 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     });
   }
 
-  static async findByCapability(type: CapabilityType): Promise<ProviderDevice[]> {
+  static async findByCapabilityType(type: CapabilityType): Promise<ProviderDevice[]> {
     const providerDevices = await this.findAll({ include: [{ model: CapabilityInstance, as: 'capabilityInstances' }] });
 
-    return providerDevices.filter((providerDevice) => this.isProviderRegistered(providerDevice.provider) && providerDevice.getCapabilities().includes(type));
+    return providerDevices.filter((providerDevice) => this.isProviderRegistered(providerDevice.provider) && providerDevice.getCapabilityTypes().includes(type));
   }
 
   static _providers = new Map<string, ProviderHandler>();
@@ -382,7 +273,7 @@ export type ProviderHandler = {
   provideDishwasherCapability?(): ProviderDishwasherCapability;
   provideOvenCapability?(): ProviderOvenCapability;
 
-  getCapabilities(providerDevice: ProviderDevice): CapabilityType[];
+  getCapabilityTypes(providerDevice: ProviderDevice): CapabilityType[];
 
   // Optional: only providers with multi-instance hardware implement this.
   // Keyed by capability so a provider device can expose instances for some

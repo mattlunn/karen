@@ -1,7 +1,7 @@
-import { TelevisionBaseCapability } from './capabilities.gen';
+import { TelevisionBaseInstance } from './capabilities.gen';
 import { TelevisionSource } from './index';
 
-export class TelevisionCapability extends TelevisionBaseCapability {
+export class TelevisionInstance extends TelevisionBaseInstance {
   getAvailableSources(): TelevisionSource[] {
     return this.provider.provideTelevisionCapability!()
       .getAvailableSources(this.providerDevice);

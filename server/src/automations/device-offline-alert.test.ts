@@ -18,7 +18,7 @@ jest.mock('../models', () => ({
   Device: {
     findByNameOrError: async (name: string) => ({
       name,
-      getCapabilitiesOfType: () => mockIsConnected.map((isConnected) => ({ getIsConnected: async () => isConnected }))
+      getCapabilityInstances: () => mockIsConnected.map((isConnected) => ({ getIsConnected: async () => isConnected }))
     })
   },
   Log: { notify: (...args: unknown[]) => mockNotify(...args) }

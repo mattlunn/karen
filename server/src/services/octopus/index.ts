@@ -18,7 +18,7 @@ const PROVIDER_ID = 'electricity-meter';
 const FORWARD_WINDOW_HOURS = 48;
 
 ProviderDevice.registerProvider('octopus', {
-  getCapabilities(): CapabilityType[] {
+  getCapabilityTypes(): CapabilityType[] {
     return ['ENERGY_MONITOR', 'ENERGY_COST'];
   },
 
@@ -32,7 +32,7 @@ ProviderDevice.registerProvider('octopus', {
         // Two days, since the 24h before a clock change spans 23 or 25 local
         // hours and so misses one time of day.
         const recentStart = dayjs(since).subtract(2, 'day').toDate();
-        const events = await device.getEnergyCostCapability().getUnitRateHistory({ since: recentStart, until: since });
+        const events = await device.getCapabilityInstance('ENERGY_COST').getUnitRateHistory({ since: recentStart, until: since });
 
         return repeatLatestDay(toPriceSlots(events, recentStart, since), since, until);
       },
@@ -77,7 +77,7 @@ async function sync<T>(
 async function pollRates(device: ProviderDevice) {
   const until = dayjs().add(FORWARD_WINDOW_HOURS, 'hour').toDate();
   const agreements = await getAgreements();
-  const energyCost = device.getEnergyCostCapability();
+  const energyCost = device.getCapabilityInstance('ENERGY_COST');
 
   // Unit rates / standing charges: on Agile, Octopus publishes the next day's
   // rates around 16:00, so fetching ahead of `now` records them as ordinary
@@ -104,7 +104,7 @@ async function checkForwardPricesAvailable() {
   const device = await ProviderDevice.findByProviderIdOrError('octopus', PROVIDER_ID);
   const now = new Date();
   const until = dayjs(now).add(24, 'hour').toDate();
-  const events = await device.getEnergyCostCapability().getUnitRateHistory({ since: now, until });
+  const events = await device.getCapabilityInstance('ENERGY_COST').getUnitRateHistory({ since: now, until });
 
   if (haveForecastThrough(events, until)) {
     return;
@@ -114,7 +114,7 @@ async function checkForwardPricesAvailable() {
 
   await Log.notify({
     severity: 'notice',
-    capabilities: [device.getEnergyCostCapability()],
+    capabilityInstances: [device.getCapabilityInstance('ENERGY_COST')],
     message: 'No Octopus prices available for the next 24 hours yet. Devices relying on forecasting (e.g. DHW and EV) are impacted.',
   });
 }
@@ -133,7 +133,7 @@ async function pollCurrentPower(device: ProviderDevice) {
   }
 
   const now = new Date();
-  const energyMonitor = device.getEnergyMonitorCapability();
+  const energyMonitor = device.getCapabilityInstance('ENERGY_MONITOR');
 
   await sync(
     device, now,

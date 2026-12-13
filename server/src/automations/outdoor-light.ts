@@ -20,7 +20,7 @@ export const parameters = timeRange.extend({
 const offTimer = durableTimer('outdoor-light', async (lightName: string) => {
   const light = await Device.findByNameOrError(lightName);
 
-  await light.getLightCapability().setIsOn(false);
+  await light.getCapabilityInstance('LIGHT').setIsOn(false);
 });
 
 export default function ({ lightName, start, end, motionSensorNames, exits, offDelayMinutes }: z.infer<typeof parameters>) {
@@ -31,10 +31,10 @@ export default function ({ lightName, start, end, motionSensorNames, exits, offD
   async function setDesiredLightState(canTurnOn: boolean) {
     const light = await Device.findByNameOrError(lightName);
 
-    if (await light.getLightCapability().getIsOn()) {
+    if (await light.getCapabilityInstance('LIGHT').getIsOn()) {
       restartOffTimer();
     } else if (canTurnOn && isWithinTime(start, end)) {
-      await light.getLightCapability().setIsOn(true);
+      await light.getCapabilityInstance('LIGHT').setIsOn(true);
     }
   }
 
@@ -63,7 +63,7 @@ export default function ({ lightName, start, end, motionSensorNames, exits, offD
         const insideMotionSensor = await Device.findByNameOrError(insideMotionSensorName);
 
         // Motion inside as the door opens means someone is heading out, rather than coming in.
-        if (await insideMotionSensor.getMotionSensorCapability().getHasMotion()) {
+        if (await insideMotionSensor.getCapabilityInstance('MOTION_SENSOR').getHasMotion()) {
           await setDesiredLightState(true);
         }
       })

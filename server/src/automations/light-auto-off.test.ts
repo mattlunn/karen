@@ -12,15 +12,17 @@ const mockStateDirectory = createStateDirectory();
 function mockDevice(name: string) {
   return {
     name,
-    getLightCapability: () => ({
-      getIsOn: async () => mockLights[name]?.isOn ?? false,
-      setIsOn: async (isOn: boolean) => {
-        mockLights[name].isOn = isOn;
+    getCapabilityInstance: (type: string) => ({
+      LIGHT: {
+        getIsOn: async () => mockLights[name]?.isOn ?? false,
+        setIsOn: async (isOn: boolean) => {
+          mockLights[name].isOn = isOn;
+        }
+      },
+      MOTION_SENSOR: {
+        getHasMotion: async () => mockMotion[name] ?? false
       }
-    }),
-    getMotionSensorCapability: () => ({
-      getHasMotion: async () => mockMotion[name] ?? false
-    })
+    })[type]
   };
 }
 

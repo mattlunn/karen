@@ -1,7 +1,7 @@
-import { ElectricVehicleBaseCapability } from './capabilities.gen';
+import { ElectricVehicleBaseInstance } from './capabilities.gen';
 import { ScheduleChargeRequest, ScheduledCharge, PlannedChargeBlock } from './index';
 
-export class ElectricVehicleCapability extends ElectricVehicleBaseCapability {
+export class ElectricVehicleInstance extends ElectricVehicleBaseInstance {
   getNextChargeSchedule(): ScheduledCharge | null {
     return this.provider.provideElectricVehicleCapability!()
       .getNextChargeSchedule(this.providerDevice);

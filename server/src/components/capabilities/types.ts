@@ -73,7 +73,7 @@ export type CapabilityEvent =
 /**
  * Narrows a capability event's `value` to its non-null form. Used to type the
  * `value` / `iconColor` / `iconHighlighted` / `isIssue` callbacks, which
- * `createCapability` only invokes when an observed value is present.
+ * `createCapabilityInstance` only invokes when an observed value is present.
  */
 export type WithObservedValue<E> = E extends { value: infer V }
   ? Omit<E, 'value'> & { value: NonNullable<V> }
@@ -86,13 +86,13 @@ export type WithObservedValue<E> = E extends { value: infer V }
 export type EventResolved<E extends CapabilityEvent | null, T> = T | ((event: E) => T);
 
 /**
- * Config for `createCapability`. Any of the display props may be a plain value
+ * Config for `createCapabilityInstance`. Any of the display props may be a plain value
  * or a function of the backing event. `since` / `lastReported` are derived from
  * the event automatically unless given explicitly (or `footer` is used instead,
  * for metrics with no backing event).
  *
  * Most callbacks receive the event with its `value` narrowed to non-null —
- * `createCapability` short-circuits state envelopes whose `value` is `null` to
+ * `createCapabilityInstance` short-circuits state envelopes whose `value` is `null` to
  * a uniform "no reading" rendering, so per-capability callbacks never have to
  * branch on absence. The `icon` callback is the exception: each capability
  * picks its own neutral fallback icon for the unobserved state.

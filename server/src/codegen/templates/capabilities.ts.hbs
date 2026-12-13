@@ -1,5 +1,5 @@
 import { Device, ProviderDevice, NumericEvent, BooleanEvent, StringEvent } from '..';
-import { BaseCapability } from './base';
+import { BaseCapabilityInstance } from './base';
 import {
   getNumericProperty,
   setNumericProperty,
@@ -30,7 +30,7 @@ export const COMPUTED_EVENT_TYPES: string[] = [
 ];
 
 {{#each capabilities}}
-export class {{className}} extends BaseCapability {
+export class {{className}} extends BaseCapabilityInstance {
   readonly type = '{{capabilityEnumName}}' as const;
 
 {{#each properties}}

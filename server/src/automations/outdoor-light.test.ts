@@ -14,7 +14,7 @@ const mockSetIsOn = jest.fn(async (isOn: boolean) => {
 const mockLight = {
   name: 'Side Light',
   isOn: false,
-  getLightCapability: () => ({
+  getCapabilityInstance: () => ({
     getIsOn: async () => mockLight.isOn,
     setIsOn: mockSetIsOn
   })
@@ -22,7 +22,7 @@ const mockLight = {
 
 const mockInsideSensor = {
   name: 'Utility Sensor',
-  getMotionSensorCapability: () => ({
+  getCapabilityInstance: () => ({
     getHasMotion: async () => mockInsideHasMotion
   })
 };

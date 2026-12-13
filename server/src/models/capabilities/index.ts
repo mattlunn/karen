@@ -3,91 +3,91 @@ import type { CapabilityInstance } from '../capability-instance';
 import { ProviderThermostatCapabilityBase, ProviderElectricVehicleCapabilityBase, ProviderTelevisionCapabilityBase, ProviderMediaPlayerCapabilityBase, ProviderHeatPumpCapabilityBase, ProviderMotionSensorSensitivityCapabilityBase } from './capabilities.gen';
 import { PriceSlot } from '../../helpers/prices';
 
-export { LightCapability } from './light';
-export { LockCapability } from './lock';
-export { MotionSensorSensitivityCapability } from './motion-sensor-sensitivity';
-export { SpeakerCapability } from './speaker';
-export { ThermostatCapability } from './thermostat';
-export { ElectricVehicleCapability } from './electric-vehicle';
-export { HeatPumpCapability } from './heat-pump';
-export { TelevisionCapability } from './television';
-export { MediaPlayerCapability } from './media-player';
-export { BinCollectionCapability } from './bin-collection';
-export { EnergyCostCapability } from './energy-cost';
-export { ApplianceCapability } from './appliance';
-export { DishwasherCapability } from './dishwasher';
+export { LightInstance } from './light';
+export { LockInstance } from './lock';
+export { MotionSensorSensitivityInstance } from './motion-sensor-sensitivity';
+export { SpeakerInstance } from './speaker';
+export { ThermostatInstance } from './thermostat';
+export { ElectricVehicleInstance } from './electric-vehicle';
+export { HeatPumpInstance } from './heat-pump';
+export { TelevisionInstance } from './television';
+export { MediaPlayerInstance } from './media-player';
+export { BinCollectionInstance } from './bin-collection';
+export { EnergyCostInstance } from './energy-cost';
+export { ApplianceInstance } from './appliance';
+export { DishwasherInstance } from './dishwasher';
 export * from './capabilities.gen';
-export { BaseCapability } from './base';
+export { BaseCapabilityInstance } from './base';
 
-import { LightCapability } from './light';
-import { LockCapability } from './lock';
-import { MotionSensorSensitivityCapability } from './motion-sensor-sensitivity';
-import { SpeakerCapability } from './speaker';
-import { ThermostatCapability } from './thermostat';
-import { ElectricVehicleCapability } from './electric-vehicle';
-import { HeatPumpCapability } from './heat-pump';
-import { TelevisionCapability } from './television';
-import { MediaPlayerCapability } from './media-player';
-import { BinCollectionCapability } from './bin-collection';
-import { EnergyCostCapability } from './energy-cost';
-import { ApplianceCapability } from './appliance';
-import { DishwasherCapability } from './dishwasher';
+import { LightInstance } from './light';
+import { LockInstance } from './lock';
+import { MotionSensorSensitivityInstance } from './motion-sensor-sensitivity';
+import { SpeakerInstance } from './speaker';
+import { ThermostatInstance } from './thermostat';
+import { ElectricVehicleInstance } from './electric-vehicle';
+import { HeatPumpInstance } from './heat-pump';
+import { TelevisionInstance } from './television';
+import { MediaPlayerInstance } from './media-player';
+import { BinCollectionInstance } from './bin-collection';
+import { EnergyCostInstance } from './energy-cost';
+import { ApplianceInstance } from './appliance';
+import { DishwasherInstance } from './dishwasher';
 import {
   CapabilityType,
-  BatteryLevelIndicatorCapability,
-  BatteryLowIndicatorCapability,
-  HumiditySensorCapability,
-  LightSensorCapability,
-  MotionSensorCapability,
-  SwitchCapability,
-  TemperatureSensorCapability,
-  CameraCapability,
-  ButtonCapability,
-  DoorbellCapability,
-  AlarmSensorCapability,
-  ContactSensorCapability,
-  ConnectivityCapability,
-  EnergyMonitorCapability,
-  OvenCapability
+  BatteryLevelIndicatorInstance,
+  BatteryLowIndicatorInstance,
+  HumiditySensorInstance,
+  LightSensorInstance,
+  MotionSensorInstance,
+  SwitchInstance,
+  TemperatureSensorInstance,
+  CameraInstance,
+  ButtonInstance,
+  DoorbellInstance,
+  AlarmSensorInstance,
+  ContactSensorInstance,
+  ConnectivityInstance,
+  EnergyMonitorInstance,
+  OvenInstance
 } from './capabilities.gen';
 
-const capabilityClasses = {
-  BATTERY_LEVEL_INDICATOR: BatteryLevelIndicatorCapability,
-  BATTERY_LOW_INDICATOR: BatteryLowIndicatorCapability,
-  HEAT_PUMP: HeatPumpCapability,
-  HUMIDITY_SENSOR: HumiditySensorCapability,
-  LIGHT_SENSOR: LightSensorCapability,
-  LIGHT: LightCapability,
-  LOCK: LockCapability,
-  MOTION_SENSOR: MotionSensorCapability,
-  MOTION_SENSOR_SENSITIVITY: MotionSensorSensitivityCapability,
-  SWITCH: SwitchCapability,
-  TEMPERATURE_SENSOR: TemperatureSensorCapability,
-  THERMOSTAT: ThermostatCapability,
-  SPEAKER: SpeakerCapability,
-  TELEVISION: TelevisionCapability,
-  MEDIA_PLAYER: MediaPlayerCapability,
-  CAMERA: CameraCapability,
-  ELECTRIC_VEHICLE: ElectricVehicleCapability,
-  BIN_COLLECTION: BinCollectionCapability,
-  BUTTON: ButtonCapability,
-  DOORBELL: DoorbellCapability,
-  ALARM_SENSOR: AlarmSensorCapability,
-  CONTACT_SENSOR: ContactSensorCapability,
-  CONNECTIVITY: ConnectivityCapability,
-  ENERGY_MONITOR: EnergyMonitorCapability,
-  ENERGY_COST: EnergyCostCapability,
-  APPLIANCE: ApplianceCapability,
-  DISHWASHER: DishwasherCapability,
-  OVEN: OvenCapability
+const capabilityInstanceClasses = {
+  BATTERY_LEVEL_INDICATOR: BatteryLevelIndicatorInstance,
+  BATTERY_LOW_INDICATOR: BatteryLowIndicatorInstance,
+  HEAT_PUMP: HeatPumpInstance,
+  HUMIDITY_SENSOR: HumiditySensorInstance,
+  LIGHT_SENSOR: LightSensorInstance,
+  LIGHT: LightInstance,
+  LOCK: LockInstance,
+  MOTION_SENSOR: MotionSensorInstance,
+  MOTION_SENSOR_SENSITIVITY: MotionSensorSensitivityInstance,
+  SWITCH: SwitchInstance,
+  TEMPERATURE_SENSOR: TemperatureSensorInstance,
+  THERMOSTAT: ThermostatInstance,
+  SPEAKER: SpeakerInstance,
+  TELEVISION: TelevisionInstance,
+  MEDIA_PLAYER: MediaPlayerInstance,
+  CAMERA: CameraInstance,
+  ELECTRIC_VEHICLE: ElectricVehicleInstance,
+  BIN_COLLECTION: BinCollectionInstance,
+  BUTTON: ButtonInstance,
+  DOORBELL: DoorbellInstance,
+  ALARM_SENSOR: AlarmSensorInstance,
+  CONTACT_SENSOR: ContactSensorInstance,
+  CONNECTIVITY: ConnectivityInstance,
+  ENERGY_MONITOR: EnergyMonitorInstance,
+  ENERGY_COST: EnergyCostInstance,
+  APPLIANCE: ApplianceInstance,
+  DISHWASHER: DishwasherInstance,
+  OVEN: OvenInstance
 } satisfies Record<CapabilityType, unknown>;
 
-export type CapabilityOfType<T extends CapabilityType> = InstanceType<(typeof capabilityClasses)[T]>;
+export type CapabilityInstanceOfType<T extends CapabilityType> = InstanceType<(typeof capabilityInstanceClasses)[T]>;
 
-export type AnyCapability = CapabilityOfType<CapabilityType>;
+export type AnyCapabilityInstance = CapabilityInstanceOfType<CapabilityType>;
 
-export function createCapability<T extends CapabilityType>(type: T, providerDevice: ProviderDevice | null, providerInstanceId: string | null, record: CapabilityInstance | null): CapabilityOfType<T> {
-  return new capabilityClasses[type](providerDevice, providerInstanceId, record) as CapabilityOfType<T>;
+export function createCapabilityInstance<T extends CapabilityType>(type: T, providerDevice: ProviderDevice | null, providerInstanceId: string | null, record: CapabilityInstance | null): CapabilityInstanceOfType<T> {
+  return new capabilityInstanceClasses[type](providerDevice, providerInstanceId, record) as CapabilityInstanceOfType<T>;
 }
 
 

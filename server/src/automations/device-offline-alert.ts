@@ -33,7 +33,7 @@ const alertTimer = durableTimer('device-offline-alert', async (deviceName: strin
 
 // A device reached through several integrations is only offline once all of them have lost it.
 async function isOffline(device: Device): Promise<boolean> {
-  const states = await Promise.all(device.getCapabilitiesOfType('CONNECTIVITY').map((connectivity) => connectivity.getIsConnected()));
+  const states = await Promise.all(device.getCapabilityInstances('CONNECTIVITY').map((connectivity) => connectivity.getIsConnected()));
 
   return !states.some(Boolean);
 }

@@ -1,6 +1,6 @@
 import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional } from 'sequelize';
 import type { Device } from './device';
-import { onlyDevice, type BaseCapability } from './capabilities/base';
+import { onlyDevice, type BaseCapabilityInstance } from './capabilities/base';
 
 export class Event extends Model<InferAttributes<Event>, InferCreationAttributes<Event>> {
   declare public id: CreationOptional<number>;
@@ -79,7 +79,7 @@ export default function (sequelize: Sequelize) {
 
 abstract class CapabilityEvent<T> {
   protected event: Event;
-  #capability: BaseCapability;
+  #capability: BaseCapabilityInstance;
   #devices: Promise<Device[]> | undefined;
 
   public id: number;
@@ -91,7 +91,7 @@ abstract class CapabilityEvent<T> {
   public updatedAt: Date;
   public abstract value: T;
 
-  constructor(e: Event, capability: BaseCapability) {
+  constructor(e: Event, capability: BaseCapabilityInstance) {
     this.event = e;
     this.#capability = capability;
     this.id = e.id;
@@ -103,7 +103,7 @@ abstract class CapabilityEvent<T> {
     this.updatedAt = e.updatedAt;
   }
 
-  getCapabilityInstance(): BaseCapability {
+  getCapabilityInstance(): BaseCapabilityInstance {
     return this.#capability;
   }
 
@@ -121,7 +121,7 @@ abstract class CapabilityEvent<T> {
 export class BooleanEvent extends CapabilityEvent<boolean> {
   public value: boolean;
 
-  constructor(e: Event, capability: BaseCapability) {
+  constructor(e: Event, capability: BaseCapabilityInstance) {
     super(e, capability);
     this.value = !!e.value;
   }
@@ -134,7 +134,7 @@ export class BooleanEvent extends CapabilityEvent<boolean> {
 export class NumericEvent extends CapabilityEvent<number> {
   public value: number;
 
-  constructor(e: Event, capability: BaseCapability) {
+  constructor(e: Event, capability: BaseCapabilityInstance) {
     super(e, capability);
     this.value = e.value;
   }
@@ -143,7 +143,7 @@ export class NumericEvent extends CapabilityEvent<number> {
 export class StringEvent extends CapabilityEvent<string> {
   public value: string;
 
-  constructor(e: Event, capability: BaseCapability) {
+  constructor(e: Event, capability: BaseCapabilityInstance) {
     super(e, capability);
     this.value = e.stringValue ?? '';
   }

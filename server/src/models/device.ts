@@ -1,39 +1,7 @@
 import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional, NonAttribute, Op } from 'sequelize';
 import { CapabilityInstance, CapabilityInstancePlacement } from './capability-instance';
 import { ProviderDevice } from './provider-device';
-import {
-  CapabilityType,
-  CapabilityOfType,
-  createCapability,
-  AnyCapability,
-  ConnectivityCapability,
-  BatteryLowIndicatorCapability,
-  BatteryLevelIndicatorCapability,
-  LockCapability,
-  LightCapability,
-  ThermostatCapability,
-  MotionSensorCapability,
-  MotionSensorSensitivityCapability,
-  TemperatureSensorCapability,
-  HeatPumpCapability,
-  LightSensorCapability,
-  HumiditySensorCapability,
-  SpeakerCapability,
-  SwitchCapability,
-  TelevisionCapability,
-  MediaPlayerCapability,
-  ElectricVehicleCapability,
-  BinCollectionCapability,
-  ButtonCapability,
-  DoorbellCapability,
-  AlarmSensorCapability,
-  ContactSensorCapability,
-  EnergyMonitorCapability,
-  EnergyCostCapability,
-  ApplianceCapability,
-  DishwasherCapability,
-  OvenCapability
-} from './capabilities';
+import { CapabilityType, CapabilityInstanceOfType, AnyCapabilityInstance, createCapabilityInstance } from './capabilities';
 
 export class Device extends Model<InferAttributes<Device>, InferCreationAttributes<Device>> {
   declare id: CreationOptional<number>;
@@ -54,150 +22,40 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     return this.capabilityInstances.filter(({ providerDevice, type, providerInstanceId }) => (
       providerDevice
       && ProviderDevice.isProviderRegistered(providerDevice.provider)
-      && providerDevice.declaresCapability(type, providerInstanceId)
+      && providerDevice.declaresCapabilityInstance(type, providerInstanceId)
     ));
   }
 
-  getCapabilities(): CapabilityType[] {
+  getCapabilityTypes(): CapabilityType[] {
     return [...new Set(this.#getLiveCapabilityInstances().map(({ type }) => type))];
   }
 
-  getCapabilitiesOfType<T extends CapabilityType>(type: T): CapabilityOfType<T>[] {
+  getCapabilityInstances(): AnyCapabilityInstance[];
+  getCapabilityInstances<T extends CapabilityType>(type: T): CapabilityInstanceOfType<T>[];
+  getCapabilityInstances(type?: CapabilityType): AnyCapabilityInstance[] {
     return this.#getLiveCapabilityInstances()
-      .filter((record) => record.type === type)
+      .filter((record) => type === undefined || record.type === type)
       .sort((a, b) => a.id - b.id)
-      .map((record) => createCapability(type, record.providerDevice!, record.providerInstanceId, record));
-  }
-
-  getAllCapabilities(): AnyCapability[] {
-    return this.getCapabilities().flatMap((type) => this.getCapabilitiesOfType(type));
+      .map((record) => createCapabilityInstance(record.type, record.providerDevice!, record.providerInstanceId, record));
   }
 
   getProviderDevices(): ProviderDevice[] {
     return [...new Map(this.#getLiveCapabilityInstances().map(({ providerDevice }) => [providerDevice!.id, providerDevice!])).values()];
   }
 
-  #getOnlyCapability<T extends CapabilityType>(type: T, name?: string): CapabilityOfType<T> {
-    const capabilities = this.getCapabilitiesOfType(type).filter((capability) => name === undefined || capability.name === name);
+  getCapabilityInstance<T extends CapabilityType>(type: T, name?: string): CapabilityInstanceOfType<T> {
+    const instances = this.getCapabilityInstances(type).filter((instance) => name === undefined || instance.name === name);
     const description = name === undefined ? type : `${type} called "${name}"`;
 
-    if (capabilities.length > 1) {
-      throw new Error(`Device ${this.id} (${this.name}) has ${capabilities.length} ${description} capabilities`);
+    if (instances.length > 1) {
+      throw new Error(`Device ${this.id} (${this.name}) has ${instances.length} ${description} capability instances`);
     }
 
-    if (capabilities.length === 0 && name !== undefined) {
-      throw new Error(`Device ${this.id} (${this.name}) has no ${description} capability`);
+    if (instances.length === 0 && name !== undefined) {
+      throw new Error(`Device ${this.id} (${this.name}) has no ${description} capability instance`);
     }
 
-    return capabilities[0] ?? createCapability(type, null, null, null);
-  }
-
-  getConnectivityCapability(name?: string): ConnectivityCapability {
-    return this.#getOnlyCapability('CONNECTIVITY', name);
-  }
-
-  getBatteryLowIndicatorCapability(name?: string): BatteryLowIndicatorCapability {
-    return this.#getOnlyCapability('BATTERY_LOW_INDICATOR', name);
-  }
-
-  getBatteryLevelIndicatorCapability(name?: string): BatteryLevelIndicatorCapability {
-    return this.#getOnlyCapability('BATTERY_LEVEL_INDICATOR', name);
-  }
-
-  getLockCapability(name?: string): LockCapability {
-    return this.#getOnlyCapability('LOCK', name);
-  }
-
-  getLightCapability(name?: string): LightCapability {
-    return this.#getOnlyCapability('LIGHT', name);
-  }
-
-  getThermostatCapability(name?: string): ThermostatCapability {
-    return this.#getOnlyCapability('THERMOSTAT', name);
-  }
-
-  getMotionSensorCapability(name?: string): MotionSensorCapability {
-    return this.#getOnlyCapability('MOTION_SENSOR', name);
-  }
-
-  getMotionSensorSensitivityCapability(name?: string): MotionSensorSensitivityCapability {
-    return this.#getOnlyCapability('MOTION_SENSOR_SENSITIVITY', name);
-  }
-
-  getTemperatureSensorCapability(name?: string): TemperatureSensorCapability {
-    return this.#getOnlyCapability('TEMPERATURE_SENSOR', name);
-  }
-
-  getHeatPumpCapability(name?: string): HeatPumpCapability {
-    return this.#getOnlyCapability('HEAT_PUMP', name);
-  }
-
-  getLightSensorCapability(name?: string): LightSensorCapability {
-    return this.#getOnlyCapability('LIGHT_SENSOR', name);
-  }
-
-  getHumiditySensorCapability(name?: string): HumiditySensorCapability {
-    return this.#getOnlyCapability('HUMIDITY_SENSOR', name);
-  }
-
-  getSpeakerCapability(name?: string): SpeakerCapability {
-    return this.#getOnlyCapability('SPEAKER', name);
-  }
-
-  getSwitchCapability(name?: string): SwitchCapability {
-    return this.#getOnlyCapability('SWITCH', name);
-  }
-
-  getTelevisionCapability(name?: string): TelevisionCapability {
-    return this.#getOnlyCapability('TELEVISION', name);
-  }
-
-  getMediaPlayerCapability(name?: string): MediaPlayerCapability {
-    return this.#getOnlyCapability('MEDIA_PLAYER', name);
-  }
-
-  getElectricVehicleCapability(name?: string): ElectricVehicleCapability {
-    return this.#getOnlyCapability('ELECTRIC_VEHICLE', name);
-  }
-
-  getBinCollectionCapability(name?: string): BinCollectionCapability {
-    return this.#getOnlyCapability('BIN_COLLECTION', name);
-  }
-
-  getButtonCapability(name?: string): ButtonCapability {
-    return this.#getOnlyCapability('BUTTON', name);
-  }
-
-  getDoorbellCapability(name?: string): DoorbellCapability {
-    return this.#getOnlyCapability('DOORBELL', name);
-  }
-
-  getAlarmSensorCapability(name?: string): AlarmSensorCapability {
-    return this.#getOnlyCapability('ALARM_SENSOR', name);
-  }
-
-  getContactSensorCapability(name?: string): ContactSensorCapability {
-    return this.#getOnlyCapability('CONTACT_SENSOR', name);
-  }
-
-  getEnergyMonitorCapability(name?: string): EnergyMonitorCapability {
-    return this.#getOnlyCapability('ENERGY_MONITOR', name);
-  }
-
-  getEnergyCostCapability(name?: string): EnergyCostCapability {
-    return this.#getOnlyCapability('ENERGY_COST', name);
-  }
-
-  getApplianceCapability(name?: string): ApplianceCapability {
-    return this.#getOnlyCapability('APPLIANCE', name);
-  }
-
-  getDishwasherCapability(name?: string): DishwasherCapability {
-    return this.#getOnlyCapability('DISHWASHER', name);
-  }
-
-  getOvenCapability(name?: string): OvenCapability {
-    return this.#getOnlyCapability('OVEN', name);
+    return instances[0] ?? createCapabilityInstance(type, null, null, null);
   }
 
   static findByName(name: string): Promise<Device | null> {
@@ -236,10 +94,10 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     return device;
   }
 
-  static async findByCapability(capability: CapabilityType) {
+  static async findByCapabilityType(type: CapabilityType) {
     const allDevices = await this.findAll();
 
-    return allDevices.filter(x => x.getCapabilities().includes(capability));
+    return allDevices.filter(x => x.getCapabilityTypes().includes(type));
   }
 
   static async findShowingCapabilityInstance(capabilityInstanceId: number): Promise<Device[]> {

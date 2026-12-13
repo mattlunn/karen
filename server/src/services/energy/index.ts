@@ -1,5 +1,5 @@
 import { ProviderDevice } from '../../models';
-import { EnergyMonitorCapability, EnergyCostCapability } from '../../models/capabilities';
+import { EnergyMonitorInstance, EnergyCostInstance } from '../../models/capabilities';
 import { NumericEvent } from '../../models/event';
 import { filterClampAndSortHistory } from '../../helpers/history';
 import { calculateWattHours } from '../../helpers/energy';
@@ -39,8 +39,8 @@ function calculateDayCost(
 
 async function storeDailyEnergyForMonitor(
   device: ProviderDevice,
-  energyMonitor: EnergyMonitorCapability,
-  energyCost: EnergyCostCapability
+  energyMonitor: EnergyMonitorInstance,
+  energyCost: EnergyCostInstance
 ): Promise<void> {
   const latestDayEnergy = await energyMonitor.getDayEnergyEvent();
   const now = new Date();
@@ -74,20 +74,20 @@ async function storeDailyEnergyForMonitor(
 
 export async function storeDailyEnergy(): Promise<void> {
   const [monitorDevices, costDevices] = await Promise.all([
-    ProviderDevice.findByCapability('ENERGY_MONITOR'),
-    ProviderDevice.findByCapability('ENERGY_COST'),
+    ProviderDevice.findByCapabilityType('ENERGY_MONITOR'),
+    ProviderDevice.findByCapabilityType('ENERGY_COST'),
   ]);
 
   if (costDevices.length !== 1) {
     throw new Error(`Expected exactly one EnergyCost device, found ${costDevices.length}`);
   }
 
-  const energyCost = costDevices[0].getEnergyCostCapability();
+  const energyCost = costDevices[0].getCapabilityInstance('ENERGY_COST');
 
   for (const device of monitorDevices) {
     for (const instance of device.getProviderInstances('ENERGY_MONITOR')) {
       try {
-        await storeDailyEnergyForMonitor(device, device.getEnergyMonitorCapability(instance.providerInstanceId), energyCost);
+        await storeDailyEnergyForMonitor(device, device.getCapabilityInstance('ENERGY_MONITOR', instance.providerInstanceId), energyCost);
       } catch (e) {
         logger.error(e, `Failed to store daily energy for ${device.provider} device ${device.providerId} (${instance.name ?? 'all'})`);
       }

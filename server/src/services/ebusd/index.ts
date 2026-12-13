@@ -23,7 +23,7 @@ const STATUSCODE_TO_MODE: Record<string, HeatPumpMode> = {
 const MAX_COMPRESSOR_MODULATION = 82;
 
 ProviderDevice.registerProvider('ebusd', {
-  getCapabilities() {
+  getCapabilityTypes() {
     return ['HEAT_PUMP', 'ENERGY_MONITOR', 'CONNECTIVITY'];
   },
 
@@ -52,8 +52,8 @@ ProviderDevice.registerProvider('ebusd', {
 nowAndSetCron(createBackgroundTransaction('ebusd:poll', async () => {
   const client = new EbusClient(config.ebusd.host, config.ebusd.port);
   const device = await ProviderDevice.findByProviderIdOrError('ebusd', 'heatpump');
-  const heatPumpCapability = device.getHeatPumpCapability();
-  const energyMonitorCapability = device.getEnergyMonitorCapability();
+  const heatPumpCapability = device.getCapabilityInstance('HEAT_PUMP');
+  const energyMonitorCapability = device.getCapabilityInstance('ENERGY_MONITOR');
 
   async function updateState<T>(getter: () => Promise<T>, updater: (value: T) => Promise<unknown>) {
     await updater(await getter());
@@ -101,7 +101,7 @@ nowAndSetCron(createBackgroundTransaction('ebusd:poll', async () => {
   const anySucceeded = results.some(r => r.status === 'fulfilled');
   const failures = results.filter(r => r.status === 'rejected');
 
-  await device.getConnectivityCapability().setIsConnectedState(anySucceeded);
+  await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(anySucceeded);
 
   if (failures.length > 0) {
     throw failures[0].reason;
@@ -111,7 +111,7 @@ nowAndSetCron(createBackgroundTransaction('ebusd:poll', async () => {
 // Averaged, as the pressure briefly dips each time the heat pump cycles.
 setCron(createBackgroundTransaction('ebusd:system-pressure', async () => {
   const device = await ProviderDevice.findByProviderIdOrError('ebusd', 'heatpump');
-  const heatPumpCapability = device.getHeatPumpCapability();
+  const heatPumpCapability = device.getCapabilityInstance('HEAT_PUMP');
   const until = new Date();
   const since = dayjs(until).subtract(config.ebusd.system_pressure_average_minutes, 'minute').toDate();
   const history = filterClampAndSortHistory(await heatPumpCapability.getSystemPressureHistory({ since, until }), since, until, false);
@@ -135,7 +135,7 @@ setCron(createBackgroundTransaction('ebusd:system-pressure', async () => {
     if (await heatPumpCapability.setIsSystemPressureLowState(true)) {
       await Log.notify({
         severity: 'notice',
-        capabilities: [heatPumpCapability],
+        capabilityInstances: [heatPumpCapability],
         message: 'Heating system pressure is low.'
       });
     }
@@ -145,7 +145,7 @@ setCron(createBackgroundTransaction('ebusd:system-pressure', async () => {
     if (event) {
       await Log.notify({
         severity: 'notice',
-        capabilities: [heatPumpCapability],
+        capabilityInstances: [heatPumpCapability],
         message: `✅ Heating system pressure has recovered, after being low for ${formatDuration(dayjs(event.end).diff(event.start, 'second'))}.`
       });
     }
@@ -155,5 +155,5 @@ setCron(createBackgroundTransaction('ebusd:system-pressure', async () => {
 nowAndSetCron(createBackgroundTransaction('ebusd:daily-metrics', async () => {
   const device = await ProviderDevice.findByProviderIdOrError('ebusd', 'heatpump');
 
-  await storeRunningMetrics(device, device.getHeatPumpCapability());
+  await storeRunningMetrics(device, device.getCapabilityInstance('HEAT_PUMP'));
 }), '*/15 * * * *');

@@ -1,6 +1,6 @@
 import { BooleanEvent, Event, NumericEvent, StringEvent, Op } from "../..";
 import { enqueueWorkItem } from "../../../queue";
-import type { BaseCapability } from "../base";
+import type { BaseCapabilityInstance } from "../base";
 
 export type TimeRangeSelector = { since: Date; until: Date };
 export type ValueFilter =
@@ -16,13 +16,13 @@ export type HistorySelector = TimeRangeSelector & {
 };
 
 // Overlapping writes to one series each supersede the same latest event, orphaning all but one of the events they create.
-function serialiseSeriesWrite<T>(capability: BaseCapability, propertyName: string, write: (capabilityInstanceId: number) => Promise<T>): Promise<T> {
+function serialiseSeriesWrite<T>(capability: BaseCapabilityInstance, propertyName: string, write: (capabilityInstanceId: number) => Promise<T>): Promise<T> {
   const { providerDevice, type, providerInstanceId } = capability;
 
   return enqueueWorkItem(async () => write((await capability.getOrCreateRecord()).id), `event-series ${providerDevice.id} ${type} ${providerInstanceId ?? ''} ${propertyName}`);
 }
 
-async function getLatestEvent(capability: BaseCapability, propertyName: string): Promise<Event | null> {
+async function getLatestEvent(capability: BaseCapabilityInstance, propertyName: string): Promise<Event | null> {
   const record = await capability.getRecord();
 
   if (record === null) {
@@ -35,31 +35,31 @@ async function getLatestEvent(capability: BaseCapability, propertyName: string):
   });
 }
 
-export async function getBooleanProperty(capability: BaseCapability, propertyName: string): Promise<boolean> {
+export async function getBooleanProperty(capability: BaseCapabilityInstance, propertyName: string): Promise<boolean> {
   const latestEvent = await getLatestEvent(capability, propertyName);
   return !!latestEvent && !latestEvent.end;
 }
 
-export async function getLatestBooleanEvent(capability: BaseCapability, propertyName: string): Promise<BooleanEvent | null> {
+export async function getLatestBooleanEvent(capability: BaseCapabilityInstance, propertyName: string): Promise<BooleanEvent | null> {
   const event = await getLatestEvent(capability, propertyName);
   return event ? new BooleanEvent(event, capability) : null;
 }
 
-export async function getLatestNumericEvent(capability: BaseCapability, propertyName: string): Promise<NumericEvent | null> {
+export async function getLatestNumericEvent(capability: BaseCapabilityInstance, propertyName: string): Promise<NumericEvent | null> {
   const event = await getLatestEvent(capability, propertyName);
   return event ? new NumericEvent(event, capability) : null;
 }
 
-export async function getLatestStringEvent(capability: BaseCapability, propertyName: string): Promise<StringEvent | null> {
+export async function getLatestStringEvent(capability: BaseCapabilityInstance, propertyName: string): Promise<StringEvent | null> {
   const event = await getLatestEvent(capability, propertyName);
   return event ? new StringEvent(event, capability) : null;
 }
 
-export async function getStringProperty(capability: BaseCapability, propertyName: string, defaultValue = ''): Promise<string> {
+export async function getStringProperty(capability: BaseCapabilityInstance, propertyName: string, defaultValue = ''): Promise<string> {
   return (await getLatestEvent(capability, propertyName))?.stringValue ?? defaultValue;
 }
 
-export function setBooleanProperty(capability: BaseCapability, propertyName: string, propertyValue: boolean, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
+export function setBooleanProperty(capability: BaseCapabilityInstance, propertyName: string, propertyValue: boolean, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
   return serialiseSeriesWrite(capability, propertyName, async (capabilityInstanceId) => {
     const lastEvent = await getLatestEvent(capability, propertyName);
 
@@ -132,11 +132,11 @@ export function setBooleanProperty(capability: BaseCapability, propertyName: str
   });
 }
 
-export async function getNumericProperty(capability: BaseCapability, propertyName: string, defaultValue = 0): Promise<number> {
+export async function getNumericProperty(capability: BaseCapabilityInstance, propertyName: string, defaultValue = 0): Promise<number> {
   return (await getLatestEvent(capability, propertyName))?.value ?? defaultValue;
 }
 
-export function setNumericProperty(capability: BaseCapability, propertyName: string, propertyValue: number, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
+export function setNumericProperty(capability: BaseCapabilityInstance, propertyName: string, propertyValue: number, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
   return serialiseSeriesWrite(capability, propertyName, async (capabilityInstanceId) => {
     const lastEvent = await getLatestEvent(capability, propertyName);
 
@@ -192,7 +192,7 @@ export function setNumericProperty(capability: BaseCapability, propertyName: str
   });
 }
 
-export function setStringProperty(capability: BaseCapability, propertyName: string, propertyValue: string, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
+export function setStringProperty(capability: BaseCapabilityInstance, propertyName: string, propertyValue: string, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
   return serialiseSeriesWrite(capability, propertyName, async (capabilityInstanceId) => {
     const lastEvent = await getLatestEvent(capability, propertyName);
 
@@ -247,7 +247,7 @@ export function setStringProperty(capability: BaseCapability, propertyName: stri
   });
 }
 
-async function getEventsInRange(capability: BaseCapability, propertyName: string, selector: HistorySelector): Promise<Event[]> {
+async function getEventsInRange(capability: BaseCapabilityInstance, propertyName: string, selector: HistorySelector): Promise<Event[]> {
   let valueWhere: Record<string, unknown> = {};
 
   if (selector.value) {
@@ -296,7 +296,7 @@ async function getEventsInRange(capability: BaseCapability, propertyName: string
   });
 }
 
-export async function getPropertyHistory<T extends (BooleanEvent | NumericEvent)>(capability: BaseCapability, propertyName: string, timeRangeSelector: HistorySelector, eventMapper: (event: Event) => T): Promise<T[]> {
+export async function getPropertyHistory<T extends (BooleanEvent | NumericEvent)>(capability: BaseCapabilityInstance, propertyName: string, timeRangeSelector: HistorySelector, eventMapper: (event: Event) => T): Promise<T[]> {
   // Returns all events where:
   // - start is after since and before until, OR
   // - start is before since, and end is null or past since
@@ -305,15 +305,15 @@ export async function getPropertyHistory<T extends (BooleanEvent | NumericEvent)
   return events.map((event) => eventMapper(event));
 }
 
-export async function getBooleanPropertyHistory(capability: BaseCapability, propertyName: string, timeRangeSelector: HistorySelector): Promise<BooleanEvent[]> {
+export async function getBooleanPropertyHistory(capability: BaseCapabilityInstance, propertyName: string, timeRangeSelector: HistorySelector): Promise<BooleanEvent[]> {
   return getPropertyHistory(capability, propertyName, timeRangeSelector, (event) => new BooleanEvent(event, capability));
 }
 
-export async function getNumericPropertyHistory(capability: BaseCapability, propertyName: string, timeRangeSelector: HistorySelector): Promise<NumericEvent[]> {
+export async function getNumericPropertyHistory(capability: BaseCapabilityInstance, propertyName: string, timeRangeSelector: HistorySelector): Promise<NumericEvent[]> {
   return getPropertyHistory(capability, propertyName, timeRangeSelector, (event) => new NumericEvent(event, capability));
 }
 
-export async function getStringPropertyHistory(capability: BaseCapability, propertyName: string, timeRangeSelector: HistorySelector): Promise<StringEvent[]> {
+export async function getStringPropertyHistory(capability: BaseCapabilityInstance, propertyName: string, timeRangeSelector: HistorySelector): Promise<StringEvent[]> {
   const events = await getEventsInRange(capability, propertyName, timeRangeSelector);
   return events.map((event) => new StringEvent(event, capability));
 }

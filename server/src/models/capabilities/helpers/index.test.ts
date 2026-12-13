@@ -2,7 +2,7 @@ jest.mock('../../../config', () => ({}));
 
 import { getNumericProperty, setBooleanProperty, setNumericProperty, setStringProperty } from './index';
 import { Event } from '../..';
-import type { BaseCapability } from '../base';
+import type { BaseCapabilityInstance } from '../base';
 
 type MockCapability = ReturnType<typeof createMockCapability>;
 
@@ -54,7 +54,7 @@ describe('setNumericProperty', () => {
       const historicTimestamp = new Date('2024-01-14T00:00:00Z');
 
       await expect(
-        setNumericProperty(mockCapability as unknown as BaseCapability, 'temperature', 50, false, historicTimestamp)
+        setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'temperature', 50, false, historicTimestamp)
       ).rejects.toThrow('Cannot insert historic event');
     });
   });
@@ -66,7 +66,7 @@ describe('setNumericProperty', () => {
       (Event.create as jest.Mock).mockResolvedValue(newEvent);
 
       const result = await setNumericProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'temperature',
         50,
         false,
@@ -88,7 +88,7 @@ describe('setNumericProperty', () => {
       (Event.create as jest.Mock).mockResolvedValue(newEvent);
 
       const result = await setNumericProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'temperature',
         200,
         false,
@@ -106,7 +106,7 @@ describe('setNumericProperty', () => {
       const newTimestamp = new Date('2024-01-16T00:00:00Z');
 
       const result = await setNumericProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'temperature',
         100, // Same value
         false,
@@ -126,7 +126,7 @@ describe('setNumericProperty', () => {
       const sameTimestamp = new Date('2024-01-15T00:00:00Z');
 
       await setNumericProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'temperature',
         200, // Different value
         false,
@@ -144,7 +144,7 @@ describe('setNumericProperty', () => {
       const sameTimestamp = new Date('2024-01-15T00:00:00Z');
 
       const result = await setNumericProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'temperature',
         100, // Same value
         false,
@@ -164,7 +164,7 @@ describe('setNumericProperty', () => {
       (Event.create as jest.Mock).mockResolvedValue(newEvent);
 
       const result = await setNumericProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'counter',
         1,
         true,
@@ -213,7 +213,7 @@ describe('setBooleanProperty', () => {
       const historicTimestamp = new Date('2024-01-14T00:00:00Z');
 
       await expect(
-        setBooleanProperty(mockCapability as unknown as BaseCapability, 'isOn', true, false, historicTimestamp)
+        setBooleanProperty(mockCapability as unknown as BaseCapabilityInstance, 'isOn', true, false, historicTimestamp)
       ).rejects.toThrow('Cannot insert historic event');
     });
   });
@@ -225,7 +225,7 @@ describe('setBooleanProperty', () => {
       (Event.create as jest.Mock).mockResolvedValue(newEvent);
 
       const result = await setBooleanProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'isOn',
         true,
         false,
@@ -247,7 +247,7 @@ describe('setBooleanProperty', () => {
       (Event.create as jest.Mock).mockResolvedValue(newEvent);
 
       const result = await setBooleanProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'isOn',
         true,
         false,
@@ -263,7 +263,7 @@ describe('setBooleanProperty', () => {
       const newTimestamp = new Date('2024-01-16T00:00:00Z');
 
       await setBooleanProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'isOn',
         false,
         false,
@@ -280,7 +280,7 @@ describe('setBooleanProperty', () => {
       const newTimestamp = new Date('2024-01-16T00:00:00Z');
 
       const result = await setBooleanProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'isOn',
         true,
         false,
@@ -298,7 +298,7 @@ describe('setBooleanProperty', () => {
       const newTimestamp = new Date('2024-01-16T00:00:00Z');
 
       const result = await setBooleanProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'isOn',
         false,
         false,
@@ -318,7 +318,7 @@ describe('setBooleanProperty', () => {
       const sameTimestamp = new Date('2024-01-15T00:00:00Z');
 
       const result = await setBooleanProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'isOn',
         true,
         false,
@@ -335,7 +335,7 @@ describe('setBooleanProperty', () => {
       const sameTimestamp = new Date('2024-01-15T00:00:00Z');
 
       const result = await setBooleanProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'isOn',
         false,
         false,
@@ -352,7 +352,7 @@ describe('setBooleanProperty', () => {
       const sameTimestamp = new Date('2024-01-15T00:00:00Z');
 
       await expect(
-        setBooleanProperty(mockCapability as unknown as BaseCapability, 'isOn', true, false, sameTimestamp)
+        setBooleanProperty(mockCapability as unknown as BaseCapabilityInstance, 'isOn', true, false, sameTimestamp)
       ).rejects.toThrow('Cannot turn on');
     });
 
@@ -361,7 +361,7 @@ describe('setBooleanProperty', () => {
       const sameTimestamp = new Date('2024-01-15T00:00:00Z');
 
       const result = await setBooleanProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'isOn',
         false,
         false,
@@ -382,7 +382,7 @@ describe('setBooleanProperty', () => {
       (Event.create as jest.Mock).mockResolvedValue(newEvent);
 
       const result = await setBooleanProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'pressed',
         true,
         true,
@@ -402,7 +402,7 @@ describe('setBooleanProperty', () => {
       const historicTimestamp = new Date('2024-01-14T00:00:00Z');
 
       await expect(
-        setBooleanProperty(mockCapability as unknown as BaseCapability, 'pressed', true, true, historicTimestamp)
+        setBooleanProperty(mockCapability as unknown as BaseCapabilityInstance, 'pressed', true, true, historicTimestamp)
       ).rejects.toThrow('Cannot insert historic event');
     });
   });
@@ -430,7 +430,7 @@ describe('setStringProperty', () => {
       const historicTimestamp = new Date('2024-01-14T00:00:00Z');
 
       await expect(
-        setStringProperty(mockCapability as unknown as BaseCapability, 'mode', 'DHW', false, historicTimestamp)
+        setStringProperty(mockCapability as unknown as BaseCapabilityInstance, 'mode', 'DHW', false, historicTimestamp)
       ).rejects.toThrow('Cannot insert historic event');
     });
   });
@@ -442,7 +442,7 @@ describe('setStringProperty', () => {
       (Event.create as jest.Mock).mockResolvedValue(newEvent);
 
       const result = await setStringProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'mode',
         'HEATING',
         false,
@@ -464,7 +464,7 @@ describe('setStringProperty', () => {
       (Event.create as jest.Mock).mockResolvedValue(newEvent);
 
       const result = await setStringProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'mode',
         'DHW',
         false,
@@ -486,7 +486,7 @@ describe('setStringProperty', () => {
       const newTimestamp = new Date('2024-01-16T00:00:00Z');
 
       const result = await setStringProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'mode',
         'HEATING',
         false,
@@ -506,7 +506,7 @@ describe('setStringProperty', () => {
       const sameTimestamp = new Date('2024-01-15T00:00:00Z');
 
       await setStringProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'mode',
         'DHW',
         false,
@@ -524,7 +524,7 @@ describe('setStringProperty', () => {
       const sameTimestamp = new Date('2024-01-15T00:00:00Z');
 
       const result = await setStringProperty(
-        mockCapability as unknown as BaseCapability,
+        mockCapability as unknown as BaseCapabilityInstance,
         'mode',
         'HEATING',
         false,
@@ -548,25 +548,25 @@ describe('capabilities', () => {
   });
 
   it('reads the event series of the capability', async () => {
-    await setBooleanProperty(mockCapability as unknown as BaseCapability, 'motion', true, false, new Date('2024-01-15T00:00:00Z'));
+    await setBooleanProperty(mockCapability as unknown as BaseCapabilityInstance, 'motion', true, false, new Date('2024-01-15T00:00:00Z'));
 
     expect(Event.findOne).toHaveBeenCalledWith(expect.objectContaining({ where: { capabilityInstanceId: 5, type: 'motion' } }));
   });
 
   it('stamps the capability onto newly created events', async () => {
-    await setBooleanProperty(mockCapability as unknown as BaseCapability, 'motion', true, false, new Date('2024-01-15T00:00:00Z'));
+    await setBooleanProperty(mockCapability as unknown as BaseCapabilityInstance, 'motion', true, false, new Date('2024-01-15T00:00:00Z'));
 
     expect(Event.create).toHaveBeenCalledWith(expect.objectContaining({ type: 'motion', capabilityInstanceId: 5 }));
   });
 
   it('stamps the capability onto momentary events too', async () => {
-    await setBooleanProperty(mockCapability as unknown as BaseCapability, 'pressed', true, true, new Date('2024-01-15T00:00:00Z'));
+    await setBooleanProperty(mockCapability as unknown as BaseCapabilityInstance, 'pressed', true, true, new Date('2024-01-15T00:00:00Z'));
 
     expect(Event.create).toHaveBeenCalledWith(expect.objectContaining({ capabilityInstanceId: 5 }));
   });
 
   it('creates the capability on its first write', async () => {
-    await setNumericProperty(mockCapability as unknown as BaseCapability, 'temperature', 21, false, new Date('2024-01-15T00:00:00Z'));
+    await setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'temperature', 21, false, new Date('2024-01-15T00:00:00Z'));
 
     expect(mockCapability.getOrCreateRecord).toHaveBeenCalled();
   });
@@ -574,7 +574,7 @@ describe('capabilities', () => {
   it('reads nothing for a capability that has never been written', async () => {
     mockCapability.getRecord.mockResolvedValue(null);
 
-    expect(await getNumericProperty(mockCapability as unknown as BaseCapability, 'temperature')).toBe(0);
+    expect(await getNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'temperature')).toBe(0);
     expect(Event.findOne).not.toHaveBeenCalled();
   });
 });
@@ -608,8 +608,8 @@ describe('concurrent writes to one series', () => {
 
   it('records a duplicated reading once', async () => {
     await Promise.all([
-      setNumericProperty(mockCapability as unknown as BaseCapability, 'energy_current_power', 11, false, new Date('2024-01-15T00:00:01.000Z')),
-      setNumericProperty(mockCapability as unknown as BaseCapability, 'energy_current_power', 11, false, new Date('2024-01-15T00:00:01.003Z')),
+      setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'energy_current_power', 11, false, new Date('2024-01-15T00:00:01.000Z')),
+      setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'energy_current_power', 11, false, new Date('2024-01-15T00:00:01.003Z')),
     ]);
 
     expect(Event.create).toHaveBeenCalledTimes(1);
@@ -619,8 +619,8 @@ describe('concurrent writes to one series', () => {
     const original = latestEvent!;
 
     await Promise.all([
-      setNumericProperty(mockCapability as unknown as BaseCapability, 'energy_current_power', 11, false, new Date('2024-01-15T00:00:01.000Z')),
-      setNumericProperty(mockCapability as unknown as BaseCapability, 'energy_current_power', 12, false, new Date('2024-01-15T00:00:01.003Z')),
+      setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'energy_current_power', 11, false, new Date('2024-01-15T00:00:01.000Z')),
+      setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'energy_current_power', 12, false, new Date('2024-01-15T00:00:01.003Z')),
     ]);
 
     const firstCreated = (Event.create as jest.Mock).mock.results[0].value;
@@ -630,8 +630,8 @@ describe('concurrent writes to one series', () => {
   });
 
   it('keeps writing after a failed write', async () => {
-    const historic = setNumericProperty(mockCapability as unknown as BaseCapability, 'energy_current_power', 11, false, new Date('2024-01-14T00:00:00Z'));
-    const next = setNumericProperty(mockCapability as unknown as BaseCapability, 'energy_current_power', 12, false, new Date('2024-01-15T00:00:01Z'));
+    const historic = setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'energy_current_power', 11, false, new Date('2024-01-14T00:00:00Z'));
+    const next = setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'energy_current_power', 12, false, new Date('2024-01-15T00:00:01Z'));
 
     await expect(historic).rejects.toThrow('Cannot insert historic event');
     await expect(next).resolves.toEqual(expect.objectContaining({ value: 12 }));
