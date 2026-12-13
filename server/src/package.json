@@ -99,6 +99,7 @@
     "install-shelly": "tsx scripts/install-shelly.js",
     "migrate": "tsx scripts/migrate.js",
     "reset-daily-metrics": "tsx scripts/reset-daily-metrics.js",
+    "place-capability-instances": "tsx scripts/place-capability-instances.ts",
     "export-prod-to-dev": "tsx scripts/export-prod-to-dev.js",
     "codegen": "tsx codegen/index.ts",
     "encrypt-secret": "tsx scripts/encrypt-secret.js",
