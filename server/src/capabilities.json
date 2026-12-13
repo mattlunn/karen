@@ -606,12 +606,6 @@
       "isWriteable": false,
       "type": "number",
       "eventName": "oven_temperature"
-    },
-    {
-      "name": "IsRemoteStartAllowed",
-      "isWriteable": false,
-      "type": "boolean",
-      "eventName": "oven_remote_start_allowed"
     }
   ]
 }]

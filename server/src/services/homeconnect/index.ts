@@ -19,7 +19,6 @@ const SALT_NEARLY_EMPTY = 'Dishcare.Dishwasher.Event.SaltNearlyEmpty';
 const RINSE_AID_NEARLY_EMPTY = 'Dishcare.Dishwasher.Event.RinseAidNearlyEmpty';
 const OPERATION_STATE = 'BSH.Common.Status.OperationState';
 const OVEN_ON_OPERATION_STATES = ['Run', 'Pause', 'ActionRequired', 'DelayedStart'].map((state) => `BSH.Common.EnumType.OperationState.${state}`);
-const REMOTE_START_ALLOWED = 'BSH.Common.Status.RemoteControlStartAllowed';
 const CURRENT_CAVITY_TEMPERATURE = 'Cooking.Oven.Status.CurrentCavityTemperature';
 const SETPOINT_TEMPERATURE = 'Cooking.Oven.Option.SetpointTemperature';
 const POWER_STATE = 'BSH.Common.Setting.PowerState';
@@ -91,10 +90,6 @@ async function applyOvenEvent(device: Device, event: ApplianceEvent): Promise<vo
   switch (event.key) {
     case OPERATION_STATE:
       await device.getOvenCapability().setIsOnState(OVEN_ON_OPERATION_STATES.includes(event.value as string));
-      break;
-
-    case REMOTE_START_ALLOWED:
-      await device.getOvenCapability().setIsRemoteStartAllowedState(event.value as boolean);
       break;
 
     case CURRENT_CAVITY_TEMPERATURE:

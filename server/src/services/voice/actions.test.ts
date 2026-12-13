@@ -11,7 +11,6 @@ interface FakeState {
   brightness?: number;
   volume?: number | null;
   ovenIsOn?: boolean;
-  isRemoteStartAllowed?: boolean;
 }
 
 const rooms = [{ id: 1, name: 'Kitchen' }, { id: 2, name: 'Bedroom' }, { id: 3, name: 'Hall' }];
@@ -26,7 +25,6 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
   const sw = { setIsOn: jest.fn().mockResolvedValue(undefined) };
   const oven = {
     getIsOn: jest.fn().mockResolvedValue(state.ovenIsOn ?? false),
-    getIsRemoteStartAllowed: jest.fn().mockResolvedValue(state.isRemoteStartAllowed ?? true),
     setIsOn: jest.fn().mockResolvedValue(undefined),
   };
   const mediaPlayer = {
@@ -146,15 +144,6 @@ describe('preheatOven', () => {
     inHouse(oven);
 
     expect(await preheatOven(await findDevices(satellite, 'OVEN', ['oven']))).toBe("The oven's already on.");
-    expect(oven.oven.setIsOn).not.toHaveBeenCalled();
-  });
-
-  it("says when the oven won't accept a remote start", async () => {
-    const oven = fake('Oven', 1, ['OVEN'], { isRemoteStartAllowed: false });
-
-    inHouse(oven);
-
-    expect(await preheatOven(await findDevices(satellite, 'OVEN', ['oven']))).toBe("Remote start isn't turned on at the oven.");
     expect(oven.oven.setIsOn).not.toHaveBeenCalled();
   });
 });

@@ -123,10 +123,6 @@ export async function preheatOven(ovens: FoundDevices): Promise<string> {
     return "The oven's already on.";
   }
 
-  if (!await capability.getIsRemoteStartAllowed()) {
-    return "Remote start isn't turned on at the oven.";
-  }
-
   await capability.setIsOn(true);
 
   return confirm(ovens, 'ovens', 'Preheating the oven.');
