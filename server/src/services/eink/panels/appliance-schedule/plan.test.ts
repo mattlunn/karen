@@ -1,156 +1,111 @@
 import { PriceSlot } from '../../../../helpers/prices';
-import { planAppliance, composeProfiles, ApplianceProfile, PlanApplianceOptions } from './plan';
+import { planAppliance, priceWindows, composeProfiles, ApplianceProfile, PriceWindow } from './plan';
 
 const T0 = new Date('2026-01-01T00:00:00Z');
+const BASELINE = 20;
 
 function at(hours: number): Date {
   return new Date(T0.getTime() + hours * 60 * 60 * 1000);
 }
 
-// Half-hour slots spanning `[fromHour, toHour)` all at `pence`.
-function run(fromHour: number, toHour: number, pence: number): PriceSlot[] {
+// Two days of a three-rate tariff against a baseline of 20: 10 is cheap, 30 is peak.
+function threeRateSlots(overrides: Record<number, number> = {}): PriceSlot[] {
   const slots: PriceSlot[] = [];
 
-  for (let h = fromHour; h < toHour; h += 0.5) {
-    slots.push({ start: at(h), end: at(h + 0.5), pence, isEstimated: false });
+  for (let h = 0; h < 48; h += 0.5) {
+    const hourOfDay = h % 24;
+    const pence = (hourOfDay >= 4 && hourOfDay < 7) || (hourOfDay >= 13 && hourOfDay < 16) || hourOfDay >= 22
+      ? 10
+      : hourOfDay >= 16 && hourOfDay < 19 ? 30 : 20;
+
+    slots.push({ start: at(h), end: at(h + 0.5), pence: overrides[h] ?? pence, isEstimated: false });
   }
 
   return slots;
 }
 
-const oneSlotProfile: ApplianceProfile = {
-  id: 'test', label: 'Test', fullElapsedDuration: 30, dialCycleMinutes: 30, powerProfileKwh: [1], delayMinHours: 3, delayMaxHours: 12,
-};
-
-function plan(slots: PriceSlot[], overrides: Partial<PlanApplianceOptions> = {}) {
-  return planAppliance({
-    slots, now: at(0), profile: oneSlotProfile, baselinePencePerKwh: 10, negligibleSavingPence: 0, ...overrides,
-  });
+function summarise(windows: PriceWindow[]) {
+  return windows.map(w => [w.band, (w.start.getTime() - T0.getTime()) / 3_600_000, (w.end.getTime() - T0.getTime()) / 3_600_000]);
 }
 
-describe('planAppliance - cost now', () => {
-  it('weights each slot in the cycle by its own power-profile entry', () => {
-    const profile: ApplianceProfile = { id: 't', label: 'T', fullElapsedDuration: 60, dialCycleMinutes: 60, powerProfileKwh: [2, 1], delayMinHours: 3, delayMaxHours: 12 };
-    const slots = [{ start: at(0), end: at(0.5), pence: 5, isEstimated: false }, { start: at(0.5), end: at(1), pence: 3, isEstimated: false }];
+function plan(profile: ApplianceProfile, nowHours: number, slots = threeRateSlots()) {
+  const now = at(nowHours);
 
-    expect(plan(slots, { profile })!.now.costPence).toBe(2 * 5 + 1 * 3);
+  return planAppliance({ slots, windows: priceWindows(slots, now, 12, BASELINE), now, profile, baselinePencePerKwh: BASELINE });
+}
+
+function profileOf(powerProfileKwh: number[]): ApplianceProfile {
+  const minutes = powerProfileKwh.length * 30;
+
+  return { id: 't', label: 'T', fullElapsedDuration: minutes, dialCycleMinutes: minutes, powerProfileKwh, delayMinHours: 3, delayMaxHours: 12 };
+}
+
+describe('priceWindows', () => {
+  it('groups contiguous slots by band, starting the first at now', () => {
+    expect(summarise(priceWindows(threeRateSlots(), at(9), 12, BASELINE))).toEqual([
+      ['standard', 9, 13],
+      ['cheap', 13, 16],
+      ['peak', 16, 19],
+      ['standard', 19, 21],
+    ]);
   });
 
-  it('returns null when the cycle cannot even be costed starting immediately', () => {
-    const profile: ApplianceProfile = {
-      id: 'washer', label: 'Washer', fullElapsedDuration: 130, dialCycleMinutes: 130, powerProfileKwh: [0.45, 0.2, 0.1, 0.1, 0.05], delayMinHours: 3, delayMaxHours: 12,
-    };
-
-    expect(plan(run(0, 1, 10), { profile })).toBeNull();
-  });
-});
-
-describe('planAppliance - buckets', () => {
-  it('splits [delayMinHours, delayMaxHours] into 3 equal, chronological buckets', () => {
-    const { buckets } = plan(run(0, 24, 10))!;
-
-    expect(buckets.map(b => [b.from, b.to])).toEqual([[3, 6], [6, 9], [9, 12]]);
-  });
-
-  it('picks the cheapest whole hour within each bucket, not the cheapest overall', () => {
-    // Prices fall monotonically, so each bucket's own cheapest hour is
-    // progressively later - a spread, not all three at one end.
-    const slots = run(0, 24, 10).map(s => ({ ...s, pence: 12 - (s.start.getTime() - at(3).getTime()) / 3_600_000 }));
-    const { buckets } = plan(slots)!;
-
-    expect(buckets.map(b => b.option?.dialHours)).toEqual([5, 8, 12]);
-  });
-
-  it('renders a bucket as empty (not a guess) when nothing in its range is feasible', () => {
-    // Forecast only reaches hour 7 - the last bucket (9-12h) has nothing to cost.
-    const { buckets } = plan(run(0, 7, 10))!;
-
-    expect(buckets[2].option).toBeNull();
-    expect(buckets[0].option).not.toBeNull();
-  });
-
-  it('sets best to the cheapest genuine saving across now and all buckets', () => {
-    const cheapStarts = new Set([4.5, 7.5].map(h => at(h).getTime()));
-    const slots = run(0, 24, 10).map(s => (cheapStarts.has(s.start.getTime()) ? { ...s, pence: 1 } : s));
-    const { best } = plan(slots)!;
-
-    expect(best).toEqual({ dialHours: 5, costPence: 1, pctVsBaseline: -90, isWithinNormalBand: false, isEstimated: false });
-  });
-
-  it('sets best to null when neither now nor any bucket is a genuine saving', () => {
-    const profile: ApplianceProfile = { ...oneSlotProfile, delayMinHours: 20, delayMaxHours: 24 };
-
-    // costNow (5) exactly matches the baseline - a wash, not a saving - and nothing at 20-24h is even costable.
-    expect(plan(run(0, 10, 5), { profile, baselinePencePerKwh: 5 })!.best).toBeNull();
-  });
-
-  it('picks now as best when it is the cheapest, genuine saving - nothing in a bucket needs to beat it', () => {
-    const slots = [{ start: at(0), end: at(0.5), pence: 1, isEstimated: false }, ...run(0.5, 24, 10)];
-    const result = plan(slots, { baselinePencePerKwh: 10 })!;
-
-    expect(result.best).toBe(result.now);
-  });
-
-  it('computes each option\'s pct vs baseline', () => {
-    // A 3h delay (the earliest allowed) starts at 2.5h (3h minus the 30-minute cycle).
-    const slots = [...run(0, 2.5, 20), ...run(2.5, 3, 5), ...run(3, 24, 20)];
-    const { buckets } = plan(slots, { baselinePencePerKwh: 20 })!;
-    const threeHour = buckets[0].option!;
-
-    expect(threeHour.dialHours).toBe(3);
-    expect(threeHour.costPence).toBe(5);
-    expect(threeHour.pctVsBaseline).toBe(-75); // (5 - 20) / 20 * 100
-  });
-
-  it('keeps the sign meaningful when the baseline itself is negative', () => {
-    // baselineCostPence (-2) is a payout. A cheaper option (-5) must read
-    // negative (a bigger saving), a pricier one positive - dividing by the
-    // signed baseline would flip both the wrong way round.
-    const slots = [...run(0, 3.5, -2), ...run(3.5, 4, -5), ...run(4, 4.5, 10), ...run(4.5, 24, -2)];
-    const { buckets } = plan(slots, { baselinePencePerKwh: -2 })!;
-
-    expect(buckets[0].option).toEqual({ dialHours: 4, costPence: -5, pctVsBaseline: -150, isWithinNormalBand: false, isEstimated: false });
-    expect(buckets[0].option!.pctVsBaseline).toBeLessThan(0);
-  });
-
-  it('flags an option as within the normal band once it is within negligibleSavingPence of baseline, however large the percentage looks', () => {
-    // baselineCostPence (1) is tiny, so half a pence of difference produces a
-    // 50% pctVsBaseline - isWithinNormalBand is what "Normal" actually keys
-    // off, independent of that percentage.
-    const profile: ApplianceProfile = { ...oneSlotProfile, delayMinHours: 1 };
-    const slots = [...run(0, 0.5, 1), ...run(0.5, 1, 0.5), ...run(1, 24, 1)];
-    const { buckets } = plan(slots, { profile, baselinePencePerKwh: 1, negligibleSavingPence: 10 })!;
-    const oneHour = buckets[0].option!;
-
-    expect(oneHour.dialHours).toBe(1);
-    expect(oneHour.pctVsBaseline).toBe(-50); // (0.5 - 1) / 1 * 100
-    expect(oneHour.isWithinNormalBand).toBe(true);
-  });
-
-  it('does not flag an option as within the normal band once the pence floor is cleared', () => {
-    const slots = [...run(0, 2.5, 20), ...run(2.5, 3, 5), ...run(3, 24, 20)];
-    const { buckets } = plan(slots, { baselinePencePerKwh: 20, negligibleSavingPence: 10 })!;
-
-    expect(buckets[0].option!.pctVsBaseline).toBe(-75);
-    expect(buckets[0].option!.isWithinNormalBand).toBe(false);
+  it('keeps a cheap window that straddles the end of the view whole', () => {
+    expect(summarise(priceWindows(threeRateSlots(), at(11.25), 12, BASELINE)).at(-1)).toEqual(['cheap', 22, 24]);
   });
 });
 
-describe('planAppliance - estimated slots', () => {
-  it('flags an option as estimated when any slot in its window is backfilled', () => {
-    // Cheapest in bucket 2 is dial=9 (all slots tie on price, earliest wins),
-    // whose 30-minute window is the single slot starting at 8.5h.
-    const slots = run(0, 24, 10).map(s => (s.start.getTime() >= at(8.5).getTime() ? { ...s, isEstimated: true } : s));
-    const { buckets } = plan(slots)!;
+describe('planAppliance', () => {
+  const dryer = profileOf([2, 1]);
 
-    expect(buckets[0].option!.isEstimated).toBe(false); // dial=3's window (2.5h) is entirely real
-    expect(buckets[2].option!.isEstimated).toBe(true);
+  it('returns null when the cycle cannot even be costed starting now', () => {
+    expect(planAppliance({ slots: [], windows: [], now: at(0), profile: dryer, baselinePencePerKwh: BASELINE })).toBeNull();
   });
 
-  it('does not flag an option as estimated when its window is entirely real', () => {
-    const { buckets } = plan(run(0, 24, 10))!;
+  it('compares starting now against the baseline', () => {
+    expect(plan(dryer, 13)!.nowPctVsBaseline).toBe(-50);
+    expect(plan(dryer, 16)!.nowPctVsBaseline).toBe(50);
+  });
 
-    expect(buckets.every(b => b.option!.isEstimated === false)).toBe(true);
+  it('recommends every dial setting that runs entirely in a cheap window', () => {
+    const { cheap } = plan(dryer, 10)!;
+
+    expect(cheap).toHaveLength(1);
+    expect(cheap[0].equallyCheapOptions.map(o => o.dialHours)).toEqual([4, 5, 6]);
+    expect(cheap[0].pctVsBaseline).toBe(-50);
+  });
+
+  it('counts an option within a penny of the window\'s cheapest as equally cheap', () => {
+    const slot = profileOf([1]);
+
+    expect(plan(slot, 0, threeRateSlots({ 3.5: 9 }))!.cheap[0].equallyCheapOptions.map(o => o.dialHours)).toEqual([4, 5, 6, 7]);
+    expect(plan(slot, 0, threeRateSlots({ 3.5: 9, 4.5: 11, 5.5: 11, 6.5: 11 }))!.cheap[0].equallyCheapOptions.map(o => o.dialHours)).toEqual([4]);
+  });
+
+  it('lists the dial settings whose run would draw power during a peak window', () => {
+    expect(plan(dryer, 10)!.peak.map(p => p.avoidDialHours)).toEqual([[7, 8, 9]]);
+  });
+
+  it('never tells you to avoid a setting it also recommends', () => {
+    const { cheap, peak } = plan(profileOf([2, 0.01, 0.01]), 10)!;
+
+    expect(cheap[0].equallyCheapOptions.map(o => o.dialHours)).toContain(7);
+    expect(peak[0].avoidDialHours).not.toContain(7);
+  });
+
+  it('places a composed run by its heaviest leg, not by when the dial finishes', () => {
+    const washer = profileOf([1, 1]);
+    const composed = composeProfiles('wash_then_dry', 'Wash → dry', [washer, profileOf([2, 1])], 0);
+
+    expect(plan(composed, 0)!.cheap[0].equallyCheapOptions.map(o => o.dialHours)).toEqual([5, 6]);
+  });
+
+  it('drops options that would finish after the end of the view', () => {
+    const composed = composeProfiles('wash_then_dry', 'Wash → dry', [profileOf([1, 1]), profileOf([2, 1])], 0);
+    const { peak } = plan(composed, 5)!;
+
+    expect(peak[0].avoidDialHours).toContain(11);
+    expect(peak[0].avoidDialHours).not.toContain(12);
   });
 });
 
@@ -182,49 +137,5 @@ describe('composeProfiles', () => {
 
     expect(composed.powerProfileKwh).toEqual([...washer.powerProfileKwh, 0, ...dryer.powerProfileKwh]);
     expect(composed.fullElapsedDuration).toBe(440);
-  });
-});
-
-describe('composeProfiles - buckets are keyed by when the whole run finishes, not by the dial value', () => {
-  // A 2h dial leg (the washer) followed by a 2h downstream leg (the dryer) -
-  // uniform weights, so cost depends only on whether a window includes the
-  // one cheap slot below, isolating which starts get explored from pricing.
-  const washer: ApplianceProfile = {
-    id: 'washer', label: 'Washer', fullElapsedDuration: 120, dialCycleMinutes: 120, powerProfileKwh: [1, 1, 1, 1], delayMinHours: 3, delayMaxHours: 9,
-  };
-  const dryer: ApplianceProfile = {
-    id: 'dryer', label: 'Dryer', fullElapsedDuration: 120, dialCycleMinutes: 120, powerProfileKwh: [1, 1, 1, 1], delayMinHours: 3, delayMaxHours: 9,
-  };
-  const composed = composeProfiles('wash_then_dry', 'Wash → dry', [washer, dryer], 0);
-
-  it('excludes a dial setting whose downstream leg would finish after delayMaxHours, even though the dial itself is in range', () => {
-    // 8h/9h are valid washer dial settings, but the dryer's 2h afterward
-    // finishes at 10h/11h - past the 9h promised. Neither should appear.
-    const { buckets } = planAppliance({ slots: run(0, 24, 10), now: at(0), profile: composed, baselinePencePerKwh: 10, negligibleSavingPence: 0 })!;
-    const dialHoursShown = buckets.flatMap(b => (b.option ? [b.option.dialHours] : []));
-
-    expect(dialHoursShown).not.toContain(8);
-    expect(dialHoursShown).not.toContain(9);
-  });
-
-  it('leaves the earliest bucket empty when even the minimum dial setting finishes too late for it', () => {
-    // Minimum completion is delayMinHours (3) + the dryer's 2h = 5h, so
-    // nothing can complete within the first bucket's 3-5h window.
-    const { buckets } = planAppliance({ slots: run(0, 24, 10), now: at(0), profile: composed, baselinePencePerKwh: 10, negligibleSavingPence: 0 })!;
-
-    expect(buckets[0].to).toBe(5);
-    expect(buckets[0].option).toBeNull();
-  });
-
-  it('picks the cheapest dial setting whose whole run still finishes within the bucket, leaving room for the downstream leg', () => {
-    // Only reachable by dialing 7h (start = now + 7h - 2h = now + 5h, a
-    // window ending at now + 9h) - 5h/6h, the bucket's other candidates,
-    // can't reach this slot.
-    const slots = run(0, 24, 10).map(s => (s.start.getTime() === at(8.5).getTime() ? { ...s, pence: 0 } : s));
-    const { buckets } = planAppliance({ slots, now: at(0), profile: composed, baselinePencePerKwh: 10, negligibleSavingPence: 0 })!;
-
-    expect(buckets[2]).toEqual({
-      from: 7, to: 9, option: { dialHours: 7, costPence: 70, pctVsBaseline: -12, isWithinNormalBand: false, isEstimated: false },
-    });
   });
 });
