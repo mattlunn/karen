@@ -25,7 +25,8 @@ async function storeVariables(device: Device, variables: Record<string, string>)
   }
 
   if (runtimeSeconds !== null) {
-    await ups.setRuntimeRemainingMinutesState(Math.floor(runtimeSeconds / 60));
+    // The UPS's estimate wanders by several minutes from one poll to the next.
+    await ups.setRuntimeRemainingMinutesState(Math.round(runtimeSeconds / 60 / 5) * 5);
   }
 
   // Last, so that the ups automation's on-battery notification reads this poll's runtime.
