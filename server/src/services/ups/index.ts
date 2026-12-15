@@ -4,7 +4,7 @@ import logger from '../../logger';
 import nowAndSetCron from '../../helpers/now-and-set-cron';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 import { listVariables } from './nut-client';
-import { toNumberOrNull } from './variables';
+import { toNumberOrNull, smoothRuntimeMinutes } from './variables';
 
 const PROVIDER_ID = 'ups';
 
@@ -25,8 +25,9 @@ async function storeVariables(device: Device, variables: Record<string, string>)
   }
 
   if (runtimeSeconds !== null) {
-    // The UPS's estimate wanders by several minutes from one poll to the next.
-    await ups.setRuntimeRemainingMinutesState(Math.round(runtimeSeconds / 60 / 5) * 5);
+    const storedRuntime = await ups.getRuntimeRemainingMinutesEvent();
+
+    await ups.setRuntimeRemainingMinutesState(smoothRuntimeMinutes(storedRuntime?.value ?? null, Math.round(runtimeSeconds / 60)));
   }
 
   // Last, so that the ups automation's on-battery notification reads this poll's runtime.
