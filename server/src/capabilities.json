@@ -608,4 +608,27 @@
       "eventName": "oven_temperature"
     }
   ]
+}, {
+  "name": "UninterruptiblePowerSupply",
+  "properties": [
+    {
+      "name": "IsOnBattery",
+      "isWriteable": false,
+      "type": "boolean",
+      "eventName": "ups_on_battery"
+    },
+    {
+      "name": "RuntimeRemainingMinutes",
+      "isWriteable": false,
+      "type": "number",
+      "precision": 0,
+      "eventName": "ups_runtime_remaining_minutes"
+    },
+    {
+      "name": "NeedsBatteryReplacement",
+      "isWriteable": false,
+      "type": "boolean",
+      "eventName": "ups_needs_battery_replacement"
+    }
+  ]
 }]

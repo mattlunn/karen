@@ -43,6 +43,7 @@ require('./services/energy');
 require('./services/eink');
 require('./services/voice');
 require('./services/music-assistant');
+require('./services/ups');
 
 require('./automations');
 

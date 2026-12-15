@@ -119,6 +119,11 @@ export type CapabilityApiResponseBase = {
   type: 'CONNECTIVITY';
   isConnected: BooleanStateApiResponse;
 } | {
+  type: 'UNINTERRUPTIBLE_POWER_SUPPLY';
+  isOnBattery: BooleanStateApiResponse;
+  runtimeRemainingMinutes: NumericStateApiResponse;
+  needsBatteryReplacement: BooleanStateApiResponse;
+} | {
   type: 'ENERGY_MONITOR';
   currentPower: NumericStateApiResponse;
   dayEnergy: NumericStateApiResponse;
