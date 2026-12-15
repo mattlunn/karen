@@ -13,7 +13,7 @@ export default function ({ audience }: z.infer<typeof parameters>) {
   DeviceCapabilityEvents.onUninterruptiblePowerSupplyIsOnBatteryStart(createBackgroundTransaction('automations:ups:on-battery', async (event: BooleanEvent) => {
     const device = await event.getDevice();
     const runtime = await device.getUninterruptiblePowerSupplyCapability().getRuntimeRemainingMinutesEvent();
-    const runtimeSentence = runtime === null ? '' : ` Its battery can provide about ${formatDuration(runtime.value * 60)} at the current load.`;
+    const runtimeSentence = runtime === null ? '' : ` It can run for ${formatDuration(runtime.value * 60)} at the current load.`;
 
     await Log.notify({
       severity: 'warning',

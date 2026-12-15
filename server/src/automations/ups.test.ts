@@ -33,7 +33,7 @@ describe('ups', () => {
       severity: 'warning',
       audience: 'all',
       devices: [ups],
-      message: 'The power is out. The UPS has been running on battery since 17:05. Its battery can provide about 49 minutes at the current load.'
+      message: 'The power is out. The UPS has been running on battery since 17:05. It can run for 49 minutes at the current load.'
     }));
   });
 
