@@ -4,7 +4,7 @@ import logger from '../../logger';
 import nowAndSetCron from '../../helpers/now-and-set-cron';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 import { listVariables } from './nut-client';
-import { toNumberOrNull, getCurrentPowerWatts } from './variables';
+import { toNumberOrNull } from './variables';
 
 const PROVIDER_ID = 'ups';
 
@@ -17,7 +17,6 @@ async function storeVariables(device: Device, variables: Record<string, string>)
   const flags = (variables['ups.status'] ?? '').split(' ');
   const batteryPercentage = toNumberOrNull(variables['battery.charge']);
   const runtimeSeconds = toNumberOrNull(variables['battery.runtime']);
-  const currentPower = getCurrentPowerWatts(variables);
   const selfTestResult = variables['ups.test.result'];
 
   await ups.setNeedsBatteryReplacementState(flags.includes('RB'));
@@ -31,10 +30,6 @@ async function storeVariables(device: Device, variables: Record<string, string>)
     await ups.setRuntimeRemainingMinutesState(Math.floor(runtimeSeconds / 60));
   }
 
-  if (currentPower !== null) {
-    await device.getEnergyMonitorCapability().setCurrentPowerState(currentPower);
-  }
-
   if (selfTestResult !== undefined) {
     await ups.setSelfTestResultState(selfTestResult);
   }
@@ -45,7 +40,7 @@ async function storeVariables(device: Device, variables: Record<string, string>)
 
 Device.registerProvider('ups', {
   getCapabilities() {
-    return ['UNINTERRUPTIBLE_POWER_SUPPLY', 'BATTERY_LEVEL_INDICATOR', 'BATTERY_LOW_INDICATOR', 'ENERGY_MONITOR', 'CONNECTIVITY'];
+    return ['UNINTERRUPTIBLE_POWER_SUPPLY', 'BATTERY_LEVEL_INDICATOR', 'BATTERY_LOW_INDICATOR', 'CONNECTIVITY'];
   },
 
   async synchronize() {
