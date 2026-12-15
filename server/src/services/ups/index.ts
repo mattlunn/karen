@@ -19,7 +19,6 @@ async function storeVariables(device: Device, variables: Record<string, string>)
   const runtimeSeconds = toNumberOrNull(variables['battery.runtime']);
 
   await ups.setNeedsBatteryReplacementState(flags.includes('RB'));
-  await device.getBatteryLowIndicatorCapability().setIsBatteryLowState(flags.includes('LB'));
 
   if (batteryPercentage !== null) {
     await device.getBatteryLevelIndicatorCapability().setBatteryPercentageState(batteryPercentage);
@@ -35,7 +34,7 @@ async function storeVariables(device: Device, variables: Record<string, string>)
 
 Device.registerProvider('ups', {
   getCapabilities() {
-    return ['UNINTERRUPTIBLE_POWER_SUPPLY', 'BATTERY_LEVEL_INDICATOR', 'BATTERY_LOW_INDICATOR', 'CONNECTIVITY'];
+    return ['UNINTERRUPTIBLE_POWER_SUPPLY', 'BATTERY_LEVEL_INDICATOR', 'CONNECTIVITY'];
   },
 
   async synchronize() {
