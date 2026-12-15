@@ -629,12 +629,6 @@
       "isWriteable": false,
       "type": "boolean",
       "eventName": "ups_needs_battery_replacement"
-    },
-    {
-      "name": "SelfTestResult",
-      "isWriteable": false,
-      "type": "string",
-      "eventName": "ups_self_test_result"
     }
   ]
 }]

@@ -123,7 +123,6 @@ export type CapabilityApiResponseBase = {
   isOnBattery: BooleanStateApiResponse;
   runtimeRemainingMinutes: NumericStateApiResponse;
   needsBatteryReplacement: BooleanStateApiResponse;
-  selfTestResult: EnumStateApiResponse;
 } | {
   type: 'ENERGY_MONITOR';
   currentPower: NumericStateApiResponse;

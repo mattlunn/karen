@@ -49,7 +49,6 @@ import {
   faCarBattery,
   faPlugCircleBolt,
   faHourglassHalf,
-  faClipboardCheck,
 } from '@fortawesome/free-solid-svg-icons';
 import { useQueryClient, QueryClient } from '@tanstack/react-query';
 import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../../api/types';
@@ -1141,11 +1140,6 @@ export const registry: CapabilityUIRegistry = {
         title: 'Battery Health',
         value: (e) => e.value ? 'REPLACE' : 'OK',
         isIssue: (e) => e.value,
-      }),
-      createCapability(cap.selfTestResult, {
-        icon: faClipboardCheck,
-        title: 'Self Test',
-        value: (e) => e.value,
       }),
     ],
     getGraphSections: () => [

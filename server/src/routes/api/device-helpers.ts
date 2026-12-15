@@ -376,7 +376,6 @@ export async function getCapabilityData(device: Device, capability: string, inst
         isOnBattery: mapBooleanState(ups.getIsOnBatteryEvent(), device),
         runtimeRemainingMinutes: mapNumericState(ups.getRuntimeRemainingMinutesEvent(), device),
         needsBatteryReplacement: mapBooleanState(ups.getNeedsBatteryReplacementEvent(), device),
-        selfTestResult: mapStringState(ups.getSelfTestResultEvent(), device),
       });
     }
 
