@@ -92,6 +92,7 @@ export interface AppConfig {
     ups_name: string;
     poll_cron: string;
     connect_timeout_milliseconds: number;
+    runtime_change_threshold_percentage: number;
   };
   tuya: {
     devices: {

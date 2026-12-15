@@ -27,7 +27,7 @@ async function storeVariables(device: Device, variables: Record<string, string>)
   if (runtimeSeconds !== null) {
     const storedRuntime = await ups.getRuntimeRemainingMinutesEvent();
 
-    await ups.setRuntimeRemainingMinutesState(smoothRuntimeMinutes(storedRuntime?.value ?? null, Math.round(runtimeSeconds / 60)));
+    await ups.setRuntimeRemainingMinutesState(smoothRuntimeMinutes(storedRuntime?.value ?? null, Math.round(runtimeSeconds / 60), config.ups.runtime_change_threshold_percentage));
   }
 
   // Last, so that the ups automation's on-battery notification reads this poll's runtime.

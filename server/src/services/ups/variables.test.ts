@@ -22,7 +22,7 @@ describe('smoothRuntimeMinutes', () => {
     [10, 9, 10],
     [10, 8, 8],
     [0, 3, 3]
-  ])('with %p stored and %p reported, stores %p', (stored, reported, expected) => {
-    expect(smoothRuntimeMinutes(stored, reported)).toBe(expected);
+  ])('with %p stored and %p reported, and a 15%% threshold, stores %p', (stored, reported, expected) => {
+    expect(smoothRuntimeMinutes(stored, reported, 15)).toBe(expected);
   });
 });
