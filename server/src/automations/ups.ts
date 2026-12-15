@@ -13,13 +13,13 @@ export default function ({ audience }: z.infer<typeof parameters>) {
   DeviceCapabilityEvents.onUninterruptiblePowerSupplyIsOnBatteryStart(createBackgroundTransaction('automations:ups:on-battery', async (event: BooleanEvent) => {
     const device = await event.getDevice();
     const runtime = await device.getUninterruptiblePowerSupplyCapability().getRuntimeRemainingMinutesEvent();
-    const runtimeSentence = runtime === null ? '' : ` It can run for ${formatDuration(runtime.value * 60)} at the current load.`;
+    const runtimeSentence = runtime === null ? '' : ` The UPS can provide power for ${formatDuration(runtime.value * 60)} at the current load.`;
 
     await Log.notify({
       severity: 'warning',
       audience,
       devices: [device],
-      message: `The power is out. The UPS has been running on battery since ${dayjs(event.start).format('HH:mm')}.${runtimeSentence}`
+      message: `The power has been out since ${dayjs(event.start).format('HH:mm')}.${runtimeSentence}`
     });
   }));
 

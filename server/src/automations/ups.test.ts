@@ -33,7 +33,7 @@ describe('ups', () => {
       severity: 'warning',
       audience: 'all',
       devices: [ups],
-      message: 'The power is out. The UPS has been running on battery since 17:05. It can run for 49 minutes at the current load.'
+      message: 'The power has been out since 17:05. The UPS can provide power for 49 minutes at the current load.'
     }));
   });
 
@@ -42,7 +42,7 @@ describe('ups', () => {
     await mockHandlers.onBattery({ start: new Date(2026, 11, 13, 17, 5), getDevice: async () => ups });
 
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
-      message: 'The power is out. The UPS has been running on battery since 17:05.'
+      message: 'The power has been out since 17:05.'
     }));
   });
 
