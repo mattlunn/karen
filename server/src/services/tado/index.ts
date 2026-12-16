@@ -252,7 +252,7 @@ nowAndSetCron(createBackgroundTransaction('tado:sync', async () => {
     const zoneDevices = zones.find(z => String(z.id) === device.providerId)?.devices ?? [];
     // A valve whose battery is too flat to drive its motor stays stuck calibrating, while still reporting temperature and staying ONLINE.
     const hasUncalibratedValve = zoneDevices.some(d => d.mountingState && d.mountingState.value !== 'CALIBRATED');
-    const isPassive = config.tado.passive_zone_ids.includes(Number(device.providerId));
+    const isPassive = (await thermostatCapability.getDevices()).some(({ name }) => config.tado.passive_zone_names.includes(name));
 
     await Promise.all([
       device.getCapabilityInstance('BATTERY_LOW_INDICATOR').setIsBatteryLowState(zoneDevices.some(d => d.batteryState === 'LOW')),

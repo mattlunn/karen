@@ -59,7 +59,7 @@ export interface AppConfig {
   tado: {
     home_id: number;
     sync_cron: string;
-    passive_zone_ids: number[];
+    passive_zone_names: string[];
   };
   shelly: {
     user: string;
