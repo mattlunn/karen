@@ -76,6 +76,7 @@ Log.belongsTo(User);
 Log.belongsToMany(Device, { through: 'log_devices', foreignKey: 'logId', otherKey: 'deviceId', timestamps: false });
 Device.belongsToMany(Log, { through: 'log_devices', foreignKey: 'deviceId', otherKey: 'logId', timestamps: false });
 
+// Every Device query loads its capability instances and their provider devices, so the capability instance accessors can be synchronous.
 Device.addScope('defaultScope', {
   include: [{
     model: CapabilityInstance,
