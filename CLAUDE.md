@@ -312,7 +312,7 @@ The colour resolution lives in one place — `getMetricIconColor` (`components/c
    - History over a window → `capability.getFooHistory({ since, until })`
    - `HistorySelector` requires both `since` and `until` — there is no all-time variant. Use `device.createdAt` as the lower bound when you genuinely want everything (e.g. a lifetime count).
 2. **API mapping**: in `routes/api/device-helpers.ts`, inside the relevant `case` of `getCapabilityData`, await the capability call(s) and shape the response. Run independent capability calls in `Promise.all`. Derived values (counts, filters, sums over a momentary-event history) are computed here, not in the registry.
-3. **API type**: add the new field(s) to the matching variant of `CapabilityApiResponse` in `api/types.ts`. This is the single source of truth for the wire format and is consumed by the registry.
+3. **API type**: add the new field(s) to the matching variant of `CapabilityInstanceApiResponse` in `api/types.ts`. This is the single source of truth for the wire format and is consumed by the registry.
 4. **Registry**: in `components/capabilities/registry.tsx`, read the new field(s) off `cap` inside `getCapabilityMetrics`. The function is **synchronous** — no fetching here, only formatting. Each `CapabilityMetric` needs either `since + lastReported` (for live state) or an optional `footer` (for derived/aggregate values that have no single timestamp).
 
 Two patterns for "today's X" / "this week's X" aggregates:

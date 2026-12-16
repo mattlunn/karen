@@ -49,7 +49,7 @@ import {
   faFireBurner,
 } from '@fortawesome/free-solid-svg-icons';
 import { useQueryClient, QueryClient } from '@tanstack/react-query';
-import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../../api/types';
+import type { CapabilityInstanceApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../../api/types';
 import ThermostatModal from '../modals/thermostat-modal';
 import ChargeScheduleModal from '../modals/charge-schedule-modal';
 import dayjs from '../../dayjs';
@@ -164,7 +164,7 @@ export const MetricDisplayProvider = MetricDisplayContext.Provider;
 // Interactive Controls
 // ============================================================================
 
-type TelevisionInstance = Extract<CapabilityApiResponse, { type: 'TELEVISION' }>;
+type TelevisionInstance = Extract<CapabilityInstanceApiResponse, { type: 'TELEVISION' }>;
 
 function NumberInputControl({ deviceId, initialValue, onSubmit }: {
   deviceId: number;

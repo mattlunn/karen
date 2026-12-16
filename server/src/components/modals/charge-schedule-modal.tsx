@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { Box, Button, Group, Slider, Text, Title } from '@mantine/core';
 import { useVehicleMutation } from '../../hooks/mutations/use-device-mutations';
 import { formatValueOrUnknown as v } from '../../helpers/format';
-import type { RestDeviceResponse, CapabilityApiResponse } from '../../api/types';
+import type { RestDeviceResponse, CapabilityInstanceApiResponse } from '../../api/types';
 import dayjs, { Dayjs } from '../../dayjs';
 import DateTimeSelect from '../date-time-select';
 
-type ElectricVehicleInstance = Extract<CapabilityApiResponse, { type: 'ELECTRIC_VEHICLE' }>;
+type ElectricVehicleInstance = Extract<CapabilityInstanceApiResponse, { type: 'ELECTRIC_VEHICLE' }>;
 
 interface ChargeScheduleModalProps {
   device: RestDeviceResponse;

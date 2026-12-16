@@ -97,7 +97,7 @@ function BrokenDevicesTable({ devices }: { devices: BrokenDeviceResponse[] }) {
   );
 }
 
-function UnplacedCapabilitiesTable({ capabilities }: { capabilities: UnplacedCapabilityInstanceApiResponse[] }) {
+function UnplacedCapabilityInstancesTable({ capabilityInstances }: { capabilityInstances: UnplacedCapabilityInstanceApiResponse[] }) {
   return (
     <Table striped highlightOnHover>
       <Table.Thead>
@@ -108,11 +108,11 @@ function UnplacedCapabilitiesTable({ capabilities }: { capabilities: UnplacedCap
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
-        {capabilities.map((capability) => (
-          <Table.Tr key={capability.capabilityInstanceId}>
-            <Table.Td>{[capability.type, capability.providerInstanceName ?? capability.providerInstanceId].filter(Boolean).join(' · ')}</Table.Td>
-            <Table.Td>{describeHardware(capability.providerDevice)}</Table.Td>
-            <Table.Td>{describeProviderId(capability.providerDevice)}</Table.Td>
+        {capabilityInstances.map((capabilityInstance) => (
+          <Table.Tr key={capabilityInstance.capabilityInstanceId}>
+            <Table.Td>{[capabilityInstance.type, capabilityInstance.providerInstanceName ?? capabilityInstance.providerInstanceId].filter(Boolean).join(' · ')}</Table.Td>
+            <Table.Td>{describeHardware(capabilityInstance.providerDevice)}</Table.Td>
+            <Table.Td>{describeProviderId(capabilityInstance.providerDevice)}</Table.Td>
           </Table.Tr>
         ))}
       </Table.Tbody>
@@ -192,9 +192,9 @@ export default function Devices() {
             mt="md"
             mb="md"
           >
-            {`${unplacedCapabilityInstances.length} capabilities aren't shown on any device`}
+            {`${unplacedCapabilityInstances.length} capability instances aren't shown on any device`}
           </Alert>
-          <UnplacedCapabilitiesTable capabilities={unplacedCapabilityInstances} />
+          <UnplacedCapabilityInstancesTable capabilityInstances={unplacedCapabilityInstances} />
         </>
       ) : null}
     </>

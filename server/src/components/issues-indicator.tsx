@@ -6,7 +6,7 @@ import type { RestDeviceResponse } from '../api/types';
 import { getIsConnected } from './capabilities/helpers';
 
 export function getIsBatteryLow(device: RestDeviceResponse): boolean {
-  const batteryLowCapability = device.capabilities.find(x => x.type === 'BATTERY_LOW_INDICATOR');
+  const batteryLowCapability = device.capabilityInstances.find(x => x.type === 'BATTERY_LOW_INDICATOR');
 
   if (batteryLowCapability) {
     return batteryLowCapability.isLow.value === true;

@@ -20,7 +20,7 @@ export function getCapabilityConfig<T extends CapabilityType>(
 export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[] {
   const capabilitiesWithMetrics: { priority: number; metrics: CapabilityMetric[] }[] = [];
 
-  for (const capability of device.capabilities) {
+  for (const capability of device.capabilityInstances) {
     if (capability.type === null) {
       continue;
     }
@@ -64,7 +64,7 @@ export function getDeviceIcon(device: RestDeviceResponse): IconDefinition {
 export function getDeviceGraphSections(device: RestDeviceResponse): GraphSectionConfig[] {
   const sections: GraphSectionConfig[] = [];
 
-  for (const capability of device.capabilities) {
+  for (const capability of device.capabilityInstances) {
     if (capability.type === null) {
       continue;
     }
@@ -161,7 +161,7 @@ export function getMetricButtonBackgroundColor(metric?: MetricColorInputs): stri
 }
 
 export function getIsConnected(device: RestDeviceResponse): boolean | null {
-  const connectivity = device.capabilities.filter((capability) => capability.type === 'CONNECTIVITY');
+  const connectivity = device.capabilityInstances.filter((capability) => capability.type === 'CONNECTIVITY');
 
   if (connectivity.some(({ isConnected }) => isConnected.value === true)) {
     return true;

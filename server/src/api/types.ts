@@ -15,7 +15,7 @@ export interface DhwPlannedRunApiResponse {
 // Device API response - current status values with timestamps.
 // State responses always carry an envelope (anchored to device.createdAt when
 // no observation has happened yet) but `value` is null until first observation.
-export type CapabilityApiResponseBase = {
+export type CapabilityInstanceApiResponseBase = {
   type: 'LIGHT';
   brightness: NumericStateApiResponse;
   isOn: BooleanStateApiResponse;
@@ -154,7 +154,7 @@ export type CapabilityInstanceMeta = {
 };
 
 // Intersecting distributes over the union, so narrowing on `type` still works.
-export type CapabilityApiResponse = CapabilityApiResponseBase & CapabilityInstanceMeta;
+export type CapabilityInstanceApiResponse = CapabilityInstanceApiResponseBase & CapabilityInstanceMeta;
 
 // Current-state envelopes (live device data). `value` is null until the
 // integration reports an observation; envelope timestamps are still present
@@ -381,7 +381,7 @@ export interface RestDeviceResponse {
   roomId: number | null;
   lastSeen: string;
   providerDevices: ProviderDeviceApiResponse[];
-  capabilities: CapabilityApiResponse[];
+  capabilityInstances: CapabilityInstanceApiResponse[];
 }
 
 export interface BrokenDeviceResponse {

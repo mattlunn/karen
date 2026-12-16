@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { QueryClient } from '@tanstack/react-query';
 import type {
-  CapabilityApiResponse,
+  CapabilityInstanceApiResponse,
   RestDeviceResponse,
   NumericStateApiResponse,
   BooleanStateApiResponse,
@@ -155,13 +155,13 @@ export type GraphSectionConfig = GraphSectionChrome & (
 /**
  * All valid capability types (excluding null).
  */
-export type CapabilityType = Exclude<CapabilityApiResponse['type'], null>;
+export type CapabilityType = Exclude<CapabilityInstanceApiResponse['type'], null>;
 
 /**
- * Extract a specific capability type from the CapabilityApiResponse union.
+ * Extract a specific capability type from the CapabilityInstanceApiResponse union.
  */
 export type ExtractCapability<T extends CapabilityType> =
-  CapabilityApiResponse & { type: T };
+  CapabilityInstanceApiResponse & { type: T };
 
 /**
  * UI configuration for a capability type.

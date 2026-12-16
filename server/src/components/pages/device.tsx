@@ -3,7 +3,7 @@ import { useDevice } from '../../hooks/queries/use-device';
 import { useParams } from 'react-router';
 import styles from './device.module.css';
 
-import type { CapabilityApiResponse } from '../../api/types';
+import type { CapabilityInstanceApiResponse } from '../../api/types';
 import { DateRangeProvider, DateRangeSelector } from '../date-range';
 import { GraphSection } from '../capability-graphs/graph-section';
 import { DeviceTimeline } from '../device-timeline';
@@ -27,7 +27,7 @@ export default function Device() {
   const lastSeen = dayjs(device.lastSeen);
   const metrics = getDeviceMetrics(device);
   const sections = getDeviceGraphSections(device);
-  const binCap = device.capabilities.find((c): c is Extract<CapabilityApiResponse, { type: 'BIN_COLLECTION' }> => c.type === 'BIN_COLLECTION');
+  const binCap = device.capabilityInstances.find((c): c is Extract<CapabilityInstanceApiResponse, { type: 'BIN_COLLECTION' }> => c.type === 'BIN_COLLECTION');
 
   return (
     <>

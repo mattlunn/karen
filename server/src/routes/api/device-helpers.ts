@@ -1,7 +1,7 @@
 import { Device, NumericEvent, BooleanEvent, StringEvent } from '../../models';
 import type { ProviderDevice } from '../../models';
 import { EnergyMonitorInstance, ElectricVehicleInstance, COMPUTED_EVENT_TYPES, AnyCapabilityInstance } from '../../models/capabilities';
-import { NumericStateApiResponse, BooleanStateApiResponse, EnumStateApiResponse, RestDeviceResponse, CapabilityApiResponse, CapabilityApiResponseBase, ProviderDeviceApiResponse } from '../../api/types';
+import { NumericStateApiResponse, BooleanStateApiResponse, EnumStateApiResponse, RestDeviceResponse, CapabilityInstanceApiResponse, CapabilityInstanceApiResponseBase, ProviderDeviceApiResponse } from '../../api/types';
 import dayjs from '../../dayjs';
 import { awaitPromises } from '../../helpers/promises';
 import { filterClampAndSortHistory } from '../../helpers/history';
@@ -120,7 +120,7 @@ export function mapStringState(eventPromise: Promise<StringEvent | null>, device
   });
 }
 
-export async function getCapabilityData(device: Device, capability: AnyCapabilityInstance): Promise<CapabilityApiResponseBase> {
+export async function getCapabilityData(device: Device, capability: AnyCapabilityInstance): Promise<CapabilityInstanceApiResponseBase> {
   switch (capability.type) {
     case 'CAMERA': {
       const now = new Date().toISOString();
@@ -439,7 +439,7 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
   }
 }
 
-export function getLastSeenFromCapabilities(capabilities: CapabilityApiResponse[], fallback: Date): string {
+export function getLastSeenFromCapabilities(capabilities: CapabilityInstanceApiResponse[], fallback: Date): string {
   let latestDate: string = fallback.toISOString();
 
   for (const capability of capabilities) {
@@ -490,6 +490,6 @@ export async function mapDeviceToResponse(device: Device): Promise<RestDeviceRes
     roomId: device.roomId,
     lastSeen: getLastSeenFromCapabilities(capabilityData, device.createdAt),
     providerDevices: device.getProviderDevices().map(mapProviderDeviceToResponse),
-    capabilities: capabilityData
+    capabilityInstances: capabilityData
   };
 }

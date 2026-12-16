@@ -36,7 +36,7 @@ function ThermostatTable() {
               {cap.isPassive.value && <Badge ml="xs" size="xs" variant="outline" color="gray">Passive</Badge>}
             </Table.Td>
             <Table.Td>{v(cap.targetTemperature.value, (temp) => `${temp}°`)}</Table.Td>
-            <Table.Td>{v(device.capabilities.find((c) => c.type === 'TEMPERATURE_SENSOR')?.currentTemperature.value ?? null, (temp) => `${temp}°`)}</Table.Td>
+            <Table.Td>{v(device.capabilityInstances.find((c) => c.type === 'TEMPERATURE_SENSOR')?.currentTemperature.value ?? null, (temp) => `${temp}°`)}</Table.Td>
             <Table.Td>{v(cap.power.value, (power) => `${power}%`)}</Table.Td>
           </Table.Tr>
         ))}

@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { Box, Button, Group, Slider, Text, Title } from '@mantine/core';
 import { useThermostatMutation } from '../../hooks/mutations/use-device-mutations';
 import { formatValueOrUnknown as v } from '../../helpers/format';
-import type { RestDeviceResponse, CapabilityApiResponse } from '../../api/types';
+import type { RestDeviceResponse, CapabilityInstanceApiResponse } from '../../api/types';
 
-type ThermostatInstance = Extract<CapabilityApiResponse, { type: 'THERMOSTAT' }>;
+type ThermostatInstance = Extract<CapabilityInstanceApiResponse, { type: 'THERMOSTAT' }>;
 
 interface ThermostatModalProps {
   device: RestDeviceResponse;
@@ -13,7 +13,7 @@ interface ThermostatModalProps {
 }
 
 export default function ThermostatModal({ device, capability, closeModal }: ThermostatModalProps) {
-  const temperatureSensor = device.capabilities.find((c) => c.type === 'TEMPERATURE_SENSOR');
+  const temperatureSensor = device.capabilityInstances.find((c) => c.type === 'TEMPERATURE_SENSOR');
   const [targetTemperature, setTargetTemperature] = useState<number>(capability.targetTemperature.value ?? 18);
   const { mutate: updateThermostat, isPending } = useThermostatMutation(device.id);
 

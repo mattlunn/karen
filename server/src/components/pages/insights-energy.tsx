@@ -117,8 +117,8 @@ function MeterDailyGraph() {
   const { data: devicesData } = useDevices();
 
   const meter = devicesData?.devices.find(device =>
-    device.capabilities.some(c => c.type === 'ENERGY_MONITOR') &&
-    device.capabilities.some(c => c.type === 'ENERGY_COST')
+    device.capabilityInstances.some(c => c.type === 'ENERGY_MONITOR') &&
+    device.capabilityInstances.some(c => c.type === 'ENERGY_COST')
   );
   const section = meter && getDeviceGraphSection(meter, 'energy-daily');
 
