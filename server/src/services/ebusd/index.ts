@@ -100,7 +100,8 @@ nowAndSetCron(createBackgroundTransaction('ebusd:poll', async () => {
     updateState(() => client.getDHWMaxChargeTime(), (v) => heatPumpCapability.setDHWMaxChargeTimeState(v)),
     updateState(() => client.getDetailedStatus(), (v) => heatPumpCapability.setDetailedStatusState(v)),
     updateState(() => client.getCompressorBlockMinutes(), (v) => heatPumpCapability.setCompressorBlockMinutesState(v)),
-    updateState(() => client.getCurrentError(), (v) => heatPumpCapability.setCurrentErrorState(v))
+    updateState(() => client.getControllerCurrentError(), (v) => heatPumpCapability.setControllerCurrentErrorState(v)),
+    updateState(() => client.getHeatPumpCurrentError(), (v) => heatPumpCapability.setHeatPumpCurrentErrorState(v))
   ]);
 
   const anySucceeded = results.some(r => r.status === 'fulfilled');
