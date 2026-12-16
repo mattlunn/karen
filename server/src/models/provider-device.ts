@@ -77,33 +77,6 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     return createCapabilityInstance(type, this, providerInstanceId, record);
   }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   findCapabilityInstanceRecord(type: CapabilityType, providerInstanceId: string | null): Promise<CapabilityInstance | null> {
     return CapabilityInstance.findOne({ where: { providerDeviceId: this.id, type, providerInstanceId } });
   }

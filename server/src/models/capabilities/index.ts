@@ -90,7 +90,6 @@ export function createCapabilityInstance<T extends CapabilityType>(type: T, prov
   return new capabilityInstanceClasses[type](providerDevice, providerInstanceId, record) as CapabilityInstanceOfType<T>;
 }
 
-
 export type DHWTargetReason = 'STANDARD' | 'PLUNGE' | 'LEGIONELLA';
 
 export interface DHWPlannedWindow {
