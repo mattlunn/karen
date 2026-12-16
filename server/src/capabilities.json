@@ -192,10 +192,16 @@
       "eventName": "compressor_block_minutes"
     },
     {
-      "name": "CurrentError",
+      "name": "ControllerCurrentError",
       "isWriteable": false,
       "type": "string",
       "eventName": "current_error"
+    },
+    {
+      "name": "HeatPumpCurrentError",
+      "isWriteable": false,
+      "type": "string",
+      "eventName": "heat_pump_current_error"
     }
   ]
 }, {

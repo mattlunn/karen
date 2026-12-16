@@ -150,8 +150,13 @@ export default class EbusClient {
   }
 
   // 5 dash-separated fault slots, e.g. "-;-;-;-;-" when nothing is active.
-  async getCurrentError(): Promise<string> {
+  async getControllerCurrentError(): Promise<string> {
     return this.#read({ value: 'currenterror', circuit: 'ctlv3' }, (v) => v);
+  }
+
+  // Same format. The heat pump's own faults (e.g. 824, building circuit pressure too low) never reach the controller's.
+  async getHeatPumpCurrentError(): Promise<string> {
+    return this.#read({ value: 'currenterror', circuit: 'hmu' }, (v) => v);
   }
 
   async getDHWIsOn(): Promise<boolean> {

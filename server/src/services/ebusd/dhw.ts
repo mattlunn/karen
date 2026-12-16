@@ -231,14 +231,15 @@ async function reconcile(): Promise<void> {
   // (not just on writes) so a run that silently falls short of its target
   // still leaves a trail to diagnose from.
   if (blockIsLive) {
-    const [cylinderTemp, detailedStatus, compressorBlockMinutes, currentError] = await Promise.all([
+    const [cylinderTemp, detailedStatus, compressorBlockMinutes, controllerError, heatPumpError] = await Promise.all([
       client.getHotWaterCylinderTemperature(),
       client.getDetailedStatus(),
       client.getCompressorBlockMinutes(),
-      client.getCurrentError(),
+      client.getControllerCurrentError(),
+      client.getHeatPumpCurrentError(),
     ]);
 
-    logger.info(`DHW: block live (${plan.reason} → ${plan.targetTemp}°C, ends ${plan.end.toISOString()}) - cylinder ${cylinderTemp}°C, controller target ${currentTargetTemp}°C, status "${detailedStatus}", compressor block ${compressorBlockMinutes}min, error "${currentError}"`);
+    logger.info(`DHW: block live (${plan.reason} → ${plan.targetTemp}°C, ends ${plan.end.toISOString()}) - cylinder ${cylinderTemp}°C, controller target ${currentTargetTemp}°C, status "${detailedStatus}", compressor block ${compressorBlockMinutes}min, controller error "${controllerError}", heat pump error "${heatPumpError}"`);
   }
 
   // Write the setpoint before enabling the circuit, so a raised-target block
