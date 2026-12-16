@@ -13,7 +13,7 @@ router.put<Record<string, never>, DeviceApiResponse | ApiErrorResponse, Applianc
     return;
   }
 
-  if (!device.getCapabilityTypes().includes('APPLIANCE')) {
+  if (!device.hasCapabilityType('APPLIANCE')) {
     res.status(400).json({ error: 'Device does not have appliance capability' });
     return;
   }

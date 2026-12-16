@@ -153,7 +153,7 @@ ProviderDevice.registerProvider('shelly', {
 
     for (const device of devices) {
       try {
-        if (!device.getCapabilityTypes().includes('MOTION_SENSOR_SENSITIVITY')) {
+        if (!device.hasCapabilityType('MOTION_SENSOR_SENSITIVITY')) {
           continue;
         }
 

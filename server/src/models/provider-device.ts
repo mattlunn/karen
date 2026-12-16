@@ -58,6 +58,10 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     return this.getProvider().getCapabilityTypes(this);
   }
 
+  hasCapabilityType(...types: CapabilityType[]): boolean {
+    return this.getCapabilityTypes().some((type) => types.includes(type));
+  }
+
   /**
    * Instance ids share one namespace across the provider device, so a provider
    * returning the same id for two capabilities is what links them (e.g. a
@@ -68,7 +72,7 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
   }
 
   declaresCapabilityInstance(type: CapabilityType, providerInstanceId: string | null): boolean {
-    return this.getCapabilityTypes().includes(type) && this.getProviderInstances(type).some((instance) => instance.providerInstanceId === providerInstanceId);
+    return this.hasCapabilityType(type) && this.getProviderInstances(type).some((instance) => instance.providerInstanceId === providerInstanceId);
   }
 
   getCapabilityInstance<T extends CapabilityType>(type: T, providerInstanceId: string | null = null): CapabilityInstanceOfType<T> {
@@ -170,7 +174,7 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
   static async findByCapabilityType(type: CapabilityType): Promise<ProviderDevice[]> {
     const providerDevices = await this.findAll({ include: [{ model: CapabilityInstance, as: 'capabilityInstances' }] });
 
-    return providerDevices.filter((providerDevice) => this.isProviderRegistered(providerDevice.provider) && providerDevice.getCapabilityTypes().includes(type));
+    return providerDevices.filter((providerDevice) => this.isProviderRegistered(providerDevice.provider) && providerDevice.hasCapabilityType(type));
   }
 
   static _providers = new Map<string, ProviderHandler>();

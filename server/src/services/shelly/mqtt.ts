@@ -92,8 +92,6 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
     return;
   }
 
-  const capabilities = device.getCapabilityTypes();
-
   if (subtopic === 'online') {
     await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(payload === 'true');
     return;
@@ -102,7 +100,7 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
   if (subtopic === 'light/0/status') {
     const data = JSON.parse(payload);
 
-    if (capabilities.includes('LIGHT')) {
+    if (device.hasCapabilityType('LIGHT')) {
       await device.getCapabilityInstance('LIGHT').setIsOnState(data.ison);
       await device.getCapabilityInstance('LIGHT').setBrightnessState(data.brightness);
     }
@@ -111,7 +109,7 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
   }
 
   if (subtopic === 'light/0/power') {
-    if (capabilities.includes('ENERGY_MONITOR')) {
+    if (device.hasCapabilityType('ENERGY_MONITOR')) {
       await device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(parseFloat(payload));
     }
 
@@ -121,14 +119,14 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
   if (subtopic === 'status/switch:0') {
     const data = JSON.parse(payload);
 
-    if (capabilities.includes('SWITCH')) {
+    if (device.hasCapabilityType('SWITCH')) {
       await device.getCapabilityInstance('SWITCH').setIsOnState(data.output);
-    } else if (capabilities.includes('LIGHT')) {
+    } else if (device.hasCapabilityType('LIGHT')) {
       await device.getCapabilityInstance('LIGHT').setIsOnState(data.output);
     }
 
     // Not every switch is metered, so apower is absent on some models.
-    if (capabilities.includes('ENERGY_MONITOR') && typeof data.apower === 'number') {
+    if (device.hasCapabilityType('ENERGY_MONITOR') && typeof data.apower === 'number') {
       await device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(data.apower);
     }
 
@@ -140,7 +138,7 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
     const data = JSON.parse(payload);
 
     // Status notifications carry only what changed, so act_power isn't always present.
-    if (capabilities.includes('ENERGY_MONITOR') && typeof data.act_power === 'number') {
+    if (device.hasCapabilityType('ENERGY_MONITOR') && typeof data.act_power === 'number') {
       // A clamp around an appliance circuit can't see export, so a negative reading is a
       // phase-error artefact of reactive standby current near the bottom of the clamp's range.
       await device.getCapabilityInstance('ENERGY_MONITOR', providerInstanceId).setCurrentPowerState(Math.max(0, data.act_power));
@@ -152,14 +150,14 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
   if (subtopic === 'status/pm1:0') {
     const data = JSON.parse(payload);
 
-    if (capabilities.includes('ENERGY_MONITOR') && typeof data.apower === 'number') {
+    if (device.hasCapabilityType('ENERGY_MONITOR') && typeof data.apower === 'number') {
       await device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(data.apower);
     }
 
     return;
   }
 
-  if (subtopic === 'status/input:0' && capabilities.includes('ALARM_SENSOR')) {
+  if (subtopic === 'status/input:0' && device.hasCapabilityType('ALARM_SENSOR')) {
     const data = JSON.parse(payload);
 
     await device.getCapabilityInstance('ALARM_SENSOR').setIsTriggeredState(data.state);
@@ -183,7 +181,7 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
     const zoneId = `zone${subtopic.slice('status/presencezone:'.length)}`;
     const data = JSON.parse(payload);
 
-    if (capabilities.includes('MOTION_SENSOR')) {
+    if (device.hasCapabilityType('MOTION_SENSOR')) {
       await device.getCapabilityInstance('MOTION_SENSOR', zoneId).setHasMotionState(data.value);
     }
 

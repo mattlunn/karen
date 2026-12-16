@@ -41,7 +41,7 @@ function monitoredLoadsFor(device: Device): MonitoredLoad[] {
 // smart meter; every other is an individually-metered load beneath it.
 async function splitMeterFromMonitored() {
   const devices = await Device.findByCapabilityType('ENERGY_MONITOR');
-  const meter = devices.find((device) => device.getCapabilityTypes().includes('ENERGY_COST')) ?? null;
+  const meter = devices.find((device) => device.hasCapabilityType('ENERGY_COST')) ?? null;
 
   return { meter, monitored: devices.filter((device) => device !== meter).flatMap(monitoredLoadsFor) };
 }
@@ -106,7 +106,7 @@ async function bucketByEntity(
   const named: Bucketed[] = [];
 
   monitored.forEach(({ device, label }, i) => {
-    if (device.getCapabilityTypes().includes('LIGHT')) {
+    if (device.hasCapabilityType('LIGHT')) {
       lights.push(buckets[i]);
     } else {
       named.push({ label, deviceId: device.id, byDay: buckets[i] });

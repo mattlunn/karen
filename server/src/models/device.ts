@@ -26,8 +26,8 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     ));
   }
 
-  getCapabilityTypes(): CapabilityType[] {
-    return [...new Set(this.#getLiveCapabilityInstances().map(({ type }) => type))];
+  hasCapabilityType(...types: CapabilityType[]): boolean {
+    return this.#getLiveCapabilityInstances().some(({ type }) => types.includes(type));
   }
 
   getCapabilityInstances(): AnyCapabilityInstance[];
@@ -97,7 +97,7 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
   static async findByCapabilityType(type: CapabilityType) {
     const allDevices = await this.findAll();
 
-    return allDevices.filter(x => x.getCapabilityTypes().includes(type));
+    return allDevices.filter(x => x.hasCapabilityType(type));
   }
 
   static async findShowingCapabilityInstance(capabilityInstanceId: number): Promise<Device[]> {

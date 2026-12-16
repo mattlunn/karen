@@ -75,7 +75,7 @@ export async function describeTemperature(sensors: FoundDevices): Promise<string
   }
 
   // A thermostat measures the room itself; other sensors can be in a corner of it, like an en-suite.
-  const sensor = sensors.devices.find((device) => device.getCapabilityTypes().includes('THERMOSTAT')) ?? sensors.devices[0];
+  const sensor = sensors.devices.find((device) => device.hasCapabilityType('THERMOSTAT')) ?? sensors.devices[0];
   const reading = await sensor.getCapabilityInstance('TEMPERATURE_SENSOR').getCurrentTemperatureEvent();
 
   if (reading === null) {
@@ -85,7 +85,7 @@ export async function describeTemperature(sensors: FoundDevices): Promise<string
   const room = sensor.roomId === null ? null : await Room.findByPk(sensor.roomId);
   const sentence = `It's ${Math.round(reading.value)} degrees ${inRoom(room?.name ?? sensor.name)}`;
 
-  if (!sensor.getCapabilityTypes().includes('THERMOSTAT')) {
+  if (!sensor.hasCapabilityType('THERMOSTAT')) {
     return `${sentence}.`;
   }
 

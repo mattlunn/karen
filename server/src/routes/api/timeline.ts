@@ -82,7 +82,7 @@ export default async function (req: Request, res: Response) {
     : null;
 
   const devices = (await Device.findAll()).filter((device) =>
-    deviceCapabilities === null || device.getCapabilityTypes().some((capability) => deviceCapabilities.includes(capability))
+    deviceCapabilities === null || device.hasCapabilityType(...deviceCapabilities)
   );
   const deviceIds = new Set(devices.map((device) => device.id));
 

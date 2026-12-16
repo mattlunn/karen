@@ -92,7 +92,7 @@ async function soundTheAlarm(alarmSpeaker: string, activation: AlarmActivation) 
 
 function isExcludedDevice(mode: ArmingMode, device: Device, excludedDevices: string[], nightExcludedDevices: string[]): boolean {
   // Camera motion detection fires on passers-by and wildlife; dedicated motion sensors cover indoors.
-  if (device.getCapabilityTypes().includes('CAMERA')) {
+  if (device.hasCapabilityType('CAMERA')) {
     return true;
   }
 

@@ -38,7 +38,7 @@ export default async function ({
     const device = await event.getDevice();
 
     // Cameras see people approaching, before they're inside to hear the greeting.
-    if (device.getCapabilityTypes().includes('CAMERA')) {
+    if (device.hasCapabilityType('CAMERA')) {
       return;
     }
 

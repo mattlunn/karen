@@ -24,7 +24,7 @@ export function watchApplianceRuns(): void {
   DeviceCapabilityEvents.onEnergyMonitorCurrentPowerChanged(createBackgroundTransaction('shelly:appliance-runs:power-changed', async (event: NumericEvent) => {
     const device = event.getCapabilityInstance().providerDevice;
 
-    if (device.provider !== 'shelly' || !device.getCapabilityTypes().includes('APPLIANCE')) {
+    if (device.provider !== 'shelly' || !device.hasCapabilityType('APPLIANCE')) {
       return;
     }
 

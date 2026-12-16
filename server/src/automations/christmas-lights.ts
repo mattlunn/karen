@@ -46,7 +46,7 @@ export default function ({ switchNames, morningStart, morningEnd, eveningStart, 
     const device = await event.getDevice();
 
     // Cameras see passers-by, so their motion doesn't mean anyone is up.
-    if (isWithinTime(morningStart, morningEnd, event.start) && !device.getCapabilityTypes().includes('CAMERA')) {
+    if (isWithinTime(morningStart, morningEnd, event.start) && !device.hasCapabilityType('CAMERA')) {
       await setDevicesOnStatus(true);
     }
   }));

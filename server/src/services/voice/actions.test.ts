@@ -43,7 +43,7 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
     sw,
     oven,
     mediaPlayer,
-    getCapabilityTypes: () => capabilities,
+    hasCapabilityType: (type: string) => capabilities.includes(type),
     getCapabilityInstance: (type: string) => ({
       TEMPERATURE_SENSOR: {
         getCurrentTemperatureEvent: jest.fn().mockResolvedValue(state.temperature === undefined ? null : { value: state.temperature }),
@@ -58,7 +58,7 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
 }
 
 function inHouse(...devices: ReturnType<typeof fake>[]): void {
-  jest.mocked(Device.findByCapabilityType).mockImplementation(async (capability) => devices.filter((device) => device.getCapabilityTypes().includes(capability)) as unknown as Device[]);
+  jest.mocked(Device.findByCapabilityType).mockImplementation(async (capability) => devices.filter((device) => device.hasCapabilityType(capability)) as unknown as Device[]);
 }
 
 beforeEach(() => {

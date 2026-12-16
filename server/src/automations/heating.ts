@@ -75,7 +75,7 @@ export default function ({ heatingSwitchName, temperatureDeltaSwitchOnThreshold 
     });
   }
 
-  DeviceCapabilityEvents.onTemperatureSensorCurrentTemperatureChanged((device) => device.getCapabilityTypes().includes('THERMOSTAT'), createBackgroundTransaction('automations:heating:thermostat-current-temperature-changed', async (event) => {
+  DeviceCapabilityEvents.onTemperatureSensorCurrentTemperatureChanged((device) => device.hasCapabilityType('THERMOSTAT'), createBackgroundTransaction('automations:heating:thermostat-current-temperature-changed', async (event) => {
     await evaluateTurnOn(await event.getDevice());
   }));
 

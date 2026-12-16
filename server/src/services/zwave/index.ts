@@ -209,7 +209,7 @@ const getClient = (function () {
             if (data.source === 'node' && (data.event === 'alive' || data.event === 'dead')) {
               const device = await ProviderDevice.findByProviderId('zwave', data.nodeId);
 
-              if (device !== null && device.getCapabilityTypes().includes('CONNECTIVITY')) {
+              if (device !== null && device.hasCapabilityType('CONNECTIVITY')) {
                 await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(data.event === 'alive');
               }
             }
@@ -455,7 +455,7 @@ ProviderDevice.registerProvider('zwave', {
 
             await knownDevice.saveWithDevice(node.name || `${deviceKey} (${deviceId})`);
 
-            if (knownDevice.getCapabilityTypes().includes('MOTION_SENSOR_SENSITIVITY')) {
+            if (knownDevice.hasCapabilityType('MOTION_SENSOR_SENSITIVITY')) {
               // Read every sync rather than only when unset: nothing pushes a
               // Configuration.1 report to us outside of our own writes (the
               // device doesn't send one unprompted), so re-checking the cached
@@ -489,7 +489,7 @@ nowAndSetCron(createBackgroundTransaction('zwave:connectivity', async () => {
   for (const node of await getNodes()) {
     const device = await ProviderDevice.findByProviderId('zwave', node.nodeId);
 
-    if (device === null || !device.getCapabilityTypes().includes('CONNECTIVITY')) {
+    if (device === null || !device.hasCapabilityType('CONNECTIVITY')) {
       continue;
     }
 
