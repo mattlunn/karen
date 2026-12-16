@@ -24,6 +24,14 @@ function toNumberWithin(min: number, max: number): (value: string) => number {
   };
 }
 
+function toFaultSlots(value: string): string {
+  if (!/^(-|\d+)(;(-|\d+)){4}$/.test(value)) {
+    throw new Error(`Expected 5 fault slots but got "${value}"`);
+  }
+
+  return value;
+}
+
 export default class EbusClient {
   #host: string;
   #port: number;
@@ -149,14 +157,14 @@ export default class EbusClient {
     return this.#read({ value: 'CompressorBlocktime', circuit: 'hmu' }, toNumberWithin(0, 120));
   }
 
-  // 5 dash-separated fault slots, e.g. "-;-;-;-;-" when nothing is active.
+  // 5 fault slots, e.g. "-;-;-;-;-" when nothing is active.
   async getControllerCurrentError(): Promise<string> {
-    return this.#read({ value: 'currenterror', circuit: 'ctlv3' }, (v) => v);
+    return this.#read({ value: 'currenterror', circuit: 'ctlv3' }, toFaultSlots);
   }
 
-  // Same format. The heat pump's own faults (e.g. 824, building circuit pressure too low) never reach the controller's.
+  // The heat pump's own faults (e.g. 824, building circuit pressure too low) never reach the controller's.
   async getHeatPumpCurrentError(): Promise<string> {
-    return this.#read({ value: 'currenterror', circuit: 'hmu' }, (v) => v);
+    return this.#read({ value: 'currenterror', circuit: 'hmu' }, toFaultSlots);
   }
 
   async getDHWIsOn(): Promise<boolean> {
