@@ -23,7 +23,7 @@ const reading = (start: Date, end: Date | null, value: number) => ({ start, end,
 
 type Readings = ReturnType<typeof reading>[];
 
-function thermostat(id: number, name: string, temperatures: Readings, targets: Readings) {
+function thermostat(id: number, name: string, temperatures: Readings, targets: Readings, isPassive = false) {
   const current = (readings: Readings) => readings.find(r => r.end === null)!.value;
 
   return {
@@ -33,33 +33,44 @@ function thermostat(id: number, name: string, temperatures: Readings, targets: R
       getCurrentTemperatureHistory: async () => temperatures,
       getTargetTemperatureHistory: async () => targets,
       getCurrentTemperature: async () => current(temperatures),
-      getTargetTemperature: async () => current(targets)
+      getTargetTemperature: async () => current(targets),
+      getIsPassive: async () => isPassive
     })
   };
 }
 
-describe('hasBeenBelowTargetThroughout', () => {
-  const { hasBeenBelowTargetThroughout } = require('./heating-below-target');
+describe('isNotWarmingTowardsTarget', () => {
+  const { isNotWarmingTowardsTarget } = require('./heating-below-target');
   const since = at(9);
+  const until = at(12);
+  const check = (temperatures: Readings, targets: Readings) => isNotWarmingTowardsTarget(temperatures, targets, since, until, 0.5, 0.2);
 
-  it('is true when the temperature has stayed more than the tolerance below target', () => {
-    expect(hasBeenBelowTargetThroughout([reading(at(8), at(10), 18.9), reading(at(10), null, 18.5)], [reading(at(7), null, 20)], since, 1)).toBe(true);
+  it('is true when the temperature has stayed below target without rising', () => {
+    expect(check([reading(at(8), at(10), 19.2), reading(at(10), null, 19.3)], [reading(at(7), null, 20)])).toBe(true);
+  });
+
+  it('is true when the temperature is falling', () => {
+    expect(check([reading(at(8), at(10), 19.4), reading(at(10), null, 18.6)], [reading(at(7), null, 20)])).toBe(true);
+  });
+
+  it('is false while the temperature is still rising towards target', () => {
+    expect(check([reading(at(8), at(10), 18.6), reading(at(10), null, 19.1)], [reading(at(7), null, 20)])).toBe(false);
   });
 
   it('is false when the temperature was within the tolerance at any point', () => {
-    expect(hasBeenBelowTargetThroughout([reading(at(8), at(10), 18.9), reading(at(10), at(10, 30), 19), reading(at(10, 30), null, 18.5)], [reading(at(7), null, 20)], since, 1)).toBe(false);
+    expect(check([reading(at(8), at(10), 19.3), reading(at(10), at(10, 30), 19.6), reading(at(10, 30), null, 19.2)], [reading(at(7), null, 20)])).toBe(false);
   });
 
   it('is false when the target was lower at any point', () => {
-    expect(hasBeenBelowTargetThroughout([reading(at(8), null, 18.5)], [reading(at(7), at(11), 19), reading(at(11), null, 20)], since, 1)).toBe(false);
+    expect(check([reading(at(8), null, 18.5)], [reading(at(7), at(11), 18.5), reading(at(11), null, 20)])).toBe(false);
   });
 
   it('is false without readings covering the whole window', () => {
-    expect(hasBeenBelowTargetThroughout([reading(at(10), null, 15)], [reading(at(7), null, 20)], since, 1)).toBe(false);
+    expect(check([reading(at(10), null, 15)], [reading(at(7), null, 20)])).toBe(false);
   });
 
   it('is false for a zone that is switched off', () => {
-    expect(hasBeenBelowTargetThroughout([reading(at(8), null, 12)], [reading(at(7), null, 0)], since, 1)).toBe(false);
+    expect(check([reading(at(8), null, 12)], [reading(at(7), null, 0)])).toBe(false);
   });
 });
 
@@ -68,7 +79,7 @@ describe('heating-below-target', () => {
     jest.useFakeTimers({ now: at(12) });
     mockNotify.mockClear();
     emptyStateDirectory(mockStateDirectory);
-    require('./heating-below-target').default({ checkCron: '*/10 * * * *', toleranceDegrees: 1, durationMinutes: 180, audience: 'admins' });
+    require('./heating-below-target').default({ checkCron: '*/10 * * * *', toleranceDegrees: 0.5, durationMinutes: 180, minimumRiseDegrees: 0.2, audience: 'admins' });
   });
 
   afterEach(() => {
@@ -78,9 +89,10 @@ describe('heating-below-target', () => {
   it('notifies once, listing every room below target', async () => {
     const cold = thermostat(1, 'Living Room Thermostat', [reading(at(8), null, 18.43)], [reading(at(7), null, 20)]);
     const colder = thermostat(2, 'Playroom Thermostat', [reading(at(8), null, 17.9)], [reading(at(7), null, 20.5)]);
-    const warm = thermostat(3, 'Office Thermostat', [reading(at(8), null, 19.5)], [reading(at(7), null, 20)]);
+    const warm = thermostat(3, 'Office Thermostat', [reading(at(8), null, 19.6)], [reading(at(7), null, 20)]);
+    const passive = thermostat(4, 'Landing Thermostat', [reading(at(8), null, 17)], [reading(at(7), null, 21)], true);
 
-    mockThermostats = [cold, colder, warm];
+    mockThermostats = [cold, colder, warm, passive];
     await mockCheck();
     await mockCheck();
 
@@ -89,7 +101,7 @@ describe('heating-below-target', () => {
       severity: 'warning',
       audience: 'admins',
       devices: [cold, colder],
-      message: 'Below target for over 3 hours: Living Room Thermostat at 18.4° (target 20°), Playroom Thermostat at 17.9° (target 20.5°).'
+      message: 'Not warming up towards target over the last 3 hours: Living Room Thermostat at 18.4° (target 20°), Playroom Thermostat at 17.9° (target 20.5°).'
     }));
   });
 
@@ -100,7 +112,7 @@ describe('heating-below-target', () => {
     await mockCheck();
 
     jest.setSystemTime(at(14));
-    temperatures[0] = reading(at(8), null, 19.1);
+    temperatures[0] = reading(at(8), null, 19.5);
     await mockCheck();
 
     expect(mockNotify).toHaveBeenLastCalledWith(expect.objectContaining({

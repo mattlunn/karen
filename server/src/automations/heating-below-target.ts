@@ -11,6 +11,7 @@ export const parameters = z.object({
   checkCron: z.string(),
   toleranceDegrees: z.number().nonnegative(),
   durationMinutes: z.number().positive(),
+  minimumRiseDegrees: z.number(),
   audience: z.enum(['all', 'admins'])
 });
 
@@ -21,7 +22,7 @@ function valueAt(readings: Reading[], time: Date): number | undefined {
 }
 
 // The readings only change at their start times, so checking each of those covers the whole window.
-export function hasBeenBelowTargetThroughout(temperatures: Reading[], targets: Reading[], since: Date, toleranceDegrees: number): boolean {
+function hasBeenBelowTargetThroughout(temperatures: Reading[], targets: Reading[], since: Date, toleranceDegrees: number): boolean {
   const changeTimes = [since, ...[...temperatures, ...targets].map(reading => reading.start).filter(start => start > since)];
 
   return changeTimes.every((time) => {
@@ -32,11 +33,16 @@ export function hasBeenBelowTargetThroughout(temperatures: Reading[], targets: R
   });
 }
 
+export function isNotWarmingTowardsTarget(temperatures: Reading[], targets: Reading[], since: Date, until: Date, toleranceDegrees: number, minimumRiseDegrees: number): boolean {
+  return hasBeenBelowTargetThroughout(temperatures, targets, since, toleranceDegrees)
+    && valueAt(temperatures, until)! - valueAt(temperatures, since)! < minimumRiseDegrees;
+}
+
 function belowSinceKey(device: Device): string {
   return `heating-below-target.below-since.${device.id}`;
 }
 
-export default function ({ checkCron, toleranceDegrees, durationMinutes, audience }: z.infer<typeof parameters>) {
+export default function ({ checkCron, toleranceDegrees, durationMinutes, minimumRiseDegrees, audience }: z.infer<typeof parameters>) {
   setCron(createBackgroundTransaction('automations:heating-below-target', async () => {
     const until = new Date();
     const since = dayjs(until).subtract(durationMinutes, 'minute').toDate();
@@ -48,12 +54,16 @@ export default function ({ checkCron, toleranceDegrees, durationMinutes, audienc
       const belowSince = state.get<string>(belowSinceKey(device));
 
       if (belowSince === undefined) {
+        if (await thermostat.getIsPassive()) {
+          continue;
+        }
+
         const [temperatures, targets] = await Promise.all([
           thermostat.getCurrentTemperatureHistory({ since, until }),
           thermostat.getTargetTemperatureHistory({ since, until })
         ]);
 
-        if (hasBeenBelowTargetThroughout(temperatures, targets, since, toleranceDegrees)) {
+        if (isNotWarmingTowardsTarget(temperatures, targets, since, until, toleranceDegrees, minimumRiseDegrees)) {
           state.set(belowSinceKey(device), since.toISOString());
           belowTarget.push({ device, description: `${device.name} at ${roundTo(valueAt(temperatures, until)!, 1)}° (target ${valueAt(targets, until)}°)` });
         }
@@ -72,7 +82,7 @@ export default function ({ checkCron, toleranceDegrees, durationMinutes, audienc
         severity: 'warning',
         audience,
         devices: belowTarget.map(({ device }) => device),
-        message: `Below target for over ${formatDuration(durationMinutes * 60)}: ${belowTarget.map(({ description }) => description).join(', ')}.`
+        message: `Not warming up towards target over the last ${formatDuration(durationMinutes * 60)}: ${belowTarget.map(({ description }) => description).join(', ')}.`
       });
     }
 
