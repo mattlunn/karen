@@ -160,12 +160,6 @@ export function getMetricButtonBackgroundColor(metric?: MetricColorInputs): stri
   return resolveSemanticColor(metric, ICON_BG_NEUTRAL);
 }
 
-export function getIsConnected(device: RestDeviceResponse): boolean | null {
-  const connectivity = device.capabilityInstances.filter((capability) => capability.type === 'CONNECTIVITY');
-
-  if (connectivity.some(({ isConnected }) => isConnected.value === true)) {
-    return true;
-  }
-
-  return connectivity.every(({ isConnected }) => isConnected.value === null) ? null : false;
+export function getHasConnectivityIssues(device: RestDeviceResponse): boolean {
+  return device.capabilityInstances.some((capabilityInstance) => capabilityInstance.type === 'CONNECTIVITY' && capabilityInstance.isConnected.value === false);
 }

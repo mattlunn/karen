@@ -9,7 +9,7 @@ import dayjs from '../../dayjs';
 import { humanDate } from '../../helpers/date';
 import IssuesIndicator from '../issues-indicator';
 import { getDeviceIcon } from '../capabilities';
-import { getIsConnected } from '../capabilities/helpers';
+import { getHasConnectivityIssues } from '../capabilities/helpers';
 import type { BrokenDeviceResponse, ProviderDeviceApiResponse, RestDeviceResponse, UnplacedCapabilityInstanceApiResponse } from '../../api/types';
 
 function formatLastSeen(lastSeen: string): string {
@@ -131,7 +131,7 @@ export default function Devices() {
   const { active, old } = data.devices
     .toSorted((a, b) => a.name.localeCompare(b.name))
     .reduce<{ active: RestDeviceResponse[]; old: RestDeviceResponse[] }>((acc, device) => {
-      acc[getIsConnected(device) !== false ? 'active' : 'old'].push(device);
+      acc[getHasConnectivityIssues(device) ? 'old' : 'active'].push(device);
 
       return acc;
     }, { active: [], old: [] });

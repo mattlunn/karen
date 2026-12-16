@@ -31,11 +31,11 @@ const alertTimer = durableTimer('device-offline-alert', async (deviceName: strin
   });
 });
 
-// A device reached through several integrations is only offline once all of them have lost it.
-async function isOffline(device: Device): Promise<boolean> {
-  const states = await Promise.all(device.getCapabilityInstances('CONNECTIVITY').map((connectivity) => connectivity.getIsConnected()));
+async function countLostConnections(deviceName: string): Promise<number> {
+  const device = await Device.findByNameOrError(deviceName);
+  const latest = await Promise.all(device.getCapabilityInstances('CONNECTIVITY').map((connectivity) => connectivity.getIsConnectedEvent()));
 
-  return !states.some(Boolean);
+  return latest.filter((event) => event !== null && event.hasEnded()).length;
 }
 
 export default function ({ devices }: z.infer<typeof parameters>) {
@@ -43,7 +43,8 @@ export default function ({ devices }: z.infer<typeof parameters>) {
     DeviceCapabilityEvents.onConnectivityIsConnectedEnd(
       device => device.name === deviceName,
       createBackgroundTransaction('automations:device-offline-alert:disconnected', async (event: BooleanEvent) => {
-        if (!await isOffline(await Device.findByNameOrError(deviceName))) {
+        // The timer started when the first connection was lost.
+        if (await countLostConnections(deviceName) > 1) {
           return;
         }
 
@@ -57,6 +58,10 @@ export default function ({ devices }: z.infer<typeof parameters>) {
     DeviceCapabilityEvents.onConnectivityIsConnectedStart(
       device => device.name === deviceName,
       createBackgroundTransaction('automations:device-offline-alert:connected', async (event: BooleanEvent) => {
+        if (await countLostConnections(deviceName) > 0) {
+          return;
+        }
+
         alertTimer.cancel(deviceName);
 
         if (state.get<boolean>(hasAlertedKey(deviceName)) === true) {
