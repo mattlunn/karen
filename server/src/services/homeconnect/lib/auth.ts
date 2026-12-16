@@ -1,6 +1,7 @@
 import config from '../../../config';
 import state from '../../../state';
 import dayjs from '../../../dayjs';
+import logger from '../../../logger';
 
 type TokenResponse = {
   access_token: string;
@@ -9,6 +10,7 @@ type TokenResponse = {
 };
 
 let accessToken: { value: string; expiresAt: Date } | null = null;
+let pendingRefresh: Promise<void> | null = null;
 
 async function requestToken(grant: Record<string, string>): Promise<TokenResponse> {
   const res = await fetch('https://api.home-connect.com/security/oauth/token', {
@@ -37,12 +39,26 @@ async function requestToken(grant: Record<string, string>): Promise<TokenRespons
 }
 
 export async function exchangeAuthorizationCode(code: string): Promise<void> {
-  await requestToken({ grant_type: 'authorization_code', code });
+  const token = await requestToken({ grant_type: 'authorization_code', code });
+
+  logger.info(`Home Connect: authorised, with refresh token ...${token.refresh_token?.slice(-8)}`);
+}
+
+async function refreshAccessToken(): Promise<void> {
+  const oldRefreshToken = state.getOrThrow<string>('homeconnect.refresh_token');
+  const token = await requestToken({ grant_type: 'refresh_token', refresh_token: oldRefreshToken });
+
+  logger.info(`Home Connect: exchanged refresh token ...${oldRefreshToken.slice(-8)} → ...${token.refresh_token?.slice(-8)}`);
 }
 
 export async function getAccessToken(): Promise<string> {
   if (accessToken === null || dayjs().add(5, 'minute').isAfter(accessToken.expiresAt)) {
-    await requestToken({ grant_type: 'refresh_token', refresh_token: state.getOrThrow<string>('homeconnect.refresh_token') });
+    // Home Connect revokes the whole authorisation if a refresh token is used twice.
+    pendingRefresh ??= refreshAccessToken().finally(() => {
+      pendingRefresh = null;
+    });
+
+    await pendingRefresh;
   }
 
   return accessToken!.value;
