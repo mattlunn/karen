@@ -48,13 +48,16 @@ export default function ({ checkCron, toleranceDegrees, durationMinutes, minimum
     const since = dayjs(until).subtract(durationMinutes, 'minute').toDate();
     const belowTarget: { device: Device; description: string }[] = [];
     const backToTarget: { device: Device; description: string }[] = [];
+    const heatPumpModes = await Promise.all((await Device.findByCapability('HEAT_PUMP')).map(heatPump => heatPump.getHeatPumpCapability().getModeHistory({ since, until })));
+    // Heating hot water takes the heat pump away from the rooms, which then cool through no fault of the heating.
+    const hasHeatedHotWater = heatPumpModes.flat().some(mode => mode.value === 'DHW');
 
     for (const device of await Device.findByCapability('THERMOSTAT')) {
       const thermostat = device.getThermostatCapability();
       const belowSince = state.get<string>(belowSinceKey(device));
 
       if (belowSince === undefined) {
-        if (await thermostat.getIsPassive()) {
+        if (hasHeatedHotWater || await thermostat.getIsPassive()) {
           continue;
         }
 

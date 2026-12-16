@@ -4,6 +4,7 @@ const mockNotify = jest.fn();
 const mockStateDirectory = createStateDirectory();
 let mockCheck: () => Promise<void>;
 let mockThermostats: unknown[] = [];
+let mockHeatPumpModes: { value: string }[] = [];
 
 jest.mock('../state', () => {
   const { StateStore } = jest.requireActual('../state');
@@ -14,7 +15,11 @@ jest.mock('../state', () => {
 jest.mock('../helpers/newrelic', () => ({ createBackgroundTransaction: (_name: string, cb: unknown) => cb }));
 jest.mock('../helpers/set-cron', () => ({ __esModule: true, default: (cb: () => Promise<void>) => { mockCheck = cb; } }));
 jest.mock('../models', () => ({
-  Device: { findByCapability: async () => mockThermostats },
+  Device: {
+    findByCapability: async (capability: string) => capability === 'HEAT_PUMP'
+      ? [{ getHeatPumpCapability: () => ({ getModeHistory: async () => mockHeatPumpModes }) }]
+      : mockThermostats
+  },
   Log: { notify: (...args: unknown[]) => mockNotify(...args) }
 }));
 
@@ -78,8 +83,9 @@ describe('heating-below-target', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: at(12) });
     mockNotify.mockClear();
+    mockHeatPumpModes = [{ value: 'HEATING' }];
     emptyStateDirectory(mockStateDirectory);
-    require('./heating-below-target').default({ checkCron: '*/10 * * * *', toleranceDegrees: 0.5, durationMinutes: 180, minimumRiseDegrees: 0.2, audience: 'admins' });
+    require('./heating-below-target').default({ checkCron: '*/10 * * * *', toleranceDegrees: 0.5, durationMinutes: 240, minimumRiseDegrees: 0.2, audience: 'admins' });
   });
 
   afterEach(() => {
@@ -101,8 +107,16 @@ describe('heating-below-target', () => {
       severity: 'warning',
       audience: 'admins',
       devices: [cold, colder],
-      message: 'Not warming up towards target over the last 3 hours: Living Room Thermostat at 18.4° (target 20°), Playroom Thermostat at 17.9° (target 20.5°).'
+      message: 'Not warming up towards target over the last 4 hours: Living Room Thermostat at 18.4° (target 20°), Playroom Thermostat at 17.9° (target 20.5°).'
     }));
+  });
+
+  it('waits while the heat pump has been heating hot water instead', async () => {
+    mockThermostats = [thermostat(1, 'Living Room Thermostat', [reading(at(7), null, 18.4)], [reading(at(7), null, 20)])];
+    mockHeatPumpModes = [{ value: 'HEATING' }, { value: 'DHW' }, { value: 'HEATING' }];
+    await mockCheck();
+
+    expect(mockNotify).not.toHaveBeenCalled();
   });
 
   it('notifies when a room gets back to within the tolerance of its target', async () => {
@@ -117,7 +131,7 @@ describe('heating-below-target', () => {
 
     expect(mockNotify).toHaveBeenLastCalledWith(expect.objectContaining({
       severity: 'notice',
-      message: '✅ Back to target: Living Room Thermostat (after 5 hours).'
+      message: '✅ Back to target: Living Room Thermostat (after 6 hours).'
     }));
   });
 });
