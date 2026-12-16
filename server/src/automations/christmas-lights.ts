@@ -43,7 +43,7 @@ export default function ({ switchNames, morningStart, morningEnd, eveningStart, 
 
   // Turn on in the morning when motion first detected.
   DeviceCapabilityEvents.onMotionSensorHasMotionStart(createBackgroundTransaction('automations:christmas:motion-started', async (event: BooleanEvent) => {
-    const device = await event.getDevice();
+    const device = await event.getCapabilityInstance().getDevice();
 
     // Cameras see passers-by, so their motion doesn't mean anyone is up.
     if (isWithinTime(morningStart, morningEnd, event.start) && !device.hasCapabilityType('CAMERA')) {

@@ -35,7 +35,7 @@ router.get('/', (req, res) => {
   sendMessage(client, { type: 'connected' });
 
   const handleDeviceCapabilityPropertyChanged = async (e: NumericEvent | BooleanEvent | StringEvent) => {
-    for (const device of await e.getDevices()) {
+    for (const device of await e.getCapabilityInstance().getDevices()) {
       const message = {
         type: 'device_update' as const,
         device: await mapDeviceToResponse(device)

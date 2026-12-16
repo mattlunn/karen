@@ -61,7 +61,7 @@ export abstract class BaseCapabilityInstance {
   }
 }
 
-export function onlyDevice(devices: Device[], capability: BaseCapabilityInstance): Device {
+function onlyDevice(devices: Device[], capability: BaseCapabilityInstance): Device {
   if (devices.length !== 1) {
     throw new Error(`${capability.type} capability instance ${capability.id} is shown on ${devices.length} devices, so has no single device`);
   }

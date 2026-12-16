@@ -1,6 +1,5 @@
 import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional } from 'sequelize';
-import type { Device } from './device';
-import { onlyDevice, type BaseCapabilityInstance } from './capabilities/base';
+import type { BaseCapabilityInstance } from './capabilities/base';
 
 export class Event extends Model<InferAttributes<Event>, InferCreationAttributes<Event>> {
   declare public id: CreationOptional<number>;
@@ -80,7 +79,6 @@ export default function (sequelize: Sequelize) {
 abstract class CapabilityEvent<T> {
   protected event: Event;
   #capability: BaseCapabilityInstance;
-  #devices: Promise<Device[]> | undefined;
 
   public id: number;
   public capabilityInstanceId: number;
@@ -105,16 +103,6 @@ abstract class CapabilityEvent<T> {
 
   getCapabilityInstance(): BaseCapabilityInstance {
     return this.#capability;
-  }
-
-  getDevices(): Promise<Device[]> {
-    this.#devices ??= this.#capability.getDevices();
-
-    return this.#devices;
-  }
-
-  async getDevice(): Promise<Device> {
-    return onlyDevice(await this.getDevices(), this.#capability);
   }
 }
 

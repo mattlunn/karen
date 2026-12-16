@@ -190,7 +190,7 @@ export class DeviceCapabilityEvents {
     }
 
     const listener = async (e: BooleanEvent | NumericEvent | StringEvent) => {
-      if (typeof deviceFilter === 'undefined' || (await e.getDevices()).some(deviceFilter)) {
+      if (typeof deviceFilter === 'undefined' || (await e.getCapabilityInstance().getDevices()).some(deviceFilter)) {
         handler(e);
       }
     };

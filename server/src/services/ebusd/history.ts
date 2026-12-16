@@ -75,8 +75,7 @@ export function filterEventsToModeWindows(
         value: event.value,
         start: overlapStart,
         end: overlapEnd,
-        lastReported: event.lastReported,
-        getDevice: () => event.getDevice()
+        lastReported: event.lastReported
       } as NumericEvent);
     }
   }

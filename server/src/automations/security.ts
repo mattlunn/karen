@@ -121,7 +121,7 @@ export default async function ({
       device
       ] = await Promise.all([
       Arming.getActiveArming(event.start),
-      event.getDevice()
+      event.getCapabilityInstance().getDevice()
     ]);
 
     if (arming && !isExcludedDevice(arming.mode, device, excludedDevices, nightExcludedDevices)) {

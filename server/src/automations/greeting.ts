@@ -35,7 +35,7 @@ export default async function ({
   let unannouncedStay: Stay | null = null;
 
   DeviceCapabilityEvents.onMotionSensorHasMotionStart(createBackgroundTransaction('automations:greeting', async (event) => {
-    const device = await event.getDevice();
+    const device = await event.getCapabilityInstance().getDevice();
 
     // Cameras see people approaching, before they're inside to hear the greeting.
     if (device.hasCapabilityType('CAMERA')) {
