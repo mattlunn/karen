@@ -518,7 +518,7 @@ export default async function (req: Request<{ id: string }>, res: Response, next
     return res.status(400).json({ error: `Unknown graph id: ${graphId}` });
   }
 
-  const device = await Device.findById(req.params.id);
+  const device = await Device.findById(Number(req.params.id));
 
   if (!device) {
     return next('route');

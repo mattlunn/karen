@@ -76,7 +76,7 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     return device;
   }
 
-  static findById(id: string) {
+  static findById(id: number) {
     return this.findOne({
       where: {
         id
@@ -84,7 +84,7 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     });
   }
 
-  static async findByIdOrError(id: string) {
+  static async findByIdOrError(id: number) {
     const device = await this.findById(id);
 
     if (device === null) {

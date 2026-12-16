@@ -6,7 +6,7 @@ import { mapDeviceToResponse } from '../device-helpers';
 const router = express.Router({ mergeParams: true });
 
 router.put<Record<string, never>, DeviceApiResponse | ApiErrorResponse, MotionSensorUpdateRequest>('/', async (req, res) => {
-  const device = await Device.findById(req.params.id);
+  const device = await Device.findById(Number(req.params.id));
 
   if (!device) {
     res.status(404).json({ error: 'Device not found' });
