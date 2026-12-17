@@ -15,6 +15,9 @@ import logger from '../logger';
 const instance = new Sequelize(config.database.name, config.database.user, config.database.password, {
   host: config.database.host,
   dialect: 'mysql',
+  dialectOptions: {
+    allowPublicKeyRetrieval: true
+  },
   logging(query) {
     if (process.env.SEQUELIZE_LOGGING === 'true') {
       logger.debug(query);

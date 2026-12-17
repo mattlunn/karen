@@ -8,7 +8,10 @@ import { hideBin } from 'yargs/helpers';
 const argv = yargs(hideBin(process.argv)).array('up').array('down').argv;
 const instance = new Sequelize(config.database.name, config.database.user, config.database.password, {
   host: config.database.host,
-  dialect: 'mysql'
+  dialect: 'mysql',
+  dialectOptions: {
+    allowPublicKeyRetrieval: true
+  }
 });
 
 const queryInterface = instance.getQueryInterface();
