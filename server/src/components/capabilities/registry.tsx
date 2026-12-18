@@ -853,21 +853,27 @@ export const registry: CapabilityUIRegistry = {
   BIN_COLLECTION: {
     priority: 45,
     getCapabilityMetrics: (cap) => {
-      const next = dayjs(cap.nextCollection.date);
-      let footer: string | undefined;
+      let value = 'None scheduled';
+      let footer: string | undefined = `schedule ends ${dayjs(cap.until).format('D MMM YYYY')}`;
 
-      if (cap.nextCollection.isOverride) {
-        const nextDateStr = next.format('YYYY-MM-DD');
-        const originalDate = cap.overrides.find(o => o.newDate === nextDateStr)!.originalDate;
+      if (cap.nextCollection !== null) {
+        const next = dayjs(cap.nextCollection.date);
 
-        footer = `rescheduled from ${dayjs(originalDate).format('ddd D MMM')}`;
+        value = next.format('ddd D MMM');
+        footer = undefined;
+
+        if (cap.nextCollection.isOverride) {
+          const originalDate = cap.overrides.find(o => o.newDate === cap.nextCollection!.date)!.originalDate;
+
+          footer = `rescheduled from ${dayjs(originalDate).format('ddd D MMM')}`;
+        }
       }
 
       return [
         createCapability(null, {
           icon: faTrash,
           title: 'Next Collection',
-          value: next.format('ddd D MMM'),
+          value,
           footer,
           iconColor: cap.color,
         }),

@@ -112,9 +112,10 @@ export type CapabilityApiResponseBase = {
   type: 'BIN_COLLECTION';
   color: string;
   rrule: string;
+  until: string;
   exdates: string[];
   overrides: Array<{ originalDate: string; newDate: string }>;
-  nextCollection: { date: string; isOverride: boolean };
+  nextCollection: { date: string; isOverride: boolean } | null;
 } | {
   type: 'CONNECTIVITY';
   isConnected: BooleanStateApiResponse;

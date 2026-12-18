@@ -334,7 +334,7 @@ export async function getCapabilityData(device: Device, capability: string, inst
         type: 'BIN_COLLECTION' as const,
         color: cap.getColor(),
         ...schedule,
-        nextCollection: { date: dayjs(next.date).format('YYYY-MM-DD'), isOverride: next.isOverride },
+        nextCollection: next && { date: dayjs(next.date).format('YYYY-MM-DD'), isOverride: next.isOverride },
       };
     }
 

@@ -18,7 +18,7 @@ export default function InsightsBins() {
     id: device.id,
     name: device.name,
     capability,
-  })).sort((a, b) => a.capability.nextCollection.date.localeCompare(b.capability.nextCollection.date));
+  })).sort((a, b) => (a.capability.nextCollection?.date ?? '9999').localeCompare(b.capability.nextCollection?.date ?? '9999'));
 
   if (bins.length === 0) {
     return (
@@ -42,10 +42,9 @@ export default function InsightsBins() {
         </Table.Thead>
         <Table.Tbody>
           {bins.map(({ id, name, capability: cap }) => {
-            const next = dayjs(cap.nextCollection.date);
-            const isOverride = cap.nextCollection.isOverride;
-            const originalDate = isOverride
-              ? cap.overrides.find(o => o.newDate === next.format('YYYY-MM-DD'))!.originalDate
+            const next = cap.nextCollection;
+            const originalDate = next?.isOverride
+              ? cap.overrides.find(o => o.newDate === next.date)!.originalDate
               : null;
 
             return (
@@ -55,12 +54,12 @@ export default function InsightsBins() {
                 </Table.Td>
                 <Table.Td>
                   <Group gap="xs">
-                    {isOverride && (
+                    {originalDate && (
                       <Text component="span" td="line-through" c="dimmed">
-                        {dayjs(originalDate!).format('ddd D MMM')}
+                        {dayjs(originalDate).format('ddd D MMM')}
                       </Text>
                     )}
-                    <Text component="span">{next.format('ddd D MMM')}</Text>
+                    <Text component="span">{next ? dayjs(next.date).format('ddd D MMM') : 'None scheduled'}</Text>
                   </Group>
                 </Table.Td>
               </Table.Tr>
@@ -68,6 +67,10 @@ export default function InsightsBins() {
           })}
         </Table.Tbody>
       </Table>
+
+      <Text mt="sm" size="sm" c="dimmed">
+        Schedule known until {dayjs(bins[0].capability.until).format('ddd D MMM YYYY')}
+      </Text>
 
       <Box mt="xl">
         <BinScheduleCalendar bins={bins} />
