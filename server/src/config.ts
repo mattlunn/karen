@@ -217,6 +217,7 @@ export interface AppConfig {
     wake_light_name: string;
   };
   bins: {
+    until: string;
     overrides: {
       originalDate: string;
       newDate: string;

@@ -1,5 +1,5 @@
 import dayjs from '../dayjs';
-import { getNextOccurrence, isOccurrenceDay } from './recurrence';
+import { buildRruleString, getNextOccurrence, isOccurrenceDay } from './recurrence';
 
 describe('getNextOccurrence', () => {
   it('returns the anchor when the anchor is in the future', () => {
@@ -49,5 +49,12 @@ describe('isOccurrenceDay', () => {
 
   it('rejects dates before the anchor', () => {
     expect(isOccurrenceDay('2026-05-06', 1, '2026-04-29')).toBe(false);
+  });
+});
+
+describe('buildRruleString', () => {
+  it('ends the series at the end of the until day', () => {
+    expect(buildRruleString('2026-04-01', 2, '2027-03-31'))
+      .toBe('DTSTART:20260401T000000\nRRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20270331T235959');
   });
 });
