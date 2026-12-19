@@ -108,11 +108,6 @@ router.put<Record<string, never>, HeatingStatusResponse | ApiErrorResponse, Heat
   }
 
   if (dhwBoostMinutes !== undefined) {
-    if (![0, 30, 60, 90].includes(dhwBoostMinutes)) {
-      res.status(400).json({ error: 'Invalid dhwBoostMinutes. Must be 0, 30, 60 or 90.' });
-      return;
-    }
-
     await (await getHeatPumpCapability()).setDHWBoostMinutes(dhwBoostMinutes);
   }
 
