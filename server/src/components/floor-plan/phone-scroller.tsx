@@ -10,12 +10,13 @@ import styles from './floor-plan.module.css';
 const RIGHT_PADDING = 18;
 
 interface PhoneScrollerProps {
+  toolbar: React.ReactNode;
   contentWidth: number;
   problems: { left: number; top: number }[];
   children: React.ReactNode;
 }
 
-export default function PhoneScroller({ contentWidth, problems, children }: PhoneScrollerProps) {
+export default function PhoneScroller({ toolbar, contentWidth, problems, children }: PhoneScrollerProps) {
   const { ref, width: viewWidth } = useElementSize<HTMLDivElement>();
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const scrollerRef = useMergedRef(ref, setScroller);
@@ -36,9 +37,12 @@ export default function PhoneScroller({ contentWidth, problems, children }: Phon
 
   return (
     <div className={styles.phone}>
-      <div className={styles.pageDots} aria-hidden="true">
-        <i className={classNames(scrollLeft <= scrollRange / 2 && styles.pageDotActive)} />
-        <i className={classNames(scrollLeft > scrollRange / 2 && styles.pageDotActive)} />
+      <div className={styles.toolbar}>
+        {toolbar || <span />}
+        <div className={styles.pageDots} aria-hidden="true">
+          <i className={classNames(scrollLeft <= scrollRange / 2 && styles.pageDotActive)} />
+          <i className={classNames(scrollLeft > scrollRange / 2 && styles.pageDotActive)} />
+        </div>
       </div>
       <div className={styles.phoneViewport}>
         <div ref={scrollerRef} className={styles.phoneScroller} onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}>

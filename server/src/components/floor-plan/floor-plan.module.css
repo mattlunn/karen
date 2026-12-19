@@ -187,9 +187,7 @@
 
 .pageDots {
   display: flex;
-  justify-content: flex-end;
   gap: 5px;
-  margin-bottom: 8px;
 }
 
 .pageDots i {
@@ -252,4 +250,13 @@
 
 .offScreenProblem.right {
   right: 4px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 30px;
+  margin-bottom: 12px;
 }
