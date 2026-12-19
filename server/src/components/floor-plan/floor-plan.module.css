@@ -180,3 +180,76 @@
     inset: -10px;
   }
 }
+
+.phone {
+  position: relative;
+}
+
+.pageDots {
+  display: flex;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.pageDots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mantine-color-gray-3);
+}
+
+.pageDots .pageDotActive {
+  background: var(--mantine-color-gray-7);
+}
+
+.phoneViewport {
+  position: relative;
+}
+
+.phoneScroller {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.fade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 36px;
+  pointer-events: none;
+}
+
+.fadeLeft {
+  left: 0;
+  background: linear-gradient(to right, #fff, rgba(255, 255, 255, 0));
+}
+
+.fadeRight {
+  right: 0;
+  background: linear-gradient(to left, #fff, rgba(255, 255, 255, 0));
+}
+
+.offScreenProblem {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 50%;
+  background: var(--mantine-color-red-6);
+  color: #fff;
+  font-size: 11px;
+  box-shadow: 0 1px 3px rgba(33, 37, 41, 0.3);
+}
+
+.offScreenProblem.left {
+  left: 4px;
+}
+
+.offScreenProblem.right {
+  right: 4px;
+}

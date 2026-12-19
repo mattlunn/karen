@@ -8,7 +8,8 @@ import styles from './floor-plan.module.css';
 
 const INSET = 8;
 const GAP = 6;
-const ICON_WIDTH = 13;
+const ICON_WITH_GAP_WIDTH = 17;
+const INTERIOR_HALF_WALL = 6;
 
 let measuringContext: CanvasRenderingContext2D | null = null;
 
@@ -38,10 +39,10 @@ export default function RoomHeader({ room, climate, scale, left, top }: RoomHead
   const humidity = climate?.humidity !== null && climate?.humidity !== undefined ? `${Math.round(climate.humidity)}%` : null;
   const detail = climate && temperature && target
     ? chooseClimateDetail({
-      temperature: measure(temperature, 14, 700) + (climate.isHeating ? ICON_WIDTH : 0),
+      temperature: measure(temperature, 14, 700) + (climate.isHeating ? ICON_WITH_GAP_WIDTH : 0),
       target: GAP + measure(target, 10.5, 400),
-      humidity: humidity ? GAP + ICON_WIDTH + measure(humidity, 10.5, 400) : 0,
-    }, getHeaderSpan(room) * scale - INSET * 2)
+      humidity: humidity ? GAP + ICON_WITH_GAP_WIDTH + measure(humidity, 10.5, 400) : 0,
+    }, (getHeaderSpan(room) - INTERIOR_HALF_WALL) * scale - INSET * 2)
     : null;
 
   return (

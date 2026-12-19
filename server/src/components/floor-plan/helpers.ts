@@ -134,3 +134,13 @@ export function chooseClimateDetail(widths: { temperature: number; target: numbe
 
   return 'temperatureOnly';
 }
+
+export function getOpenDoorPoints(plan: FloorPlan, devicesById: Map<number, RestDeviceResponse>): FloorPlanPoint[] {
+  return plan.doors
+    .filter((door) => findCapability(devicesById.get(door.deviceId), 'CONTACT_SENSOR')?.isOpen.value === true)
+    .map((door) => {
+      const [x1, y1, x2, y2] = getDoorShape(door).gap;
+
+      return [(x1 + x2) / 2, (y1 + y2) / 2];
+    });
+}
