@@ -622,3 +622,59 @@ export interface VoiceCommandResponse {
   speech: string;
   continue_conversation: boolean;
 }
+
+// /api/floor-plans endpoint. Coordinates are in the plan's own units (its SVG viewBox).
+export type FloorPlanPoint = [number, number];
+export type FloorPlanLine = [number, number, number, number];
+
+export interface FloorPlanRoom {
+  name: string;
+  roomId: number | null;
+  climateDeviceId: number | null;
+  floor: FloorPlanPoint[];
+  header: FloorPlanPoint;
+  surface: 'floor' | 'tile' | 'garage';
+}
+
+export interface FloorPlanDoor {
+  deviceId: number;
+  wall: 'top' | 'bottom' | 'left' | 'right';
+  from: number;
+  to: number;
+  wallLine: number;
+  hinge: 'from' | 'to';
+}
+
+export type FloorPlanDeviceIcon = 'bulb' | 'candles' | 'tree' | 'fire' | 'tv';
+
+export interface FloorPlanDeviceGroup {
+  at: FloorPlanPoint;
+  direction: 'horizontal' | 'vertical';
+  devices: {
+    deviceId: number;
+    icon?: FloorPlanDeviceIcon;
+    tint?: FloorPlanPoint[];
+  }[];
+}
+
+export interface FloorPlan {
+  name: string;
+  viewBox: [number, number, number, number];
+  walls: {
+    outer: FloorPlanPoint[];
+    inner: FloorPlanPoint[];
+    interior: FloorPlanLine[];
+  };
+  windows: FloorPlanLine[];
+  mullions: FloorPlanLine[];
+  outdoor: FloorPlanPoint[][];
+  fixtures: { kind: 'unit' | 'carBody' | 'carGlass' | 'carRoof'; path: string }[];
+  rooms: FloorPlanRoom[];
+  doors: FloorPlanDoor[];
+  candleBridges: { deviceId: number; window: FloorPlanLine }[];
+  deviceGroups: FloorPlanDeviceGroup[];
+}
+
+export interface FloorPlansApiResponse {
+  floorPlans: FloorPlan[];
+}

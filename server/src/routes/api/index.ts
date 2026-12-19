@@ -7,6 +7,7 @@ import deviceRouteHander from './device';
 import deviceHistoryHandler from './device/history';
 import deviceTimelineHandler from './device/timeline';
 import devicesRouter from './devices';
+import floorPlansRouter from './floor-plans';
 import securityRouter from './security';
 import heatingRouter from './heating';
 import usersRouter from './users';
@@ -28,6 +29,7 @@ const router = express.Router();
 
 router.use('/events', eventsRouter);
 router.use('/devices', devicesRouter);
+router.use('/floor-plans', floorPlansRouter);
 router.use('/users', usersRouter);
 router.use('/security', securityRouter);
 router.use('/heating', heatingRouter);

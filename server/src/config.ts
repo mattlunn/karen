@@ -20,6 +20,49 @@ export interface PreconditioningPreset {
   front_seat_heaters: boolean;
 }
 
+type FloorPlanPoint = [number, number];
+type FloorPlanLine = [number, number, number, number];
+
+export interface FloorPlanConfig {
+  name: string;
+  view_box: [number, number, number, number];
+  walls: {
+    outer: FloorPlanPoint[];
+    inner: FloorPlanPoint[];
+    interior: FloorPlanLine[];
+  };
+  windows: FloorPlanLine[];
+  mullions: FloorPlanLine[];
+  outdoor: FloorPlanPoint[][];
+  fixtures: { kind: 'unit' | 'carBody' | 'carGlass' | 'carRoof'; path: string }[];
+  rooms: {
+    name: string;
+    room_id: number | null;
+    climate_device_id: number | null;
+    floor: FloorPlanPoint[];
+    header: FloorPlanPoint;
+    surface: 'floor' | 'tile' | 'garage';
+  }[];
+  doors: {
+    device_id: number;
+    wall: 'top' | 'bottom' | 'left' | 'right';
+    from: number;
+    to: number;
+    wall_line: number;
+    hinge: 'from' | 'to';
+  }[];
+  candle_bridges: { device_id: number; window: FloorPlanLine }[];
+  device_groups: {
+    at: FloorPlanPoint;
+    direction: 'horizontal' | 'vertical';
+    devices: {
+      device_id: number;
+      icon?: 'bulb' | 'candles' | 'tree' | 'fire' | 'tv';
+      tint?: FloorPlanPoint[];
+    }[];
+  }[];
+}
+
 export interface AppConfig {
   s3: {
     access_key_id: string;
@@ -263,6 +306,7 @@ export interface AppConfig {
     }[];
   };
   automations: AutomationConfig[];
+  floor_plans?: FloorPlanConfig[];
   port: number;
   trust_proxy: boolean;
   days_to_keep_recordings_while_home: number;
