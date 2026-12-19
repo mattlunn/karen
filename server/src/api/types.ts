@@ -50,6 +50,7 @@ export type CapabilityApiResponseBase = {
   compressorModulation: NumericStateApiResponse;
   dhwTemperature: NumericStateApiResponse;
   dhwBoost: BooleanStateApiResponse;
+  dhwBoostSchedule: DHWBoostScheduleApiResponse | null;
   dhwMaxChargeTime: NumericStateApiResponse;
   lastLegionellaCycle: string | null;
   plannedDhwRun: DhwPlannedRunApiResponse | null;
@@ -362,10 +363,17 @@ export type AlarmMode = 'OFF' | 'AWAY' | 'NIGHT';
 export type UserStatus = 'HOME' | 'AWAY';
 export type CentralHeatingMode = 'ON' | 'OFF' | 'SETBACK';
 export type DHWHeatingMode = 'OFF' | 'AUTO';
+export type DHWBoostMinutes = 0 | 30 | 60 | 90;
+
+export interface DHWBoostScheduleApiResponse {
+  minutes: Exclude<DHWBoostMinutes, 0>;
+  endsAt: string;
+}
 
 export interface DHWStatus {
   mode: DHWHeatingMode;
   isBoosting: boolean;
+  boostSchedule: DHWBoostScheduleApiResponse | null;
 }
 
 // /api/devices endpoint
@@ -482,7 +490,7 @@ export interface SilencingWindowsApiResponse {
 export interface HeatingUpdateRequest {
   centralHeating?: CentralHeatingMode;
   dhw?: DHWHeatingMode;
-  dhwBoost?: boolean;
+  dhwBoostMinutes?: DHWBoostMinutes;
 }
 
 export interface HeatingStatusResponse {
