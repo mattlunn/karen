@@ -69,7 +69,7 @@ import type {
 // Mutation Functions
 // ============================================================================
 
-async function updateLight(deviceId: number, data: LightUpdateRequest): Promise<DeviceApiResponse> {
+export async function updateLight(deviceId: number, data: LightUpdateRequest): Promise<DeviceApiResponse> {
   const res = await fetch(`/api/device/${deviceId}/light`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -99,7 +99,7 @@ async function updateAppliance(deviceId: number, data: ApplianceUpdateRequest): 
   return res.json();
 }
 
-async function updateLock(deviceId: number, data: LockUpdateRequest): Promise<DeviceApiResponse> {
+export async function updateLock(deviceId: number, data: LockUpdateRequest): Promise<DeviceApiResponse> {
   const res = await fetch(`/api/device/${deviceId}/lock`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -109,7 +109,7 @@ async function updateLock(deviceId: number, data: LockUpdateRequest): Promise<De
   return res.json();
 }
 
-async function updateSwitch(deviceId: number, data: SwitchUpdateRequest): Promise<DeviceApiResponse> {
+export async function updateSwitch(deviceId: number, data: SwitchUpdateRequest): Promise<DeviceApiResponse> {
   const res = await fetch(`/api/device/${deviceId}/switch`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -139,7 +139,7 @@ async function updateTelevision(deviceId: number, data: TelevisionUpdateRequest)
   return res.json();
 }
 
-function updateDeviceCache(queryClient: QueryClient, deviceId: number, data: DeviceApiResponse) {
+export function updateDeviceCache(queryClient: QueryClient, deviceId: number, data: DeviceApiResponse) {
   queryClient.setQueryData(['device', deviceId], data);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   queryClient.setQueryData(['devices'], (old: any) => {

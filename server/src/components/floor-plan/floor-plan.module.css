@@ -48,3 +48,135 @@
 .drop {
   color: #6ba6c6;
 }
+
+.group,
+.outsideLight,
+.pill {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.group {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 7px;
+  background: var(--mantine-color-gray-1);
+  box-shadow: 0 1px 3px rgba(33, 37, 41, 0.12);
+}
+
+.groupVertical {
+  flex-direction: column;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--mantine-color-gray-5);
+}
+
+.itemOn {
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(33, 37, 41, 0.16);
+}
+
+.itemValue {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--mantine-color-gray-9);
+}
+
+.outsideLight {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: #434a61;
+  font-size: 11px;
+  color: var(--mantine-color-gray-5);
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(33, 37, 41, 0.18);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.locked {
+  color: var(--mantine-color-green-7);
+}
+
+.unlocked {
+  color: var(--mantine-color-yellow-7);
+  font-weight: 700;
+}
+
+.lowBattery {
+  color: var(--mantine-color-orange-6);
+  font-weight: 700;
+}
+
+.vehicle {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  color: var(--mantine-color-gray-6);
+}
+
+.vehicleReading {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.vehicleReading strong {
+  font-size: 13px;
+  color: var(--mantine-color-gray-9);
+}
+
+.chargeBar {
+  position: relative;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--mantine-color-gray-3);
+}
+
+.chargeBar div {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--mantine-color-green-7);
+}
+
+.chargeBar i {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 7px;
+  background: var(--mantine-color-gray-9);
+}
+
+@media (pointer: coarse) {
+  .item::before,
+  .outsideLight::before,
+  .pill::before {
+    content: '';
+    position: absolute;
+    inset: -10px;
+  }
+}
