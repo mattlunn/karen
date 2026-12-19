@@ -163,6 +163,7 @@ export async function getCapabilityData(device: Device, capability: string, inst
       const heatPump = device.getHeatPumpCapability(instanceId);
 
       const [lastLegionellaCycle] = await heatPump.getLegionellaCycles(device.createdAt, new Date(), 1);
+      const boostSchedule = heatPump.getDHWBoostSchedule();
 
       return awaitPromises({
         type: 'HEAT_PUMP' as const,
@@ -170,6 +171,7 @@ export async function getCapabilityData(device: Device, capability: string, inst
         compressorModulation: mapNumericState(heatPump.getCompressorModulationEvent(), device),
         dhwTemperature: mapNumericState(heatPump.getDHWTemperatureEvent(), device),
         dhwBoost: mapBooleanState(heatPump.getDHWBoostEvent(), device),
+        dhwBoostSchedule: boostSchedule && { minutes: boostSchedule.minutes, endsAt: boostSchedule.endsAt.toISOString() },
         dhwMaxChargeTime: mapNumericState(heatPump.getDHWMaxChargeTimeEvent(), device),
         lastLegionellaCycle: lastLegionellaCycle?.toISOString() ?? null,
         plannedDhwRun: heatPump.getPlannedDHWWindow(),
