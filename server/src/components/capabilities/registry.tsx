@@ -604,7 +604,13 @@ export const registry: CapabilityUIRegistry = {
       createCapability(cap.dhwBoost, {
         icon: faFaucetDrip,
         title: 'Hot Water Boost',
-        value: (e) => e.value ? 'Boosting' : 'Idle',
+        value: (e) => {
+          if (!e.value) {
+            return 'Idle';
+          }
+
+          return cap.dhwBoostSchedule ? `Until ${dayjs(cap.dhwBoostSchedule.endsAt).format('HH:mm')}` : 'Boosting';
+        },
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value,
       }),

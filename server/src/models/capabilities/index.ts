@@ -1,6 +1,7 @@
 import { Device } from '../';
 import { ProviderThermostatCapabilityBase, ProviderElectricVehicleCapabilityBase, ProviderTelevisionCapabilityBase, ProviderMediaPlayerCapabilityBase, ProviderHeatPumpCapabilityBase, ProviderMotionSensorSensitivityCapabilityBase } from './capabilities.gen';
 import { PriceSlot } from '../../helpers/prices';
+import type { DHWBoostMinutes } from '../../api/types';
 
 export { LightCapability } from './light';
 export { LockCapability } from './lock';
@@ -26,8 +27,15 @@ export interface DHWPlannedWindow {
   reason: DHWTargetReason;
 }
 
+export interface DHWBoostSchedule {
+  minutes: Exclude<DHWBoostMinutes, 0>;
+  endsAt: Date;
+}
+
 export interface ProviderHeatPumpCapability extends ProviderHeatPumpCapabilityBase {
   getPlannedDHWWindow(device: Device): DHWPlannedWindow | null;
+  getDHWBoostSchedule(device: Device): DHWBoostSchedule | null;
+  setDHWBoostMinutes(device: Device, minutes: DHWBoostMinutes): Promise<void>;
   getLegionellaCycles(device: Device, since: Date, until: Date, limit?: number): Promise<Date[]>;
 }
 

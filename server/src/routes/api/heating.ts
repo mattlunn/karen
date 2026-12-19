@@ -51,12 +51,14 @@ async function buildHeatingStatus(): Promise<HeatingStatusResponse> {
   }, null);
 
   const preWarmStartTime = getPreWarmStartTime();
+  const boostSchedule = heatPump.getDHWBoostSchedule();
 
   return {
     centralHeating,
     dhwStatus: {
       mode: dhwMode,
-      isBoosting: dhwBoost
+      isBoosting: dhwBoost,
+      boostSchedule: boostSchedule && { minutes: boostSchedule.minutes, endsAt: boostSchedule.endsAt.toISOString() }
     },
     preWarmStartTime: preWarmStartTime?.toISOString() ?? null
   };
@@ -67,7 +69,7 @@ router.get<Record<string, never>, HeatingStatusResponse>('/', async (_req, res) 
 });
 
 router.put<Record<string, never>, HeatingStatusResponse | ApiErrorResponse, HeatingUpdateRequest>('/', async (req, res) => {
-  const { centralHeating, dhw, dhwBoost } = req.body;
+  const { centralHeating, dhw, dhwBoostMinutes } = req.body;
 
   if (centralHeating !== undefined) {
     if (!['ON', 'OFF', 'SETBACK'].includes(centralHeating)) {
@@ -105,8 +107,8 @@ router.put<Record<string, never>, HeatingStatusResponse | ApiErrorResponse, Heat
     await (await getHeatPumpCapability()).setDHWMode(dhw);
   }
 
-  if (dhwBoost !== undefined) {
-    await (await getHeatPumpCapability()).setDHWBoost(dhwBoost);
+  if (dhwBoostMinutes !== undefined) {
+    await (await getHeatPumpCapability()).setDHWBoostMinutes(dhwBoostMinutes);
   }
 
   res.status(200).json(await buildHeatingStatus());

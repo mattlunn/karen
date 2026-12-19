@@ -39,7 +39,7 @@
     },
     {
       "name": "DHWBoost",
-      "isWriteable": true,
+      "isWriteable": false,
       "type": "boolean",
       "eventName": "dhw_boost"
     },
