@@ -1,5 +1,5 @@
 import type { FloorPlan, FloorPlanDoor, RestDeviceResponse } from '../../api/types';
-import { findRoomAt, getDoorShape, getLightTints, isInside } from './helpers';
+import { chooseClimateDetail, findRoomAt, getDoorShape, getHeaderSpan, getLightTints, isInside } from './helpers';
 
 function state<T>(value: T) {
   return { start: '', end: null, lastReported: '', value };
@@ -85,5 +85,23 @@ describe('getDoorShape', () => {
     expect(shape.gap).toEqual([1918, 930, 1918, 1020]);
     expect(shape.leaf).toEqual([1930, 1020, 2020, 1020]);
     expect(shape.swingArc).toBe('M1930 930A90 90 0 0 1 2020 1020');
+  });
+});
+
+describe('getHeaderSpan', () => {
+  it('measures from the header to the wall on its right, below the header', () => {
+    const lShape = { header: [0, 0], floor: [[0, 0], [300, 0], [300, 10], [100, 10], [100, 100], [0, 100]] } as unknown as FloorPlan['rooms'][number];
+
+    expect(getHeaderSpan(lShape)).toBe(100);
+  });
+});
+
+describe('chooseClimateDetail', () => {
+  const widths = { temperature: 40, target: 30, humidity: 30 };
+
+  it('drops the humidity before the target', () => {
+    expect(chooseClimateDetail(widths, 100)).toBe('all');
+    expect(chooseClimateDetail(widths, 99)).toBe('withoutHumidity');
+    expect(chooseClimateDetail(widths, 69)).toBe('temperatureOnly');
   });
 });

@@ -77,3 +77,60 @@ export function getDoorShape(door: FloorPlanDoor): DoorShape {
     swingArc: `M${latch[0]} ${latch[1]}A${width} ${width} 0 0 ${cross > 0 ? 1 : 0} ${open[0]} ${open[1]}`,
   };
 }
+
+export interface RoomClimate {
+  temperature: number;
+  target: number | null;
+  isHeating: boolean;
+  humidity: number | null;
+}
+
+export function getRoomClimate(device: RestDeviceResponse | undefined): RoomClimate | null {
+  const thermostat = findCapability(device, 'THERMOSTAT');
+  const temperature = thermostat?.currentTemperature.value ?? findCapability(device, 'TEMPERATURE_SENSOR')?.currentTemperature.value;
+
+  if (temperature === null || temperature === undefined) {
+    return null;
+  }
+
+  return {
+    temperature,
+    target: thermostat?.targetTemperature.value ?? null,
+    isHeating: thermostat?.isHeating.value === true,
+    humidity: findCapability(device, 'HUMIDITY_SENSOR')?.humidity.value ?? null,
+  };
+}
+
+// The room's floor from the header's x to the wall on its right, a little below the header's corner.
+export function getHeaderSpan(room: FloorPlanRoom): number {
+  const [headerX, headerY] = room.header;
+  const y = headerY + 20;
+  const crossings: number[] = [];
+
+  for (let i = 0, j = room.floor.length - 1; i < room.floor.length; j = i++) {
+    const [xi, yi] = room.floor[i];
+    const [xj, yj] = room.floor[j];
+
+    if ((yi > y) !== (yj > y)) {
+      crossings.push(xi + ((y - yi) * (xj - xi)) / (yj - yi));
+    }
+  }
+
+  const right = crossings.filter((x) => x > headerX).sort((a, b) => a - b)[0] ?? headerX;
+
+  return right - headerX;
+}
+
+export type ClimateDetail = 'all' | 'withoutHumidity' | 'temperatureOnly';
+
+export function chooseClimateDetail(widths: { temperature: number; target: number; humidity: number }, available: number): ClimateDetail {
+  if (widths.temperature + widths.target + widths.humidity <= available) {
+    return 'all';
+  }
+
+  if (widths.temperature + widths.target <= available) {
+    return 'withoutHumidity';
+  }
+
+  return 'temperatureOnly';
+}

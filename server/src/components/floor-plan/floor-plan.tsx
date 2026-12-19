@@ -1,6 +1,9 @@
 import React from 'react';
 import type { FloorPlan as FloorPlanData, RestDeviceResponse } from '../../api/types';
 import FloorPlanDrawing from './floor-plan-drawing';
+import RoomHeader from './room-header';
+import { getRoomClimate } from './helpers';
+import styles from './floor-plan.module.css';
 
 interface FloorPlanProps {
   plan: FloorPlanData;
@@ -9,11 +12,23 @@ interface FloorPlanProps {
 }
 
 export default function FloorPlan({ plan, devicesById, scale }: FloorPlanProps) {
-  const [, , width, height] = plan.viewBox;
+  const [x, y, width, height] = plan.viewBox;
+  const toPixels = ([px, py]: [number, number]) => ({ left: (px - x) * scale, top: (py - y) * scale });
 
   return (
     <div style={{ position: 'relative', width: width * scale, height: height * scale }}>
       <FloorPlanDrawing plan={plan} devicesById={devicesById} />
+      <div className={styles.overlay}>
+        {plan.rooms.map((room) => (
+          <RoomHeader
+            key={room.name}
+            room={room}
+            climate={room.climateDeviceId === null ? null : getRoomClimate(devicesById.get(room.climateDeviceId))}
+            scale={scale}
+            {...toPixels(room.header)}
+          />
+        ))}
+      </div>
     </div>
   );
 }
