@@ -2,12 +2,12 @@ import React from 'react';
 import { Link } from 'react-router';
 import { ActionIcon, Modal, Switch } from '@mantine/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronRight, faQuestion } from '@fortawesome/free-solid-svg-icons';
+import { faChevronRight } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
 import type { FloorPlanRoom, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
 import { useThermostatMutation } from '../../hooks/mutations/use-device-mutations';
-import { getDeviceMetrics, getMetricIconColor, MetricDisplayProvider } from '../capabilities';
+import { getDeviceIcon, getDeviceMetrics, getMetricIconColor, MetricDisplayProvider } from '../capabilities';
 import type { CapabilityType } from '../capabilities';
 import { useToggle } from './device-group';
 import { getRoomClimate } from './helpers';
@@ -83,7 +83,7 @@ export default function RoomModal({ room, devices, devicesById, onClose }: RoomM
               {rows.map(({ device, group, metrics, hasProblem }) => (
                 <div key={device.id} className={styles.row}>
                   <div className={classNames(styles.rowIcon, hasProblem && styles.rowIconProblem)}>
-                    <FontAwesomeIcon icon={metrics[0]?.icon ?? faQuestion} color={hasProblem ? RED : getMetricIconColor(metrics[0])} />
+                    <FontAwesomeIcon icon={getDeviceIcon(device)} color={hasProblem ? RED : getMetricIconColor(metrics[0])} />
                   </div>
                   <div className={styles.rowName}>{device.name}</div>
                   <div className={styles.rowState}>

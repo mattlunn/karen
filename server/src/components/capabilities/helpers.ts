@@ -15,7 +15,6 @@ export function getCapabilityConfig<T extends CapabilityType>(
 
 /**
  * Get all metrics for a device, sorted by capability priority.
- * First metric's icon is the "device icon".
  */
 export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[] {
   const capabilitiesWithMetrics: { priority: number; metrics: CapabilityMetric[] }[] = [];
@@ -53,12 +52,10 @@ export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[]
   return result;
 }
 
-/**
- * Get the primary icon for a device (first metric's icon).
- */
 export function getDeviceIcon(device: RestDeviceResponse): IconDefinition {
-  const metrics = getDeviceMetrics(device);
-  return metrics[0]?.icon ?? faQuestion;
+  const configs = device.capabilities.flatMap((capability) => capability.type ? [registry[capability.type as CapabilityType]] : []);
+
+  return configs.sort((a, b) => a.priority - b.priority)[0]?.icon ?? faQuestion;
 }
 
 /**

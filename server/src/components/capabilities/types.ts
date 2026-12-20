@@ -168,6 +168,7 @@ export type ExtractCapability<T extends CapabilityType> =
  */
 export interface CapabilityUIConfig<T extends CapabilityType> {
   priority: number;
+  icon: IconDefinition;
   getCapabilityMetrics: (
     capability: ExtractCapability<T>,
     device: RestDeviceResponse

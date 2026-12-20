@@ -246,6 +246,7 @@ See `ElectricVehicleCapability.getNextChargeSchedule` (`models/capabilities/elec
 export const registry: CapabilityUIRegistry = {
   LIGHT: {
     priority: 30,  // Lower = shown first
+    icon: faLightbulb,  // The device's icon, from its highest-priority capability
     getCapabilityMetrics: (cap, device) => [
       {
         icon: faLightbulb,
@@ -268,7 +269,7 @@ A section with several `graphs` renders a pill toggle between them, labelled by 
 
 The registry provides:
 - `getDeviceMetrics(device)` - Returns all metrics sorted by priority
-- `getDeviceIcon(device)` - Returns the primary icon
+- `getDeviceIcon(device)` - Returns the device's icon: the `icon` of its highest-priority capability
 - `getDeviceGraphSections(device)` - Returns graph section configurations
 - `MetricDisplayProvider` - Context for compact/full display variants
 
