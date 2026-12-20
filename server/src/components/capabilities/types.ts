@@ -153,9 +153,9 @@ export type GraphSectionConfig = GraphSectionChrome & (
 // ============================================================================
 
 /**
- * All valid capability types (excluding null).
+ * All valid capability types.
  */
-export type CapabilityType = Exclude<CapabilityApiResponse['type'], null>;
+export type CapabilityType = CapabilityApiResponse['type'];
 
 /**
  * Extract a specific capability type from the CapabilityApiResponse union.

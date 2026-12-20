@@ -151,8 +151,6 @@ export type CapabilityApiResponseBase = {
   isOn: BooleanStateApiResponse;
   targetTemperature: NumericStateApiResponse;
   currentTemperature: NumericStateApiResponse;
-} | {
-  type: null;
 };
 
 // A device can expose several instances of one capability (e.g. a presence
