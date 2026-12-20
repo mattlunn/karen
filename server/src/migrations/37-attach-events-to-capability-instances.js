@@ -37,7 +37,8 @@ const EVENT_NAMES_BY_CAPABILITY = {
   ENERGY_COST: ['energy_unit_rate', 'energy_standing_charge'],
   APPLIANCE: ['appliance_running', 'appliance_tablets_last_counted'],
   DISHWASHER: ['rinse_aid_low', 'salt_low'],
-  OVEN: ['oven_on', 'oven_target', 'oven_temperature']
+  OVEN: ['oven_on', 'oven_target', 'oven_temperature'],
+  UNINTERRUPTIBLE_POWER_SUPPLY: ['ups_on_battery', 'ups_runtime_remaining_minutes', 'ups_needs_battery_replacement']
 };
 
 // Event names a provider used to write under a capability it doesn't declare, so they go to events_legacy.
