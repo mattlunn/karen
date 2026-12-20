@@ -2,7 +2,7 @@ import React from 'react';
 import { ActionIcon, Switch } from '@mantine/core';
 import type { RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
-import { useLightMutation, useSwitchMutation, useThermostatMutation } from '../../hooks/mutations/use-device-mutations';
+import { useLightMutation, useLockMutation, useSwitchMutation, useThermostatMutation } from '../../hooks/mutations/use-device-mutations';
 import { AMBER } from '../floor-plan/colors';
 import styles from './room-controls.module.css';
 
@@ -13,11 +13,15 @@ const TARGET_WHEN_TURNED_ON = 18;
 export function useToggle(device: RestDeviceResponse) {
   const lightMutation = useLightMutation(device.id);
   const switchMutation = useSwitchMutation(device.id);
+  const lockMutation = useLockMutation(device.id);
   const light = findCapability(device, 'LIGHT');
-  const isOn = light ? light.isOn.value === true : findCapability(device, 'SWITCH')?.isOn.value === true;
+  const lock = findCapability(device, 'LOCK');
+  const isOn = lock ? lock.isLocked.value === false : (light ?? findCapability(device, 'SWITCH'))?.isOn.value === true;
 
   const toggle = () => {
-    if (light) {
+    if (lock) {
+      lockMutation.mutate({ isLocked: isOn });
+    } else if (light) {
       lightMutation.mutate({ isOn: !isOn });
     } else {
       switchMutation.mutate({ isOn: !isOn });
