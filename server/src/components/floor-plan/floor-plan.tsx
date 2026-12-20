@@ -3,7 +3,7 @@ import type { FloorPlan as FloorPlanData, FloorPlanRoom, RestDeviceResponse } fr
 import FloorPlanDrawing from './floor-plan-drawing';
 import RoomHeader from './room-header';
 import DeviceGroup from './device-group';
-import { findRoomAt, getRoomClimate } from './helpers';
+import { getRoomClimate } from './helpers';
 import styles from './floor-plan.module.css';
 
 interface FloorPlanProps {
@@ -36,7 +36,6 @@ export default function FloorPlan({ plan, devicesById, scale, onRoomClick }: Flo
             key={group.devices.map((device) => device.deviceId).join('-')}
             group={group}
             devicesById={devicesById}
-            isOutside={!findRoomAt(plan, group.at)}
             {...toPixels(group.at)}
           />
         ))}

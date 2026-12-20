@@ -56,7 +56,6 @@
 }
 
 .group,
-.outsideLight,
 .pill {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -98,18 +97,6 @@
   font-size: 10.5px;
   font-weight: 700;
   color: var(--mantine-color-gray-9);
-}
-
-.outsideLight {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-  background: #434a61;
-  font-size: 11px;
-  color: var(--mantine-color-gray-5);
 }
 
 .pill {
@@ -179,7 +166,6 @@
 
 @media (pointer: coarse) {
   .item::before,
-  .outsideLight::before,
   .pill::before {
     content: '';
     position: absolute;

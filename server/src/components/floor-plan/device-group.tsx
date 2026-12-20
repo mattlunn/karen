@@ -17,12 +17,11 @@ const LOW_BATTERY_PERCENTAGE = 25;
 interface DeviceGroupProps {
   group: FloorPlanDeviceGroup;
   devicesById: Map<number, RestDeviceResponse>;
-  isOutside: boolean;
   left: number;
   top: number;
 }
 
-export default function DeviceGroup({ group, devicesById, isOutside, left, top }: DeviceGroupProps) {
+export default function DeviceGroup({ group, devicesById, left, top }: DeviceGroupProps) {
   const devices = group.devices.flatMap(({ deviceId, icon }) => {
     const device = devicesById.get(deviceId);
 
@@ -41,10 +40,6 @@ export default function DeviceGroup({ group, devicesById, isOutside, left, top }
 
   if (findCapability(first.device, 'ELECTRIC_VEHICLE')) {
     return <VehicleButton device={first.device} style={position} />;
-  }
-
-  if (isOutside) {
-    return <OutsideLightButton device={first.device} style={position} />;
   }
 
   return (
@@ -85,16 +80,6 @@ function DeviceButton({ device, icon = 'bulb' }: { device: RestDeviceResponse; i
     >
       <FontAwesomeIcon icon={ICONS[icon]} color={isOn ? ON_COLORS[icon] : undefined} />
       {showsBrightness && <span className={styles.itemValue}>{brightness}%</span>}
-    </UnstyledButton>
-  );
-}
-
-function OutsideLightButton({ device, style }: { device: RestDeviceResponse; style: React.CSSProperties }) {
-  const { isOn, toggle } = useToggle(device);
-
-  return (
-    <UnstyledButton className={styles.outsideLight} style={style} onClick={toggle} aria-label={`${device.name}: ${isOn ? 'on' : 'off'}`}>
-      <FontAwesomeIcon icon={faLightbulb} color={isOn ? AMBER : undefined} />
     </UnstyledButton>
   );
 }
