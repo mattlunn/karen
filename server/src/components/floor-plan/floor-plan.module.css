@@ -35,7 +35,7 @@
 .climate {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 4px;
   font-size: 10.5px;
   color: var(--mantine-color-gray-6);
 }
@@ -47,7 +47,7 @@
 
 .flame {
   color: var(--mantine-color-orange-6);
-  margin-right: -3px;
+  margin-right: -1px;
   font-size: 11px;
 }
 
