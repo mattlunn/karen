@@ -54,7 +54,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse } from '../../api/types';
 import ChargeScheduleModal from '../modals/charge-schedule-modal';
-import { NumberInputControl, NumericControl, SourceControl, TargetStepper, ToggleControl } from './controls';
+import { NumberInputControl, NumericControl, TelevisionSourceControl, ThermostatTargetControl, ToggleControl } from './controls';
 import dayjs from '../../dayjs';
 import { humanDate, formatDuration } from '../../helpers/date';
 import { formatValueOrUnknown as v } from '../../helpers/format';
@@ -287,7 +287,7 @@ export const registry: CapabilityUIRegistry = {
       createCapability(cap.targetTemperature, {
         icon: faThermometerQuarter,
         title: 'Target Temperature',
-        value: (e) => <TargetStepper target={e.value} onChange={(targetTemperature) => updateThermostat(device.id, { targetTemperature })} />,
+        value: (e) => <ThermostatTargetControl target={e.value} onChange={(targetTemperature) => updateThermostat(device.id, { targetTemperature })} />,
         isPrimaryControl: true,
       }),
       createCapability(cap.power, {
@@ -325,7 +325,7 @@ export const registry: CapabilityUIRegistry = {
       {
         icon: faTv,
         title: 'Source',
-        value: cap.availableSources.length > 0 ? <SourceControl sources={cap.availableSources} onChange={(source) => updateTelevision(device.id, { source })} /> : '-',
+        value: cap.availableSources.length > 0 ? <TelevisionSourceControl sources={cap.availableSources} onChange={(source) => updateTelevision(device.id, { source })} /> : '-',
         iconColor: '#04A7F4',
       },
       createCapability(cap.volume, {

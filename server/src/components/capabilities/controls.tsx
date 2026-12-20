@@ -87,7 +87,7 @@ export function NumericControl({ selectedValue, min, max, increment, formatLabel
   );
 }
 
-export function SourceControl({ sources, onChange }: {
+export function TelevisionSourceControl({ sources, onChange }: {
   sources: TelevisionSourceApiResponse[];
   onChange: (source: string) => Promise<DeviceApiResponse>;
 }) {
@@ -129,7 +129,7 @@ export function ToggleControl({ isOn, color, onChange }: {
   return <Switch checked={isOn} onChange={() => mutate(!isOn)} disabled={isPending} color={color} size={variant === 'compact' ? 'sm' : 'xl'} display="inline-block" />;
 }
 
-export function TargetStepper({ target, onChange }: {
+export function ThermostatTargetControl({ target, onChange }: {
   target: number;
   onChange: (target: number) => Promise<DeviceApiResponse>;
 }) {
