@@ -8,7 +8,6 @@ import type { FloorPlanRoom, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
 import { getCapabilityConfig, getDeviceIcon, getDeviceMetrics, getMetricIconColor, MetricDisplayProvider } from '../capabilities';
 import type { RoomGroup } from '../capabilities';
-import { getRoomClimate } from './helpers';
 import { RED } from './colors';
 import styles from './floor-plan.module.css';
 
@@ -30,13 +29,11 @@ function summarise(device: RestDeviceResponse) {
 interface RoomModalProps {
   room: FloorPlanRoom | null;
   devices: RestDeviceResponse[];
-  devicesById: Map<number, RestDeviceResponse>;
   onClose: () => void;
 }
 
-export default function RoomModal({ room, devices, devicesById, onClose }: RoomModalProps) {
+export default function RoomModal({ room, devices, onClose }: RoomModalProps) {
   const roomDevices = devices.filter((device) => room && device.roomId === room.roomId).map((device) => ({ device, ...summarise(device) }));
-  const climate = room?.climateDeviceId ? getRoomClimate(devicesById.get(room.climateDeviceId)) : null;
 
   return (
     <Modal
@@ -46,16 +43,7 @@ export default function RoomModal({ room, devices, devicesById, onClose }: RoomM
       radius={12}
       centered
       overlayProps={{ color: '#1a2236', backgroundOpacity: 0.55 }}
-      title={room && (
-        <>
-          <span className={styles.modalTitle}>{room.name}</span>
-          {climate && (
-            <span className={styles.chip}>
-              {climate.temperature.toFixed(1)}° · {climate.target === null ? 'heating off' : `→ ${climate.target}°`}
-            </span>
-          )}
-        </>
-      )}
+      title={room && <span className={styles.modalTitle}>{room.name}</span>}
     >
       <MetricDisplayProvider value="compact">
         {GROUP_ORDER.map((groupName) => {

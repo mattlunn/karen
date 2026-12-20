@@ -239,19 +239,8 @@
 }
 
 .modalTitle {
-  display: block;
-  margin-bottom: 6px;
   font-size: 20px;
   font-weight: 700;
-}
-
-.chip {
-  padding: 3px 8px;
-  border-radius: 5px;
-  background: var(--mantine-color-gray-1);
-  color: var(--mantine-color-gray-7);
-  font-size: 12px;
-  font-weight: 400;
 }
 
 .rowGroup {

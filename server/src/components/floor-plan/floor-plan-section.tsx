@@ -22,7 +22,7 @@ export default function FloorPlanSection({ plans, devices }: FloorPlanSectionPro
   const isSideBySide = useMediaQuery('(min-width: 88em)');
   const [openRoom, setOpenRoom] = useState<FloorPlanRoom | null>(null);
   const devicesById = useMemo(() => new Map(devices.map((device) => [device.id, device])), [devices]);
-  const roomModal = <RoomModal room={openRoom} devices={devices} devicesById={devicesById} onClose={() => setOpenRoom(null)} />;
+  const roomModal = <RoomModal room={openRoom} devices={devices} onClose={() => setOpenRoom(null)} />;
 
   if (isPhone) {
     return (
