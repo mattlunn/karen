@@ -8,7 +8,7 @@ const point = ([x, y]: readonly number[]): FloorPlanPoint => [x, y];
 const line = ([x1, y1, x2, y2]: readonly number[]): FloorPlanLine => [x1, y1, x2, y2];
 
 router.get<Record<string, never>, FloorPlansApiResponse>('/', (req, res) => {
-  const floorPlans: FloorPlan[] = (config.floor_plans ?? []).map((plan) => {
+  const floorPlans: FloorPlan[] = config.floor_plans.map((plan) => {
     const [x, y, width, height] = plan.view_box;
 
     return {

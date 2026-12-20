@@ -303,7 +303,7 @@ export interface AppConfig {
     }[];
   };
   automations: AutomationConfig[];
-  floor_plans?: FloorPlanConfig[];
+  floor_plans: FloorPlanConfig[];
   port: number;
   trust_proxy: boolean;
   days_to_keep_recordings_while_home: number;

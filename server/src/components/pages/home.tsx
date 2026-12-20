@@ -14,7 +14,7 @@ export default function Home() {
   const { cameras } = useCameraDevices();
   const isDesktop = useMediaQuery('(min-width: 62em)');
 
-  if (isLoading || isLoadingFloorPlans || !data) {
+  if (isLoading || isLoadingFloorPlans || !data || !floorPlanData) {
     return <PageLoader />;
   }
 
@@ -22,7 +22,7 @@ export default function Home() {
     <>
       {!isDesktop && <HouseStatus />}
       <Security cameras={cameras} />
-      {floorPlanData && floorPlanData.floorPlans.length > 0 && <FloorPlanSection plans={floorPlanData.floorPlans} devices={data.devices} />}
+      <FloorPlanSection plans={floorPlanData.floorPlans} devices={data.devices} />
     </>
   );
 }
