@@ -14,7 +14,7 @@ export default function ({ audience }: z.infer<typeof parameters>) {
   DeviceCapabilityEvents.onHeatPumpCurrentErrorChanged(createBackgroundTransaction('automations:heat-pump-fault', async (event: StringEvent) => {
     const alertedFault = state.get<string>(ALERTED_FAULT_KEY);
 
-    if (event.value !== '-') {
+    if (event.value !== '') {
       state.set(ALERTED_FAULT_KEY, event.value);
 
       await Log.notify({

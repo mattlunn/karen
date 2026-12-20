@@ -164,7 +164,7 @@ export default class EbusClient {
       this.#read({ value: 'currenterror', circuit: 'hmu' }, toVaillantFaultCodes)
     ]);
 
-    return controllerFaults[0] ?? heatPumpFaults[0] ?? '-';
+    return controllerFaults[0] ?? heatPumpFaults[0] ?? '';
   }
 
   async getDHWIsOn(): Promise<boolean> {

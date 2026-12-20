@@ -43,7 +43,7 @@ describe('heat-pump-fault', () => {
 
   it('notifies when a fault it reported clears', async () => {
     await reportFault('F.824');
-    await reportFault('-');
+    await reportFault('');
 
     expect(mockNotify).toHaveBeenLastCalledWith(expect.objectContaining({
       severity: 'notice',
@@ -52,7 +52,7 @@ describe('heat-pump-fault', () => {
   });
 
   it('stays quiet when no fault was reported to clear', async () => {
-    await reportFault('-');
+    await reportFault('');
 
     expect(mockNotify).not.toHaveBeenCalled();
   });
