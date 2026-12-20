@@ -24,4 +24,4 @@ export {
 } from './helpers';
 
 // Context provider
-export { MetricDisplayProvider } from './registry';
+export { MetricDisplayProvider } from './controls';
