@@ -41,7 +41,7 @@ function DeviceButton({ device }: { device: RestDeviceResponse }) {
   );
 }
 
-function LockButton({ device, style }: { device: RestDeviceResponse; style: React.CSSProperties }) {
+function LockButton({ device }: { device: RestDeviceResponse }) {
   const { mutate } = useLockMutation(device.id);
   const [isConfirming, setIsConfirming] = useState(false);
   const isLocked = findCapability(device, 'LOCK')?.isLocked.value === true;
@@ -58,7 +58,6 @@ function LockButton({ device, style }: { device: RestDeviceResponse; style: Reac
       <Popover.Target>
         <UnstyledButton
           className={classNames(styles.pill, isLocked ? styles.locked : styles.unlocked)}
-          style={style}
           onClick={() => isLocked ? setIsConfirming(true) : setLocked(true)}
           aria-label={`${device.name}: ${isLocked ? 'locked' : 'unlocked'}${isBatteryLow ? `, battery ${battery}%` : ''}`}
         >
@@ -75,7 +74,7 @@ function LockButton({ device, style }: { device: RestDeviceResponse; style: Reac
   );
 }
 
-function VehicleButton({ device, style }: { device: RestDeviceResponse; style: React.CSSProperties }) {
+function VehicleButton({ device }: { device: RestDeviceResponse }) {
   const navigate = useNavigate();
   const vehicle = findCapability(device, 'ELECTRIC_VEHICLE');
   const charge = vehicle?.chargePercentage.value === null || vehicle?.chargePercentage.value === undefined ? null : Math.round(vehicle.chargePercentage.value);
@@ -86,7 +85,6 @@ function VehicleButton({ device, style }: { device: RestDeviceResponse; style: R
   return (
     <UnstyledButton
       className={classNames(styles.pill, styles.vehicle)}
-      style={style}
       onClick={() => navigate(`/device/${device.id}`)}
       aria-label={`${device.name}: ${charge ?? '-'}%${isCharging ? ', charging' : ''}`}
     >
@@ -115,24 +113,24 @@ interface DeviceGroupProps {
 
 export default function DeviceGroup({ group, devicesById, left, top }: DeviceGroupProps) {
   const devices = group.devices.flatMap(({ deviceId }) => devicesById.get(deviceId) ?? []);
-  const [first] = devices;
-  const position = { left, top };
 
-  if (!first) {
+  if (devices.length === 0) {
     return null;
   }
 
-  if (findCapability(first, 'LOCK')) {
-    return <LockButton device={first} style={position} />;
-  }
-
-  if (findCapability(first, 'ELECTRIC_VEHICLE')) {
-    return <VehicleButton device={first} style={position} />;
-  }
-
   return (
-    <div className={classNames(styles.group, group.direction === 'vertical' && styles.groupVertical)} style={position}>
-      {devices.map((device) => <DeviceButton key={device.id} device={device} />)}
+    <div className={classNames(styles.group, group.direction === 'vertical' && styles.groupVertical)} style={{ left, top }}>
+      {devices.map((device) => {
+        if (findCapability(device, 'LOCK')) {
+          return <LockButton key={device.id} device={device} />;
+        }
+
+        if (findCapability(device, 'ELECTRIC_VEHICLE')) {
+          return <VehicleButton key={device.id} device={device} />;
+        }
+
+        return <DeviceButton key={device.id} device={device} />;
+      })}
     </div>
   );
 }

@@ -60,13 +60,9 @@
   color: #6ba6c6;
 }
 
-.group,
-.pill {
+.group {
   position: absolute;
   transform: translate(-50%, -50%);
-}
-
-.group {
   display: flex;
   gap: 2px;
   padding: 3px;
