@@ -2,7 +2,7 @@ import { createStateDirectory, emptyStateDirectory } from '../testing/fake-resta
 
 const mockNotify = jest.fn();
 const mockStateDirectory = createStateDirectory();
-const mockHandlers: Record<string, (event: unknown) => Promise<void>> = {};
+let mockHandler: (event: unknown) => Promise<void>;
 
 jest.mock('../state', () => {
   const { StateStore } = jest.requireActual('../state');
@@ -16,14 +16,12 @@ jest.mock('../models', () => ({
 }));
 jest.mock('../models/capabilities', () => ({
   DeviceCapabilityEvents: {
-    onHeatPumpHeatPumpCurrentErrorChanged: (handler: (event: unknown) => Promise<void>) => { mockHandlers.heatPump = handler; },
-    onHeatPumpControllerCurrentErrorChanged: (handler: (event: unknown) => Promise<void>) => { mockHandlers.controller = handler; }
+    onHeatPumpCurrentErrorChanged: (handler: (event: unknown) => Promise<void>) => { mockHandler = handler; }
   }
 }));
 
 const heatPump = { name: 'Heat Pump' };
-const reportHeatPumpFaults = (value: string) => mockHandlers.heatPump({ value, getDevice: async () => heatPump });
-const reportControllerFaults = (value: string) => mockHandlers.controller({ value, getDevice: async () => heatPump });
+const reportFault = (value: string) => mockHandler({ value, getDevice: async () => heatPump });
 
 describe('heat-pump-fault', () => {
   beforeEach(() => {
@@ -33,7 +31,7 @@ describe('heat-pump-fault', () => {
   });
 
   it('notifies of a heat pump fault, as Vaillant displays it', async () => {
-    await reportHeatPumpFaults('824;-;-;-;-');
+    await reportFault('824');
 
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
       severity: 'warning',
@@ -43,15 +41,15 @@ describe('heat-pump-fault', () => {
     }));
   });
 
-  it('lists every active fault, padding short codes', async () => {
-    await reportControllerFaults('22;1117;-;-;-');
+  it('pads short codes', async () => {
+    await reportFault('22');
 
-    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ message: 'The heating controller has reported fault F.022, F.1117.' }));
+    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ message: 'The heat pump has reported fault F.022.' }));
   });
 
   it('notifies when a fault it reported clears', async () => {
-    await reportHeatPumpFaults('824;-;-;-;-');
-    await reportHeatPumpFaults('-;-;-;-;-');
+    await reportFault('824');
+    await reportFault('-');
 
     expect(mockNotify).toHaveBeenLastCalledWith(expect.objectContaining({
       severity: 'notice',
@@ -59,16 +57,9 @@ describe('heat-pump-fault', () => {
     }));
   });
 
-  it('stays quiet when no faults were reported to clear', async () => {
-    await reportHeatPumpFaults('-;-;-;-;-');
+  it('stays quiet when no fault was reported to clear', async () => {
+    await reportFault('-');
 
     expect(mockNotify).not.toHaveBeenCalled();
-  });
-
-  it('keeps the heat pump and controller faults apart', async () => {
-    await reportHeatPumpFaults('824;-;-;-;-');
-    await reportControllerFaults('-;-;-;-;-');
-
-    expect(mockNotify).toHaveBeenCalledTimes(1);
   });
 });
