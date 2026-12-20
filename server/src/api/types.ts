@@ -627,7 +627,7 @@ export interface FloorPlanRoom {
   roomId: number | null;
   climateDeviceId: number | null;
   floor: FloorPlanPoint[];
-  header: FloorPlanPoint;
+  header: FloorPlanPoint | null;
   surface: 'standard' | 'shaded' | 'hatched';
 }
 
@@ -645,7 +645,6 @@ export interface FloorPlanDeviceGroup {
   direction: 'horizontal' | 'vertical';
   devices: {
     deviceId: number;
-    tint?: FloorPlanPoint[];
   }[];
 }
 

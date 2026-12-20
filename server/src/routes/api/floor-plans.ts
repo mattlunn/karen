@@ -26,7 +26,7 @@ router.get<Record<string, never>, FloorPlansApiResponse>('/', (req, res) => {
         roomId: room.room_id,
         climateDeviceId: room.climate_device_id,
         floor: room.floor.map(point),
-        header: point(room.header),
+        header: room.header ? point(room.header) : null,
         surface: room.surface,
       })),
       doors: plan.doors.map((door) => ({
@@ -42,7 +42,6 @@ router.get<Record<string, never>, FloorPlansApiResponse>('/', (req, res) => {
         direction: group.direction,
         devices: group.devices.map((device) => ({
           deviceId: device.device_id,
-          tint: device.tint?.map(point),
         })),
       })),
     };

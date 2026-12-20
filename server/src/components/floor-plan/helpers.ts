@@ -32,10 +32,10 @@ export function getLightTints(plan: FloorPlan, devicesById: Map<number, RestDevi
   const tints: (LightTint & { brightness: number })[] = [];
 
   for (const group of plan.deviceGroups) {
-    for (const { deviceId, tint } of group.devices) {
+    for (const { deviceId } of group.devices) {
       const device = devicesById.get(deviceId);
       const light = findCapability(device, 'LIGHT');
-      const area = tint ?? findRoomAt(plan, group.at)?.floor;
+      const area = findRoomAt(plan, group.at)?.floor;
 
       if (!light?.isOn.value || !area || device?.icon) {
         continue;
@@ -103,14 +103,13 @@ export function getRoomClimate(device: RestDeviceResponse | undefined): RoomClim
 }
 
 // The room's floor from the header's x to the wall on its right, a little below the header's corner.
-export function getHeaderSpan(room: FloorPlanRoom): number {
-  const [headerX, headerY] = room.header;
+export function getHeaderSpan(floor: FloorPlanPoint[], [headerX, headerY]: FloorPlanPoint): number {
   const y = headerY + 20;
   const crossings: number[] = [];
 
-  for (let i = 0, j = room.floor.length - 1; i < room.floor.length; j = i++) {
-    const [xi, yi] = room.floor[i];
-    const [xj, yj] = room.floor[j];
+  for (let i = 0, j = floor.length - 1; i < floor.length; j = i++) {
+    const [xi, yi] = floor[i];
+    const [xj, yj] = floor[j];
 
     if ((yi > y) !== (yj > y)) {
       crossings.push(xi + ((y - yi) * (xj - xi)) / (yj - yi));

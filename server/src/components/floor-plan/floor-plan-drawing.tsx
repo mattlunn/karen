@@ -40,8 +40,8 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
 
       <polygon points={points(plan.walls.exteriorOutside)} fill={WALL} />
       <polygon points={points(plan.walls.exteriorInside)} fill="#fff" />
-      {plan.rooms.map((room) => (
-        <React.Fragment key={room.name}>
+      {plan.rooms.map((room, i) => (
+        <React.Fragment key={i}>
           <polygon points={points(room.floor)} fill={SURFACE_FILL[room.surface]} />
           {room.surface === 'hatched' && <polygon points={points(room.floor)} fill="url(#floor-plan-hatch)" />}
         </React.Fragment>
@@ -81,8 +81,8 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
         );
       })}
 
-      {plan.rooms.filter((room) => room.roomId !== null).map((room) => (
-        <polygon key={room.name} points={points(room.floor)} className={styles.roomTarget} onClick={() => onRoomClick(room)} />
+      {plan.rooms.filter((room) => room.roomId !== null).map((room, i) => (
+        <polygon key={i} points={points(room.floor)} className={styles.roomTarget} onClick={() => onRoomClick(room)} />
       ))}
     </svg>
   );

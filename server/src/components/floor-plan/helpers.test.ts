@@ -1,4 +1,4 @@
-import type { DeviceIcon, FloorPlan, FloorPlanDoor, RestDeviceResponse } from '../../api/types';
+import type { DeviceIcon, FloorPlan, FloorPlanDoor, FloorPlanPoint, RestDeviceResponse } from '../../api/types';
 import { chooseClimateDetail, findRoomAt, getDoorShape, getHeaderSpan, getLightTints, isInside } from './helpers';
 
 function state<T>(value: T) {
@@ -30,7 +30,6 @@ const plan = {
   deviceGroups: [
     { at: [50, 50], direction: 'horizontal', devices: [{ deviceId: 1 }] },
     { at: [150, 50], direction: 'horizontal', devices: [{ deviceId: 2 }, { deviceId: 3 }] },
-    { at: [150, 80], direction: 'horizontal', devices: [{ deviceId: 4, tint: square(100, 50, 50) }] },
   ],
 } as unknown as FloorPlan;
 
@@ -60,12 +59,6 @@ describe('getLightTints', () => {
       { area: square(100, 0, 100), isBright: true },
     ]);
   });
-
-  it('uses a light\'s own tint area when it has one', () => {
-    const devices = new Map([light(4, true)].map((d) => [d.id, d]));
-
-    expect(getLightTints(plan, devices)).toEqual([{ area: square(100, 50, 50), isBright: true }]);
-  });
 });
 
 describe('getDoorShape', () => {
@@ -91,9 +84,9 @@ describe('getDoorShape', () => {
 
 describe('getHeaderSpan', () => {
   it('measures from the header to the wall on its right, below the header', () => {
-    const lShape = { header: [0, 0], floor: [[0, 0], [300, 0], [300, 10], [100, 10], [100, 100], [0, 100]] } as unknown as FloorPlan['rooms'][number];
+    const lShape: FloorPlanPoint[] = [[0, 0], [300, 0], [300, 10], [100, 10], [100, 100], [0, 100]];
 
-    expect(getHeaderSpan(lShape)).toBe(100);
+    expect(getHeaderSpan(lShape, [0, 0])).toBe(100);
   });
 });
 

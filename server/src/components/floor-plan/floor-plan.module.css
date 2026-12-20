@@ -245,14 +245,6 @@
   cursor: pointer;
 }
 
-@media (hover: hover) {
-  .roomTarget:hover {
-    stroke: #6ba6c6;
-    stroke-opacity: 0.5;
-    stroke-width: 8;
-  }
-}
-
 .modalTitle {
   display: block;
   margin-bottom: 6px;
