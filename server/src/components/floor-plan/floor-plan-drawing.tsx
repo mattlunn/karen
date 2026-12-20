@@ -3,7 +3,7 @@ import type { FloorPlan, FloorPlanLine, FloorPlanPoint, FloorPlanRoom, RestDevic
 import { findCapability } from '../../helpers/device';
 import { getDoorShape, getLightTints, WALL_THICKNESS } from './helpers';
 import styles from './floor-plan.module.css';
-import { AMBER, GRAY_0, GRAY_1, GRAY_3, GRAY_6, LIGHT_TINT_BRIGHT, LIGHT_TINT_DIM, RED, RED_TINT, STRIP_BLUE, WALL } from './colors';
+import { GRAY_0, GRAY_1, GRAY_3, GRAY_6, LIGHT_TINT_BRIGHT, LIGHT_TINT_DIM, RED, RED_TINT, STRIP_BLUE, WALL } from './colors';
 
 const SURFACE_FILL = { floor: '#fff', tile: GRAY_0, garage: GRAY_1 };
 const FIXTURE_STYLE = {
@@ -12,7 +12,6 @@ const FIXTURE_STYLE = {
   carRoof: { fill: '#c9ced6' },
   carGlass: { fill: '#bcc2cc' },
 };
-const CANDLES_PER_BRIDGE = 7;
 
 const points = (polygon: FloorPlanPoint[]) => polygon.map(([x, y]) => `${x},${y}`).join(' ');
 const lineProps = ([x1, y1, x2, y2]: FloorPlanLine) => ({ x1, y1, x2, y2 });
@@ -24,7 +23,6 @@ interface FloorPlanDrawingProps {
 }
 
 export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: FloorPlanDrawingProps) {
-  const isOn = (deviceId: number) => findCapability(devicesById.get(deviceId), 'LIGHT')?.isOn.value === true;
   const isOpen = (deviceId: number) => findCapability(devicesById.get(deviceId), 'CONTACT_SENSOR')?.isOpen.value === true;
   const fixtures = (kinds: string[]) => plan.fixtures.filter((fixture) => kinds.includes(fixture.kind)).map((fixture, i) => (
     <path key={i} d={fixture.path} {...FIXTURE_STYLE[fixture.kind]} />
@@ -61,16 +59,6 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
         </g>
       ))}
       {plan.mullions.map((mullion, i) => <line key={i} {...lineProps(mullion)} stroke={WALL} strokeWidth={5} />)}
-
-      {plan.candleBridges.filter((bridge) => isOn(bridge.deviceId)).map((bridge) => {
-        const [x1, y1, x2, y2] = bridge.window;
-
-        return Array.from({ length: CANDLES_PER_BRIDGE }, (_, i) => {
-          const along = i / (CANDLES_PER_BRIDGE - 1);
-
-          return <circle key={`${bridge.deviceId}-${i}`} cx={x1 + (x2 - x1) * along} cy={y1 + (y2 - y1) * along} r={7} fill={AMBER} stroke="#fff" strokeWidth={3} />;
-        });
-      })}
 
       {plan.doors.map((door) => {
         const shape = getDoorShape(door);

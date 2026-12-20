@@ -38,10 +38,6 @@ router.get<Record<string, never>, FloorPlansApiResponse>('/', (req, res) => {
         wallLine: door.wall_line,
         hinge: door.hinge,
       })),
-      candleBridges: plan.candle_bridges.map((bridge) => ({
-        deviceId: bridge.device_id,
-        window: line(bridge.window),
-      })),
       deviceGroups: plan.device_groups.map((group) => ({
         at: point(group.at),
         direction: group.direction,

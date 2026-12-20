@@ -670,7 +670,6 @@ export interface FloorPlan {
   fixtures: { kind: 'unit' | 'carBody' | 'carGlass' | 'carRoof'; path: string }[];
   rooms: FloorPlanRoom[];
   doors: FloorPlanDoor[];
-  candleBridges: { deviceId: number; window: FloorPlanLine }[];
   deviceGroups: FloorPlanDeviceGroup[];
 }
 

@@ -50,7 +50,6 @@ export interface FloorPlanConfig {
     wall_line: number;
     hinge: 'from' | 'to';
   }[];
-  candle_bridges: { device_id: number; window: FloorPlanLine }[];
   device_groups: {
     at: FloorPlanPoint;
     direction: 'horizontal' | 'vertical';
