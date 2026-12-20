@@ -1,5 +1,6 @@
 import { Device, Log } from '../../models';
 import { HeatPumpMode, HeatPumpDHWMode } from '../../models/capabilities';
+import type { DHWBoostMinutes } from '../../api/types';
 import config from '../../config';
 import dayjs from '../../dayjs';
 import nowAndSetCron from '../../helpers/now-and-set-cron';
@@ -9,7 +10,7 @@ import { createBackgroundTransaction } from '../../helpers/newrelic';
 import { formatDuration } from '../../helpers/date';
 import EbusClient from './client';
 import { storeRunningMetrics } from './history';
-import { setDHWMode, setDHWBoost, getPlannedDHWWindow, getLegionellaCycles } from './dhw';
+import { setDHWMode, setDHWBoostMinutes, getDHWBoostSchedule, getPlannedDHWWindow, getLegionellaCycles } from './dhw';
 
 const STATUSCODE_TO_MODE: Record<string, HeatPumpMode> = {
   'Heating': 'HEATING',
@@ -30,7 +31,8 @@ Device.registerProvider('ebusd', {
   provideHeatPumpCapability() {
     return {
       setDHWMode: (_device: Device, mode: HeatPumpDHWMode) => setDHWMode(mode),
-      setDHWBoost: (_device: Device, on: boolean) => setDHWBoost(on),
+      setDHWBoostMinutes: (_device: Device, minutes: DHWBoostMinutes) => setDHWBoostMinutes(minutes),
+      getDHWBoostSchedule: () => getDHWBoostSchedule(),
       getPlannedDHWWindow: (device: Device) => getPlannedDHWWindow(device),
       getLegionellaCycles: (device: Device, since: Date, until: Date, limit?: number) => getLegionellaCycles(device, since, until, limit),
     };

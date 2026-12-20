@@ -12,8 +12,24 @@ import { useAlarmMutation } from '../hooks/mutations/use-security-mutations';
 import { useHeatingMutation } from '../hooks/mutations/use-heating-mutations';
 import { humanDate } from '../helpers/date';
 import dayjs from '../dayjs';
-import type { AlarmMode, CentralHeatingMode, DHWHeatingMode } from '../api/types';
+import type { AlarmMode, CentralHeatingMode, DHWHeatingMode, DHWStatus, DHWBoostMinutes } from '../api/types';
 import styles from './house-status.module.css';
+
+const BOOST_STEPS: DHWBoostMinutes[] = [0, 30, 60, 90];
+
+function nextBoostMinutes({ boostSchedule }: DHWStatus): DHWBoostMinutes {
+  const current = boostSchedule?.minutes ?? 0;
+
+  return BOOST_STEPS[(BOOST_STEPS.indexOf(current) + 1) % BOOST_STEPS.length];
+}
+
+function boostLabel({ isBoosting, boostSchedule }: DHWStatus): string {
+  if (boostSchedule !== null) {
+    return `${boostSchedule.minutes}m · until ${dayjs(boostSchedule.endsAt).format('HH:mm')}`;
+  }
+
+  return isBoosting ? 'Boosting' : 'Boost';
+}
 
 export default function HouseStatus() {
   const { isLoading: usersLoading, data: usersData } = useUsers();
@@ -95,9 +111,9 @@ export default function HouseStatus() {
           variant={dhwStatus.isBoosting ? 'filled' : 'default'}
           color="blue"
           disabled={heatingMutating}
-          onClick={() => updateHeating({ dhwBoost: !dhwStatus.isBoosting })}
+          onClick={() => updateHeating({ dhwBoostMinutes: nextBoostMinutes(dhwStatus) })}
         >
-          {dhwStatus.isBoosting ? 'Boosting' : 'Boost'}
+          {boostLabel(dhwStatus)}
         </Button>
       </div>
 
