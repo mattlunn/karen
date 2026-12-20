@@ -1,5 +1,5 @@
 import type { DeviceIcon, FloorPlan, FloorPlanDoor, FloorPlanPoint, RestDeviceResponse } from '../../api/types';
-import { chooseClimateDetail, findRoomAt, getDoorShape, getHeaderSpan, getLightTints, isInside } from './helpers';
+import { chooseClimateDetail, getDoorShape, getHeaderSpan, getRoomLighting, isInside } from './helpers';
 
 function state<T>(value: T) {
   return { start: '', end: null, lastReported: '', value };
@@ -43,21 +43,14 @@ describe('isInside', () => {
   });
 });
 
-describe('findRoomAt', () => {
-  it('returns the room containing the point', () => {
-    expect(findRoomAt(plan, [150, 10])?.name).toBe('Right');
-    expect(findRoomAt(plan, [250, 10])).toBeUndefined();
-  });
-});
+describe('getRoomLighting', () => {
+  it('goes by the brightest light that is on in the room, ignoring lights with their own icon', () => {
+    const devices = new Map([light(1, true, 40), light(2, false), light(3, true, null, 'star')].map((d) => [d.id, d]));
+    const [left, right] = plan.rooms;
 
-describe('getLightTints', () => {
-  it('tints the room of each light that is on, dimmest first', () => {
-    const devices = new Map([light(1, true, 40), light(2, true, 90), light(3, true, null, 'star'), light(4, false)].map((d) => [d.id, d]));
-
-    expect(getLightTints(plan, devices)).toEqual([
-      { area: square(0, 0, 100), isBright: false },
-      { area: square(100, 0, 100), isBright: true },
-    ]);
+    expect(getRoomLighting(left, plan.deviceGroups, devices)).toBe('dim');
+    expect(getRoomLighting(right, plan.deviceGroups, devices)).toBeNull();
+    expect(getRoomLighting(right, plan.deviceGroups, new Map([light(2, true, 90), light(3, true, 20)].map((d) => [d.id, d])))).toBe('bright');
   });
 });
 

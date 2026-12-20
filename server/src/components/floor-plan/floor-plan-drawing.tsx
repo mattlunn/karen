@@ -1,11 +1,12 @@
 import React from 'react';
 import type { FloorPlan, FloorPlanLine, FloorPlanPoint, FloorPlanRoom, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
-import { getDoorShape, getLightTints, WALL_THICKNESS } from './helpers';
+import { getDoorShape, getRoomLighting, WALL_THICKNESS } from './helpers';
 import styles from './floor-plan.module.css';
 import { GRAY_0, GRAY_1, GRAY_3, GRAY_6, LIGHT_TINT_BRIGHT, LIGHT_TINT_DIM, RED, RED_TINT, STRIP_BLUE, WALL } from './colors';
 
 const SURFACE_FILL = { standard: '#fff', shaded: GRAY_0, hatched: GRAY_1 };
+const LIT_FILL = { bright: LIGHT_TINT_BRIGHT, dim: LIGHT_TINT_DIM };
 const FIXTURE_STYLE = {
   unit: { fill: GRAY_1, stroke: GRAY_3, strokeWidth: 3 },
   carBody: { fill: '#d6dae1' },
@@ -40,15 +41,16 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
 
       <polygon points={points(plan.walls.exteriorOutside)} fill={WALL} />
       <polygon points={points(plan.walls.exteriorInside)} fill="#fff" />
-      {plan.rooms.map((room, i) => (
-        <React.Fragment key={i}>
-          <polygon points={points(room.floor)} fill={SURFACE_FILL[room.surface]} />
-          {room.surface === 'hatched' && <polygon points={points(room.floor)} fill="url(#floor-plan-hatch)" />}
-        </React.Fragment>
-      ))}
-      {getLightTints(plan, devicesById).map((tint, i) => (
-        <polygon key={i} points={points(tint.area)} fill={tint.isBright ? LIGHT_TINT_BRIGHT : LIGHT_TINT_DIM} />
-      ))}
+      {plan.rooms.map((room, i) => {
+        const lighting = getRoomLighting(room, plan.deviceGroups, devicesById);
+
+        return (
+          <React.Fragment key={i}>
+            <polygon points={points(room.floor)} fill={lighting ? LIT_FILL[lighting] : SURFACE_FILL[room.surface]} />
+            {room.surface === 'hatched' && <polygon points={points(room.floor)} fill="url(#floor-plan-hatch)" />}
+          </React.Fragment>
+        );
+      })}
       {fixtures(['unit'])}
 
       {plan.walls.interior.map((wall, i) => <line key={i} {...lineProps(wall)} stroke={WALL} strokeWidth={11} />)}

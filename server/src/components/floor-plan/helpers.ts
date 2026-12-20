@@ -1,4 +1,4 @@
-import type { FloorPlan, FloorPlanDoor, FloorPlanLine, FloorPlanPoint, FloorPlanRoom, RestDeviceResponse } from '../../api/types';
+import type { FloorPlan, FloorPlanDeviceGroup, FloorPlanDoor, FloorPlanLine, FloorPlanPoint, FloorPlanRoom, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
 
 export const WALL_THICKNESS = 24;
@@ -18,36 +18,21 @@ export function isInside([x, y]: FloorPlanPoint, polygon: FloorPlanPoint[]): boo
   return inside;
 }
 
-export function findRoomAt(plan: FloorPlan, point: FloorPlanPoint): FloorPlanRoom | undefined {
-  return plan.rooms.find((room) => isInside(point, room.floor));
-}
-
-export interface LightTint {
-  area: FloorPlanPoint[];
-  isBright: boolean;
-}
-
-// Brighter tints come last, so they paint over dimmer lights in the same area.
-export function getLightTints(plan: FloorPlan, devicesById: Map<number, RestDeviceResponse>): LightTint[] {
-  const tints: (LightTint & { brightness: number })[] = [];
-
-  for (const group of plan.deviceGroups) {
-    for (const { deviceId } of group.devices) {
-      const device = devicesById.get(deviceId);
+export function getRoomLighting(room: FloorPlanRoom, deviceGroups: FloorPlanDeviceGroup[], devicesById: Map<number, RestDeviceResponse>): 'bright' | 'dim' | null {
+  const brightnesses = deviceGroups
+    .filter((group) => isInside(group.at, room.floor))
+    .flatMap((group) => group.devices.map(({ deviceId }) => devicesById.get(deviceId)))
+    .flatMap((device) => {
       const light = findCapability(device, 'LIGHT');
-      const area = findRoomAt(plan, group.at)?.floor;
 
-      if (!light?.isOn.value || !area || device?.icon) {
-        continue;
-      }
+      return light?.isOn.value && !device?.icon ? [light.brightness.value ?? 100] : [];
+    });
 
-      const brightness = light.brightness.value ?? 100;
-
-      tints.push({ area, brightness, isBright: brightness >= 60 });
-    }
+  if (brightnesses.length === 0) {
+    return null;
   }
 
-  return tints.sort((a, b) => a.brightness - b.brightness).map(({ area, isBright }) => ({ area, isBright }));
+  return Math.max(...brightnesses) >= 60 ? 'bright' : 'dim';
 }
 
 export interface DoorShape {
