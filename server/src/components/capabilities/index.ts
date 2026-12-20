@@ -17,6 +17,7 @@ export {
   getCapabilityConfig,
   getDeviceMetrics,
   getDeviceIcon,
+  getFloorPlanButton,
   getDeviceGraphSections,
   getDeviceGraphSection,
   getMetricIconColor,

@@ -55,6 +55,7 @@ import {
 import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse } from '../../api/types';
 import ChargeScheduleModal from '../modals/charge-schedule-modal';
 import { NumberInputControl, NumericControl, TelevisionSourceControl, ThermostatTargetControl, ToggleControl } from './controls';
+import { ToggleButton, VehicleButton } from './floor-plan-buttons';
 import dayjs from '../../dayjs';
 import { humanDate, formatDuration } from '../../helpers/date';
 import { formatValueOrUnknown as v } from '../../helpers/format';
@@ -153,6 +154,7 @@ export const registry: CapabilityUIRegistry = {
   ELECTRIC_VEHICLE: {
     priority: 15,
     icon: faCar,
+    getFloorPlanButton: (cap, device) => <VehicleButton device={device} vehicle={cap} />,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.odometer, {
         icon: faRoad,
@@ -512,6 +514,7 @@ export const registry: CapabilityUIRegistry = {
     priority: 30,
     icon: faLightbulb,
     group: 'Lights',
+    getFloorPlanButton: (cap, device) => <ToggleButton device={device} isOn={cap.isOn.value === true} brightness={cap.brightness.value} onChange={(isOn) => updateLight(device.id, { isOn })} />,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.isOn, {
         icon: faLightbulb,
@@ -536,6 +539,7 @@ export const registry: CapabilityUIRegistry = {
     priority: 35,
     icon: faLock,
     group: 'Doors',
+    getFloorPlanButton: (cap, device) => <ToggleButton device={device} isOn={cap.isLocked.value === false} onChange={(isOn) => updateLock(device.id, { isLocked: !isOn })} />,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.isLocked, {
         icon: (e) => e.value === false ? faDoorOpen : faDoorClosed,
@@ -554,6 +558,7 @@ export const registry: CapabilityUIRegistry = {
     priority: 40,
     icon: faPlug,
     group: 'Switches',
+    getFloorPlanButton: (cap, device) => <ToggleButton device={device} isOn={cap.isOn.value === true} onChange={(isOn) => updateSwitch(device.id, { isOn })} />,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.isOn, {
         icon: (e) => e.value === true ? faToggleOn : faToggleOff,

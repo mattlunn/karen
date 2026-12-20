@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { faFire, faQuestion, faStar, faTree } from '@fortawesome/free-solid-svg-icons';
 import type { DeviceIcon, RestDeviceResponse } from '../../api/types';
@@ -57,6 +58,15 @@ export function getDeviceIcon(device: RestDeviceResponse): IconDefinition {
   const configs = device.capabilities.map((capability) => registry[capability.type]);
 
   return configs.sort((a, b) => a.priority - b.priority)[0]?.icon ?? faQuestion;
+}
+
+export function getFloorPlanButton(device: RestDeviceResponse): ReactNode {
+  const capability = device.capabilities
+    .filter((c) => registry[c.type].getFloorPlanButton)
+    .sort((a, b) => registry[a.type].priority - registry[b.type].priority)[0];
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return capability && (registry[capability.type].getFloorPlanButton as any)(capability, device);
 }
 
 /**

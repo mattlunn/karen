@@ -179,6 +179,7 @@ export interface CapabilityUIConfig<T extends CapabilityType> {
     device: RestDeviceResponse
   ) => CapabilityMetric[];
   getGraphSections?: (capability: ExtractCapability<T>) => GraphSectionConfig[];
+  getFloorPlanButton?: (capability: ExtractCapability<T>, device: RestDeviceResponse) => ReactNode;
 }
 
 /**
