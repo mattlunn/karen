@@ -1,7 +1,6 @@
 import React from 'react';
 import { useMediaQuery } from '@mantine/hooks';
 import Security from '../security';
-import Groups from '../groups';
 import FloorPlanSection from '../floor-plan/floor-plan-section';
 import HouseStatus from '../house-status';
 import PageLoader from '../page-loader';
@@ -23,15 +22,7 @@ export default function Home() {
     <>
       {!isDesktop && <HouseStatus />}
       <Security cameras={cameras} />
-      {floorPlanData?.floorPlans.length ? (
-        <FloorPlanSection plans={floorPlanData.floorPlans} devices={data.devices} />
-      ) : (
-        <Groups
-          rooms={data.rooms}
-          devices={data.devices}
-          loading={isLoading}
-        />
-      )}
+      {floorPlanData && floorPlanData.floorPlans.length > 0 && <FloorPlanSection plans={floorPlanData.floorPlans} devices={data.devices} />}
     </>
   );
 }
