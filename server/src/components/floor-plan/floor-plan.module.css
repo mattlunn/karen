@@ -2,9 +2,14 @@
   padding: 20px;
 }
 
-.plan {
-  max-width: 760px;
-  margin: 0 auto;
+.floors {
+  display: flex;
+  flex-direction: column;
+}
+
+.sideBySide {
+  flex-direction: row;
+  align-items: flex-start;
 }
 
 .overlay {
@@ -35,7 +40,7 @@
 .climate {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 4px;
   font-size: 10.5px;
   color: var(--mantine-color-gray-6);
 }
@@ -47,7 +52,7 @@
 
 .flame {
   color: var(--mantine-color-orange-6);
-  margin-right: -3px;
+  margin-right: -1px;
   font-size: 11px;
 }
 
@@ -55,13 +60,9 @@
   color: #6ba6c6;
 }
 
-.group,
-.pill {
+.group {
   position: absolute;
   transform: translate(-50%, -50%);
-}
-
-.group {
   display: flex;
   gap: 2px;
   padding: 3px;
@@ -109,20 +110,6 @@
   box-shadow: 0 1px 3px rgba(33, 37, 41, 0.18);
   font-size: 11px;
   white-space: nowrap;
-}
-
-.locked {
-  color: var(--mantine-color-green-7);
-}
-
-.unlocked {
-  color: var(--mantine-color-yellow-7);
-  font-weight: 700;
-}
-
-.lowBattery {
-  color: var(--mantine-color-orange-6);
-  font-weight: 700;
 }
 
 .vehicle {
@@ -228,40 +215,14 @@
   right: 4px;
 }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  min-height: 30px;
-  margin-bottom: 12px;
-}
-
 .roomTarget {
   fill: transparent;
   cursor: pointer;
 }
 
-@media (hover: hover) {
-  .roomTarget:hover {
-    stroke: #6ba6c6;
-    stroke-opacity: 0.5;
-    stroke-width: 8;
-  }
-}
-
 .modalTitle {
-  display: block;
-  margin-bottom: 6px;
   font-size: 20px;
   font-weight: 700;
-}
-
-.chip {
-  padding: 3px 8px;
-  border-radius: 5px;
-  background: var(--mantine-color-gray-1);
-  color: var(--mantine-color-gray-7);
-  font-size: 12px;
-  font-weight: 400;
 }
 
 .rowGroup {
@@ -320,15 +281,11 @@
   color: var(--mantine-color-gray-5);
 }
 
-.stepper {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.stepperValue {
-  min-width: 48px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 600;
+.floorName {
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mantine-color-gray-6);
 }

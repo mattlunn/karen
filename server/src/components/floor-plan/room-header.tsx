@@ -8,7 +8,7 @@ import type { RoomClimate } from './helpers';
 import styles from './floor-plan.module.css';
 
 const INSET = 8;
-const GAP = 6;
+const GAP = 4;
 const ICON_WITH_GAP_WIDTH = 17;
 const INTERIOR_HALF_WALL = 6;
 
@@ -44,7 +44,7 @@ export default function RoomHeader({ room, climate, scale, left, top, onClick }:
       temperature: measure(temperature, 14, 700) + (climate.isHeating ? ICON_WITH_GAP_WIDTH : 0),
       target: GAP + measure(target, 10.5, 400),
       humidity: humidity ? GAP + ICON_WITH_GAP_WIDTH + measure(humidity, 10.5, 400) : 0,
-    }, (getHeaderSpan(room) - INTERIOR_HALF_WALL) * scale - INSET * 2)
+    }, (getHeaderSpan(room.floor, room.header) - INTERIOR_HALF_WALL) * scale - INSET * 2)
     : null;
 
   return (

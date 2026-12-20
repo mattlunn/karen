@@ -11,6 +11,5 @@ export const GRAY_3 = '#dee2e6';
 export const GRAY_5 = '#adb5bd';
 export const GRAY_6 = '#868e96';
 export const GRAY_7 = '#495057';
-export const GRAY_9 = '#212529';
 export const LIGHT_TINT_BRIGHT = '#fff3d9';
 export const LIGHT_TINT_DIM = '#fff7e6';

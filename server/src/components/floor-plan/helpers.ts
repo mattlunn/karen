@@ -1,53 +1,24 @@
-import type { FloorPlan, FloorPlanDoor, FloorPlanLine, FloorPlanPoint, FloorPlanRoom, RestDeviceResponse } from '../../api/types';
+import type { FloorPlan, FloorPlanDeviceGroup, FloorPlanDoor, FloorPlanLine, FloorPlanPoint, FloorPlanRoom, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
 
 export const WALL_THICKNESS = 24;
 
-export function isInside([x, y]: FloorPlanPoint, polygon: FloorPlanPoint[]): boolean {
-  let inside = false;
+export function getLightTints(plan: FloorPlan, devicesById: Map<number, RestDeviceResponse>): { area: FloorPlanPoint[]; isBright: boolean }[] {
+  const tints = plan.deviceGroups.flatMap((group) => group.devices).flatMap(({ deviceId, tint }) => {
+    const device = devicesById.get(deviceId);
+    const light = findCapability(device, 'LIGHT');
 
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [xi, yi] = polygon[i];
-    const [xj, yj] = polygon[j];
-
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
-      inside = !inside;
+    if (!device || !light?.isOn.value || device.icon) {
+      return [];
     }
-  }
 
-  return inside;
-}
+    const brightness = light.brightness.value ?? 100;
+    const areas = tint ? [tint] : plan.rooms.filter((room) => room.roomId !== null && room.roomId === device.roomId).map((room) => room.floor);
 
-export function findRoomAt(plan: FloorPlan, point: FloorPlanPoint): FloorPlanRoom | undefined {
-  return plan.rooms.find((room) => isInside(point, room.floor));
-}
+    return areas.map((area) => ({ area, brightness }));
+  });
 
-export interface LightTint {
-  area: FloorPlanPoint[];
-  isBright: boolean;
-}
-
-// Brighter tints come last, so they paint over dimmer lights in the same area.
-export function getLightTints(plan: FloorPlan, devicesById: Map<number, RestDeviceResponse>): LightTint[] {
-  const tints: (LightTint & { brightness: number })[] = [];
-
-  for (const group of plan.deviceGroups) {
-    for (const { deviceId, tint } of group.devices) {
-      const device = devicesById.get(deviceId);
-      const light = findCapability(device, 'LIGHT');
-      const area = tint ?? findRoomAt(plan, group.at)?.floor;
-
-      if (!light?.isOn.value || !area || device?.icon) {
-        continue;
-      }
-
-      const brightness = light.brightness.value ?? 100;
-
-      tints.push({ area, brightness, isBright: brightness >= 60 });
-    }
-  }
-
-  return tints.sort((a, b) => a.brightness - b.brightness).map(({ area, isBright }) => ({ area, isBright }));
+  return tints.sort((a, b) => a.brightness - b.brightness).map(({ area, brightness }) => ({ area, isBright: brightness >= 60 }));
 }
 
 export interface DoorShape {
@@ -103,14 +74,13 @@ export function getRoomClimate(device: RestDeviceResponse | undefined): RoomClim
 }
 
 // The room's floor from the header's x to the wall on its right, a little below the header's corner.
-export function getHeaderSpan(room: FloorPlanRoom): number {
-  const [headerX, headerY] = room.header;
+export function getHeaderSpan(floor: FloorPlanPoint[], [headerX, headerY]: FloorPlanPoint): number {
   const y = headerY + 20;
   const crossings: number[] = [];
 
-  for (let i = 0, j = room.floor.length - 1; i < room.floor.length; j = i++) {
-    const [xi, yi] = room.floor[i];
-    const [xj, yj] = room.floor[j];
+  for (let i = 0, j = floor.length - 1; i < floor.length; j = i++) {
+    const [xi, yi] = floor[i];
+    const [xj, yj] = floor[j];
 
     if ((yi > y) !== (yj > y)) {
       crossings.push(xi + ((y - yi) * (xj - xi)) / (yj - yi));

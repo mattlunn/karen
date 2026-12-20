@@ -20,12 +20,7 @@ export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[]
   const capabilitiesWithMetrics: { priority: number; metrics: CapabilityMetric[] }[] = [];
 
   for (const capability of device.capabilities) {
-    if (capability.type === null) {
-      continue;
-    }
-
-    const capType = capability.type as CapabilityType;
-    const config = registry[capType];
+    const config = registry[capability.type];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const metrics = (config.getCapabilityMetrics as any)(capability, device) as CapabilityMetric[];
 
@@ -52,14 +47,14 @@ export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[]
   return result;
 }
 
-const DEVICE_ICONS: Record<DeviceIcon, IconDefinition> = { candles: faStar, tree: faTree, fire: faFire };
+const DEVICE_ICONS: Record<DeviceIcon, IconDefinition> = { star: faStar, tree: faTree, fire: faFire };
 
 export function getDeviceIcon(device: RestDeviceResponse): IconDefinition {
   if (device.icon) {
     return DEVICE_ICONS[device.icon];
   }
 
-  const configs = device.capabilities.flatMap((capability) => capability.type ? [registry[capability.type as CapabilityType]] : []);
+  const configs = device.capabilities.map((capability) => registry[capability.type]);
 
   return configs.sort((a, b) => a.priority - b.priority)[0]?.icon ?? faQuestion;
 }
@@ -71,10 +66,6 @@ export function getDeviceGraphSections(device: RestDeviceResponse): GraphSection
   const sections: GraphSectionConfig[] = [];
 
   for (const capability of device.capabilities) {
-    if (capability.type === null) {
-      continue;
-    }
-
     const config = registry[capability.type];
 
     if (config.getGraphSections) {

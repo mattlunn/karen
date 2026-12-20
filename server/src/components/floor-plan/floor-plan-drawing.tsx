@@ -5,7 +5,7 @@ import { getDoorShape, getLightTints, WALL_THICKNESS } from './helpers';
 import styles from './floor-plan.module.css';
 import { GRAY_0, GRAY_1, GRAY_3, GRAY_6, LIGHT_TINT_BRIGHT, LIGHT_TINT_DIM, RED, RED_TINT, STRIP_BLUE, WALL } from './colors';
 
-const SURFACE_FILL = { floor: '#fff', tile: GRAY_0, garage: GRAY_1 };
+const SURFACE_FILL = { standard: '#fff', shaded: GRAY_0, hatched: GRAY_1 };
 const FIXTURE_STYLE = {
   unit: { fill: GRAY_1, stroke: GRAY_3, strokeWidth: 3 },
   carBody: { fill: '#d6dae1' },
@@ -23,7 +23,6 @@ interface FloorPlanDrawingProps {
 }
 
 export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: FloorPlanDrawingProps) {
-  const isOpen = (deviceId: number) => findCapability(devicesById.get(deviceId), 'CONTACT_SENSOR')?.isOpen.value === true;
   const fixtures = (kinds: string[]) => plan.fixtures.filter((fixture) => kinds.includes(fixture.kind)).map((fixture, i) => (
     <path key={i} d={fixture.path} {...FIXTURE_STYLE[fixture.kind]} fill={fixture.fill ?? FIXTURE_STYLE[fixture.kind].fill} />
   ));
@@ -38,12 +37,12 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
 
       {fixtures(['carBody', 'carRoof', 'carGlass'])}
 
-      <polygon points={points(plan.walls.outer)} fill={WALL} />
-      <polygon points={points(plan.walls.inner)} fill="#fff" />
-      {plan.rooms.map((room) => (
-        <React.Fragment key={room.name}>
+      <polygon points={points(plan.walls.exteriorOutside)} fill={WALL} />
+      <polygon points={points(plan.walls.exteriorInside)} fill="#fff" />
+      {plan.rooms.map((room, i) => (
+        <React.Fragment key={i}>
           <polygon points={points(room.floor)} fill={SURFACE_FILL[room.surface]} />
-          {room.surface === 'garage' && <polygon points={points(room.floor)} fill="url(#floor-plan-hatch)" />}
+          {room.surface === 'hatched' && <polygon points={points(room.floor)} fill="url(#floor-plan-hatch)" />}
         </React.Fragment>
       ))}
       {getLightTints(plan, devicesById).map((tint, i) => (
@@ -58,12 +57,11 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
           <line {...lineProps(window)} stroke={STRIP_BLUE} strokeWidth={5} />
         </g>
       ))}
-      {plan.mullions.map((mullion, i) => <line key={i} {...lineProps(mullion)} stroke={WALL} strokeWidth={5} />)}
 
       {plan.doors.map((door) => {
         const shape = getDoorShape(door);
 
-        if (!isOpen(door.deviceId)) {
+        if (findCapability(devicesById.get(door.deviceId), 'CONTACT_SENSOR')?.isOpen.value !== true) {
           return (
             <g key={door.deviceId}>
               <line {...lineProps(shape.gap)} stroke="#fff" strokeWidth={WALL_THICKNESS} />
@@ -82,8 +80,8 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
         );
       })}
 
-      {plan.rooms.filter((room) => room.roomId !== null).map((room) => (
-        <polygon key={room.name} points={points(room.floor)} className={styles.roomTarget} onClick={() => onRoomClick(room)} />
+      {plan.rooms.filter((room) => room.roomId !== null).map((room, i) => (
+        <polygon key={i} points={points(room.floor)} className={styles.roomTarget} onClick={() => onRoomClick(room)} />
       ))}
     </svg>
   );

@@ -1,3 +1,5 @@
+import type { IconName } from '@fortawesome/fontawesome-svg-core';
+
 export interface ApiErrorResponse {
   error: string;
 }
@@ -149,8 +151,6 @@ export type CapabilityApiResponseBase = {
   isOn: BooleanStateApiResponse;
   targetTemperature: NumericStateApiResponse;
   currentTemperature: NumericStateApiResponse;
-} | {
-  type: null;
 };
 
 // A device can expose several instances of one capability (e.g. a presence
@@ -369,7 +369,7 @@ export interface DHWStatus {
 }
 
 // /api/devices endpoint
-export type DeviceIcon = 'candles' | 'tree' | 'fire';
+export type DeviceIcon = Extract<IconName, 'star' | 'tree' | 'fire'>;
 
 export interface RestDeviceResponse {
   id: number;
@@ -628,7 +628,7 @@ export interface FloorPlanRoom {
   climateDeviceId: number | null;
   floor: FloorPlanPoint[];
   header: FloorPlanPoint;
-  surface: 'floor' | 'tile' | 'garage';
+  surface: 'standard' | 'shaded' | 'hatched';
 }
 
 export interface FloorPlanDoor {
@@ -653,12 +653,11 @@ export interface FloorPlan {
   name: string;
   viewBox: [number, number, number, number];
   walls: {
-    outer: FloorPlanPoint[];
-    inner: FloorPlanPoint[];
+    exteriorOutside: FloorPlanPoint[];
+    exteriorInside: FloorPlanPoint[];
     interior: FloorPlanLine[];
   };
   windows: FloorPlanLine[];
-  mullions: FloorPlanLine[];
   fixtures: { kind: 'unit' | 'carBody' | 'carGlass' | 'carRoof'; path: string; fill?: string }[];
   rooms: FloorPlanRoom[];
   doors: FloorPlanDoor[];

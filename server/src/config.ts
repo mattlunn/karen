@@ -27,12 +27,11 @@ export interface FloorPlanConfig {
   name: string;
   view_box: [number, number, number, number];
   walls: {
-    outer: FloorPlanPoint[];
-    inner: FloorPlanPoint[];
+    exterior_outside: FloorPlanPoint[];
+    exterior_inside: FloorPlanPoint[];
     interior: FloorPlanLine[];
   };
   windows: FloorPlanLine[];
-  mullions: FloorPlanLine[];
   fixtures: { kind: 'unit' | 'carBody' | 'carGlass' | 'carRoof'; path: string; fill?: string }[];
   rooms: {
     name: string;
@@ -40,7 +39,7 @@ export interface FloorPlanConfig {
     climate_device_id: number | null;
     floor: FloorPlanPoint[];
     header: FloorPlanPoint;
-    surface: 'floor' | 'tile' | 'garage';
+    surface: 'standard' | 'shaded' | 'hatched';
   }[];
   doors: {
     device_id: number;
@@ -303,7 +302,7 @@ export interface AppConfig {
     }[];
   };
   automations: AutomationConfig[];
-  floor_plans?: FloorPlanConfig[];
+  floor_plans: FloorPlanConfig[];
   port: number;
   trust_proxy: boolean;
   days_to_keep_recordings_while_home: number;

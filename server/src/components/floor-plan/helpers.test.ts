@@ -1,11 +1,11 @@
-import type { DeviceIcon, FloorPlan, FloorPlanDoor, RestDeviceResponse } from '../../api/types';
-import { chooseClimateDetail, findRoomAt, getDoorShape, getHeaderSpan, getLightTints, isInside } from './helpers';
+import type { DeviceIcon, FloorPlan, FloorPlanDoor, FloorPlanPoint, RestDeviceResponse } from '../../api/types';
+import { chooseClimateDetail, getDoorShape, getHeaderSpan, getLightTints } from './helpers';
 
 function state<T>(value: T) {
   return { start: '', end: null, lastReported: '', value };
 }
 
-function light(id: number, isOn: boolean, brightness: number | null = null, icon: DeviceIcon | null = null): RestDeviceResponse {
+function light(id: number, isOn: boolean, brightness: number | null, icon: DeviceIcon | null, roomId: number): RestDeviceResponse {
   return {
     id,
     name: `Light ${id}`,
@@ -13,58 +13,39 @@ function light(id: number, isOn: boolean, brightness: number | null = null, icon
     model: '',
     provider: '',
     providerId: '',
-    roomId: null,
+    roomId,
     icon,
     lastSeen: '',
     capabilities: [{ type: 'LIGHT', isOn: state(isOn), brightness: state(brightness) }],
   } as unknown as RestDeviceResponse;
 }
 
+const devices = (...lights: RestDeviceResponse[]) => new Map(lights.map((device) => [device.id, device]));
+
 const square = (x: number, y: number, size: number): [number, number][] => [[x, y], [x + size, y], [x + size, y + size], [x, y + size]];
 
 const plan = {
   rooms: [
-    { name: 'Left', floor: square(0, 0, 100) },
-    { name: 'Right', floor: square(100, 0, 100) },
+    { name: 'Left', roomId: 1, floor: square(0, 0, 100) },
+    { name: 'Right', roomId: 2, floor: square(100, 0, 100) },
   ],
   deviceGroups: [
     { at: [50, 50], direction: 'horizontal', devices: [{ deviceId: 1 }] },
-    { at: [150, 50], direction: 'horizontal', devices: [{ deviceId: 2 }, { deviceId: 3 }] },
-    { at: [150, 80], direction: 'horizontal', devices: [{ deviceId: 4, tint: square(100, 50, 50) }] },
+    { at: [150, 50], direction: 'horizontal', devices: [{ deviceId: 2 }, { deviceId: 3 }, { deviceId: 4, tint: square(150, 50, 20) }] },
   ],
 } as unknown as FloorPlan;
 
-describe('isInside', () => {
-  it('finds points inside an L-shaped polygon and not in its notch', () => {
-    const shape: [number, number][] = [[0, 0], [100, 0], [100, 50], [50, 50], [50, 100], [0, 100]];
-
-    expect(isInside([25, 75], shape)).toBe(true);
-    expect(isInside([75, 25], shape)).toBe(true);
-    expect(isInside([75, 75], shape)).toBe(false);
-  });
-});
-
-describe('findRoomAt', () => {
-  it('returns the room containing the point', () => {
-    expect(findRoomAt(plan, [150, 10])?.name).toBe('Right');
-    expect(findRoomAt(plan, [250, 10])).toBeUndefined();
-  });
-});
-
 describe('getLightTints', () => {
-  it('tints the room of each light that is on, dimmest first', () => {
-    const devices = new Map([light(1, true, 40), light(2, true, 90), light(3, true, null, 'candles'), light(4, false)].map((d) => [d.id, d]));
-
-    expect(getLightTints(plan, devices)).toEqual([
-      { area: square(0, 0, 100), isBright: false },
-      { area: square(100, 0, 100), isBright: true },
+  it('tints the room of each light that is on, or its own tint, dimmest first', () => {
+    expect(getLightTints(plan, devices(light(1, true, 90, null, 1), light(2, true, 40, null, 2), light(4, true, 20, null, 2)))).toEqual([
+      { area: square(150, 50, 20), isBright: false },
+      { area: square(100, 0, 100), isBright: false },
+      { area: square(0, 0, 100), isBright: true },
     ]);
   });
 
-  it('uses a light\'s own tint area when it has one', () => {
-    const devices = new Map([light(4, true)].map((d) => [d.id, d]));
-
-    expect(getLightTints(plan, devices)).toEqual([{ area: square(100, 50, 50), isBright: true }]);
+  it('leaves out lights that are off or have their own icon', () => {
+    expect(getLightTints(plan, devices(light(1, false, null, null, 1), light(3, true, null, 'star', 2)))).toEqual([]);
   });
 });
 
@@ -91,9 +72,9 @@ describe('getDoorShape', () => {
 
 describe('getHeaderSpan', () => {
   it('measures from the header to the wall on its right, below the header', () => {
-    const lShape = { header: [0, 0], floor: [[0, 0], [300, 0], [300, 10], [100, 10], [100, 100], [0, 100]] } as unknown as FloorPlan['rooms'][number];
+    const lShape: FloorPlanPoint[] = [[0, 0], [300, 0], [300, 10], [100, 10], [100, 100], [0, 100]];
 
-    expect(getHeaderSpan(lShape)).toBe(100);
+    expect(getHeaderSpan(lShape, [0, 0])).toBe(100);
   });
 });
 

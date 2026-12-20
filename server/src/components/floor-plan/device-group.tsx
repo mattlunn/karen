@@ -1,126 +1,49 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
-import { Button, Popover, Text, UnstyledButton } from '@mantine/core';
+import { UnstyledButton } from '@mantine/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faBatteryQuarter, faBolt, faLock, faLockOpen } from '@fortawesome/free-solid-svg-icons';
+import { faBolt } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
 import type { DeviceIcon, FloorPlanDeviceGroup, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
-import { getDeviceIcon } from '../capabilities';
-import { updateDeviceCache, updateLight, updateLock, updateSwitch } from '../../helpers/device-updates';
-import { AMBER, GRAY_9, GREEN, ORANGE } from './colors';
+import { getDeviceIcon, getDeviceMetrics, getMetricIconColor } from '../capabilities';
+import { useToggle } from '../capabilities/room-controls';
+import { AMBER, GREEN, ORANGE } from './colors';
 import styles from './floor-plan.module.css';
 
-const ON_COLORS: Record<DeviceIcon, string> = { candles: AMBER, tree: GREEN, fire: ORANGE };
-const LOW_BATTERY_PERCENTAGE = 25;
-
-interface DeviceGroupProps {
-  group: FloorPlanDeviceGroup;
-  devicesById: Map<number, RestDeviceResponse>;
-  left: number;
-  top: number;
-}
-
-export default function DeviceGroup({ group, devicesById, left, top }: DeviceGroupProps) {
-  const devices = group.devices.flatMap(({ deviceId }) => devicesById.get(deviceId) ?? []);
-  const [first] = devices;
-  const position = { left, top };
-
-  if (!first) {
-    return null;
-  }
-
-  if (findCapability(first, 'LOCK')) {
-    return <LockButton device={first} style={position} />;
-  }
-
-  if (findCapability(first, 'ELECTRIC_VEHICLE')) {
-    return <VehicleButton device={first} style={position} />;
-  }
-
-  return (
-    <div className={classNames(styles.group, group.direction === 'vertical' && styles.groupVertical)} style={position}>
-      {devices.map((device) => <DeviceButton key={device.id} device={device} />)}
-    </div>
-  );
-}
-
-export function useToggle(device: RestDeviceResponse) {
-  const queryClient = useQueryClient();
-  const light = findCapability(device, 'LIGHT');
-  const isOn = light ? light.isOn.value === true : findCapability(device, 'SWITCH')?.isOn.value === true;
-
-  const toggle = async () => {
-    const data = light ? await updateLight(device.id, { isOn: !isOn }) : await updateSwitch(device.id, { isOn: !isOn });
-
-    updateDeviceCache(queryClient, device.id, data);
-  };
-
-  return { isOn, brightness: light?.brightness.value ?? null, toggle };
-}
+const ON_COLORS: Record<DeviceIcon, string> = { star: AMBER, tree: GREEN, fire: ORANGE };
 
 function getOnColor(device: RestDeviceResponse) {
   if (device.icon) {
     return ON_COLORS[device.icon];
   }
 
-  return findCapability(device, 'TELEVISION') ? GRAY_9 : AMBER;
+  return getMetricIconColor(getDeviceMetrics(device)[0]);
 }
 
 function DeviceButton({ device }: { device: RestDeviceResponse }) {
-  const navigate = useNavigate();
   const { isOn, brightness, toggle } = useToggle(device);
   const showsBrightness = isOn && device.icon === null && brightness !== null && brightness < 100;
-  const onClick = findCapability(device, 'TELEVISION') ? () => navigate(`/device/${device.id}`) : toggle;
+  const issue = getDeviceMetrics(device).slice(1).find((metric) => metric.isIssue);
 
   return (
     <UnstyledButton
       className={classNames(styles.item, isOn && styles.itemOn)}
-      onClick={onClick}
+      onClick={toggle}
       aria-label={`${device.name}: ${isOn ? 'on' : 'off'}${showsBrightness ? `, ${brightness}%` : ''}`}
     >
       <FontAwesomeIcon icon={getDeviceIcon(device)} color={isOn ? getOnColor(device) : undefined} />
       {showsBrightness && <span className={styles.itemValue}>{brightness}%</span>}
+      {issue && (
+        <span className={styles.itemValue} style={{ color: getMetricIconColor(issue) }}>
+          <FontAwesomeIcon icon={issue.icon} /> {issue.value}
+        </span>
+      )}
     </UnstyledButton>
   );
 }
 
-function LockButton({ device, style }: { device: RestDeviceResponse; style: React.CSSProperties }) {
-  const queryClient = useQueryClient();
-  const [isConfirming, setIsConfirming] = useState(false);
-  const isLocked = findCapability(device, 'LOCK')?.isLocked.value === true;
-  const battery = findCapability(device, 'BATTERY_LEVEL_INDICATOR')?.batteryPercentage.value ?? null;
-  const isBatteryLow = battery !== null && battery <= LOW_BATTERY_PERCENTAGE;
-
-  const setLocked = async (locked: boolean) => {
-    setIsConfirming(false);
-    updateDeviceCache(queryClient, device.id, await updateLock(device.id, { isLocked: locked }));
-  };
-
-  return (
-    <Popover opened={isConfirming} onChange={setIsConfirming} position="bottom" withArrow shadow="md">
-      <Popover.Target>
-        <UnstyledButton
-          className={classNames(styles.pill, isLocked ? styles.locked : styles.unlocked)}
-          style={style}
-          onClick={() => isLocked ? setIsConfirming(true) : setLocked(true)}
-          aria-label={`${device.name}: ${isLocked ? 'locked' : 'unlocked'}${isBatteryLow ? `, battery ${battery}%` : ''}`}
-        >
-          <FontAwesomeIcon icon={isLocked ? faLock : faLockOpen} />
-          {!isLocked && <span>Unlocked</span>}
-          {isBatteryLow && <span className={styles.lowBattery}><FontAwesomeIcon icon={faBatteryQuarter} /> {battery}%</span>}
-        </UnstyledButton>
-      </Popover.Target>
-      <Popover.Dropdown>
-        <Text size="sm" mb="xs">Unlock {device.name}?</Text>
-        <Button size="xs" color="orange" onClick={() => setLocked(false)}>Unlock</Button>
-      </Popover.Dropdown>
-    </Popover>
-  );
-}
-
-function VehicleButton({ device, style }: { device: RestDeviceResponse; style: React.CSSProperties }) {
+function VehicleButton({ device }: { device: RestDeviceResponse }) {
   const navigate = useNavigate();
   const vehicle = findCapability(device, 'ELECTRIC_VEHICLE');
   const charge = vehicle?.chargePercentage.value === null || vehicle?.chargePercentage.value === undefined ? null : Math.round(vehicle.chargePercentage.value);
@@ -131,7 +54,6 @@ function VehicleButton({ device, style }: { device: RestDeviceResponse; style: R
   return (
     <UnstyledButton
       className={classNames(styles.pill, styles.vehicle)}
-      style={style}
       onClick={() => navigate(`/device/${device.id}`)}
       aria-label={`${device.name}: ${charge ?? '-'}%${isCharging ? ', charging' : ''}`}
     >
@@ -148,5 +70,32 @@ function VehicleButton({ device, style }: { device: RestDeviceResponse; style: R
         </div>
       )}
     </UnstyledButton>
+  );
+}
+
+interface DeviceGroupProps {
+  group: FloorPlanDeviceGroup;
+  devicesById: Map<number, RestDeviceResponse>;
+  left: number;
+  top: number;
+}
+
+export default function DeviceGroup({ group, devicesById, left, top }: DeviceGroupProps) {
+  const devices = group.devices.flatMap(({ deviceId }) => devicesById.get(deviceId) ?? []);
+
+  if (devices.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className={classNames(styles.group, group.direction === 'vertical' && styles.groupVertical)} style={{ left, top }}>
+      {devices.map((device) => {
+        if (findCapability(device, 'ELECTRIC_VEHICLE')) {
+          return <VehicleButton key={device.id} device={device} />;
+        }
+
+        return <DeviceButton key={device.id} device={device} />;
+      })}
+    </div>
   );
 }

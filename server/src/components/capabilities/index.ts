@@ -9,6 +9,7 @@ export type {
   ExtractCapability,
   CapabilityUIConfig,
   CapabilityUIRegistry,
+  RoomGroup,
 } from './types';
 
 // Helper functions

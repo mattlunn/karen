@@ -21,9 +21,9 @@ export default function FloorPlan({ plan, devicesById, scale, onRoomClick }: Flo
     <div style={{ position: 'relative', width: width * scale, height: height * scale }}>
       <FloorPlanDrawing plan={plan} devicesById={devicesById} onRoomClick={onRoomClick} />
       <div className={styles.overlay}>
-        {plan.rooms.map((room) => (
+        {plan.rooms.map((room, i) => (
           <RoomHeader
-            key={room.name}
+            key={i}
             room={room}
             climate={room.climateDeviceId === null ? null : getRoomClimate(devicesById.get(room.climateDeviceId))}
             scale={scale}
