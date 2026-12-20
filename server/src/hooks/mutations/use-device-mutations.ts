@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, ThermostatUpdateRequest, VehicleUpdateRequest } from '../../api/types';
+import type { DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, ThermostatUpdateRequest, VehicleUpdateRequest } from '../../api/types';
 
 export function useLightMutation(deviceId: number) {
   const queryClient = useQueryClient();
@@ -40,6 +40,34 @@ export function useLockMutation(deviceId: number) {
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error(`Failed to update lock: ${res.status}`);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(['device', deviceId], data);
+      queryClient.setQueryData(['devices'], (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          devices: old.devices.map((device: any) =>
+            device.id === deviceId ? data.device : device
+          ),
+        };
+      });
+    },
+  });
+}
+
+export function useSwitchMutation(deviceId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: SwitchUpdateRequest): Promise<DeviceApiResponse> => {
+      const res = await fetch(`/api/device/${deviceId}/switch`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error(`Failed to update switch: ${res.status}`);
       return res.json();
     },
     onSuccess: (data) => {

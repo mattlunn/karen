@@ -246,6 +246,7 @@ See `ElectricVehicleCapability.getNextChargeSchedule` (`models/capabilities/elec
 export const registry: CapabilityUIRegistry = {
   LIGHT: {
     priority: 30,  // Lower = shown first
+    icon: faLightbulb,  // The device's icon, from its highest-priority capability
     getCapabilityMetrics: (cap, device) => [
       {
         icon: faLightbulb,
@@ -268,15 +269,15 @@ A section with several `graphs` renders a pill toggle between them, labelled by 
 
 The registry provides:
 - `getDeviceMetrics(device)` - Returns all metrics sorted by priority
-- `getDeviceIcon(device)` - Returns the primary icon
+- `getDeviceIcon(device)` - Returns the device's icon: its own `icon` (the `devices.icon` column) if set, else the `icon` of its highest-priority capability
 - `getDeviceGraphSections(device)` - Returns graph section configurations
 - `MetricDisplayProvider` - Context for compact/full display variants
 
 Interactive controls use `onIconClick` which receives `{ openModal, closeModal, queryClient }`. The `value` field can be a React component for interactive controls (e.g., brightness dropdown).
 
-**Metric icon semantics**: a metric's icon is a deliberate signal, not decoration. Four orthogonal `CapabilityMetric` properties drive how it renders (in `StatusItem` on the device page and in the compact `DeviceControl` cards). When adding or editing a capability, set them by meaning — do not reach for `iconColor` just to make a card look colourful:
+**Metric icon semantics**: a metric's icon is a deliberate signal, not decoration. Four orthogonal `CapabilityMetric` properties drive how it renders (in `StatusItem` on the device page and in the floor plan room modal's row icons). When adding or editing a capability, set them by meaning — do not reach for `iconColor` just to make a card look colourful:
 
-- **`isIssue`** — the metric is in a problem state (offline, battery low, sensor triggered). Renders the icon **red**, overriding any colour, and surfaces the device in issue lists (`getDeviceIssues`). Set it whenever a state is genuinely wrong.
+- **`isIssue`** — the metric is in a problem state (offline, battery low, sensor triggered). Renders the icon **red**, overriding any colour. Set it whenever a state is genuinely wrong.
 - **`iconHighlighted`** — the metric has a meaningful active/inactive (on/off, running/idle) state and is currently *active* (light on, heating, motion detected, charging, schedule set). When defined, the icon is neutral grey while inactive and switches to `iconColor` while active. Only set it on metrics that actually have such a state — never on plain readings.
 - **`iconColor`** — **not decorative**. Use it for exactly one of two things: (a) the colour shown while `iconHighlighted` is `true` (pair the two together — e.g. light `#ffa24d`), or (b) a genuinely intrinsic colour on a metric that has *no* active/inactive concept (rare — e.g. `BIN_COLLECTION` uses the bin's own collection colour). If a metric is just a reading (temperature, humidity, energy, odometer), leave `iconColor` unset so the icon stays neutral grey.
 - **`onIconClick`** — makes the icon an interactive button. Clickable icons render as a filled `ActionIcon` (the metric's semantic colour as the background, white glyph on top) so the affordance is visible at rest; never rely on colour alone to imply clickability.

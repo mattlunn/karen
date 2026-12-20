@@ -49,11 +49,15 @@ import {
   faCarBattery,
   faPlugCircleBolt,
   faHourglassHalf,
+  faCar,
+  faLock,
+  faSun,
 } from '@fortawesome/free-solid-svg-icons';
 import { useQueryClient, QueryClient } from '@tanstack/react-query';
 import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../../api/types';
 import ThermostatModal from '../modals/thermostat-modal';
 import ChargeScheduleModal from '../modals/charge-schedule-modal';
+import { TargetStepper, ToggleControl } from './room-controls';
 import dayjs from '../../dayjs';
 import { humanDate, formatDuration } from '../../helpers/date';
 import { formatValueOrUnknown as v } from '../../helpers/format';
@@ -348,6 +352,8 @@ function createCapability<E extends CapabilityEvent | null>(
 export const registry: CapabilityUIRegistry = {
   CAMERA: {
     priority: 10,
+    icon: faVideo,
+    group: 'Media',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.snapshotUrl, {
         icon: faVideo,
@@ -359,6 +365,7 @@ export const registry: CapabilityUIRegistry = {
 
   ELECTRIC_VEHICLE: {
     priority: 15,
+    icon: faCar,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.odometer, {
         icon: faRoad,
@@ -480,6 +487,9 @@ export const registry: CapabilityUIRegistry = {
 
   THERMOSTAT: {
     priority: 20,
+    icon: faThermometerFull,
+    group: 'Heating',
+    RoomControl: TargetStepper,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.currentTemperature, {
         icon: faThermometerFull,
@@ -527,6 +537,8 @@ export const registry: CapabilityUIRegistry = {
 
   TELEVISION: {
     priority: 32,
+    icon: faTv,
+    group: 'Media',
     getCapabilityMetrics: (cap, device) => [
       {
         icon: faTv,
@@ -550,6 +562,8 @@ export const registry: CapabilityUIRegistry = {
 
   MEDIA_PLAYER: {
     priority: 33,
+    icon: faMusic,
+    group: 'Media',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.isPlaying, {
         icon: faMusic,
@@ -568,6 +582,8 @@ export const registry: CapabilityUIRegistry = {
 
   HEAT_PUMP: {
     priority: 25,
+    icon: faFire,
+    group: 'Heating',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.mode, {
         icon: faFire,
@@ -712,6 +728,9 @@ export const registry: CapabilityUIRegistry = {
 
   LIGHT: {
     priority: 30,
+    icon: faLightbulb,
+    group: 'Lights',
+    RoomControl: ToggleControl,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.isOn, {
         icon: faLightbulb,
@@ -737,13 +756,14 @@ export const registry: CapabilityUIRegistry = {
 
   LOCK: {
     priority: 35,
+    icon: faLock,
+    group: 'Doors',
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.isLocked, {
         icon: (e) => e.value === false ? faDoorOpen : faDoorClosed,
         title: 'Lock',
         value: (e) => e.value ? 'Locked' : 'Unlocked',
-        iconColor: '#04A7F4',
-        iconHighlighted: (e) => !e.value,
+        isIssue: (e) => !e.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateLock(device.id, { isLocked: !cap.isLocked.value });
           updateDeviceCache(queryClient, device.id, data);
@@ -754,6 +774,9 @@ export const registry: CapabilityUIRegistry = {
 
   SWITCH: {
     priority: 40,
+    icon: faPlug,
+    group: 'Switches',
+    RoomControl: ToggleControl,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.isOn, {
         icon: (e) => e.value === true ? faToggleOn : faToggleOff,
@@ -771,6 +794,8 @@ export const registry: CapabilityUIRegistry = {
 
   APPLIANCE: {
     priority: 105,
+    icon: faRotate,
+    group: 'Appliances',
     getCapabilityMetrics: (cap, device) => {
       let tabletsFooter: string | undefined;
 
@@ -801,6 +826,8 @@ export const registry: CapabilityUIRegistry = {
 
   DISHWASHER: {
     priority: 104,
+    icon: faSoap,
+    group: 'Appliances',
     getCapabilityMetrics: (cap) => [
       createCapability(null, {
         icon: faCalendarCheck,
@@ -829,6 +856,8 @@ export const registry: CapabilityUIRegistry = {
 
   OVEN: {
     priority: 103,
+    icon: faFireBurner,
+    group: 'Appliances',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.isOn, {
         icon: faFireBurner,
@@ -852,6 +881,7 @@ export const registry: CapabilityUIRegistry = {
 
   BIN_COLLECTION: {
     priority: 45,
+    icon: faTrash,
     getCapabilityMetrics: (cap) => {
       let value = 'None scheduled';
       let footer: string | undefined = `schedule ends ${dayjs(cap.until).format('D MMM YYYY')}`;
@@ -883,6 +913,8 @@ export const registry: CapabilityUIRegistry = {
 
   MOTION_SENSOR: {
     priority: 50,
+    icon: faPersonWalking,
+    group: 'Sensors',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.hasMotion, {
         icon: faPersonWalking,
@@ -896,6 +928,7 @@ export const registry: CapabilityUIRegistry = {
 
   MOTION_SENSOR_SENSITIVITY: {
     priority: 51,
+    icon: faGauge,
     getCapabilityMetrics: (cap, device) => [
       {
         icon: faGauge,
@@ -910,6 +943,8 @@ export const registry: CapabilityUIRegistry = {
 
   ALARM_SENSOR: {
     priority: 55,
+    icon: faBell,
+    group: 'Sensors',
     getCapabilityMetrics: (cap) => {
       const metrics: CapabilityMetric[] = [
         createCapability(cap.isTriggered, {
@@ -944,19 +979,22 @@ export const registry: CapabilityUIRegistry = {
 
   CONTACT_SENSOR: {
     priority: 55,
+    icon: faDoorClosed,
+    group: 'Doors',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.isOpen, {
         icon: (e) => e.value ? faDoorOpen : faDoorClosed,
         title: 'Status',
         value: (e) => e.value ? 'Open' : 'Closed',
-        iconHighlighted: (e) => e.value,
-        iconColor: '#04A7F4',
+        isIssue: (e) => e.value,
       }),
     ],
   },
 
   HUMIDITY_SENSOR: {
     priority: 60,
+    icon: faDroplet,
+    group: 'Sensors',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.humidity, {
         icon: faDroplet,
@@ -968,6 +1006,8 @@ export const registry: CapabilityUIRegistry = {
 
   TEMPERATURE_SENSOR: {
     priority: 65,
+    icon: faThermometerQuarter,
+    group: 'Sensors',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.currentTemperature, {
         icon: faThermometerQuarter,
@@ -979,6 +1019,8 @@ export const registry: CapabilityUIRegistry = {
 
   LIGHT_SENSOR: {
     priority: 70,
+    icon: faSun,
+    group: 'Sensors',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.illuminance, {
         icon: faLightbulb,
@@ -990,6 +1032,8 @@ export const registry: CapabilityUIRegistry = {
 
   SPEAKER: {
     priority: 80,
+    icon: faVolumeHigh,
+    group: 'Media',
     getCapabilityMetrics: () => [
       createCapability(null, {
         icon: faVolumeHigh,
@@ -1003,6 +1047,7 @@ export const registry: CapabilityUIRegistry = {
 
   BUTTON: {
     priority: 85,
+    icon: faHandPointer,
     getCapabilityMetrics: (cap) => [
       createCapability(cap.lastPressed, {
         icon: faHandPointer,
@@ -1028,6 +1073,7 @@ export const registry: CapabilityUIRegistry = {
 
   BATTERY_LEVEL_INDICATOR: {
     priority: 90,
+    icon: faBatteryFull,
     getCapabilityMetrics: (cap) => [
       createCapability(cap.batteryPercentage, {
         icon: (e) => {
@@ -1045,6 +1091,7 @@ export const registry: CapabilityUIRegistry = {
 
   BATTERY_LOW_INDICATOR: {
     priority: 91,
+    icon: faBatteryFull,
     getCapabilityMetrics: (cap) => [
       createCapability(cap.isLow, {
         icon: (e) => e.value === false ? faBatteryFull : faBatteryEmpty,
@@ -1057,6 +1104,7 @@ export const registry: CapabilityUIRegistry = {
 
   ENERGY_MONITOR: {
     priority: 100,
+    icon: faBolt,
     getCapabilityMetrics: (cap) => [
       createCapability(cap.currentPower, {
         icon: faBolt,
@@ -1115,6 +1163,7 @@ export const registry: CapabilityUIRegistry = {
 
   ENERGY_COST: {
     priority: 101,
+    icon: faSterlingSign,
     getCapabilityMetrics: (cap) => [
       createCapability(cap.standingCharge, {
         icon: faSterlingSign,
@@ -1129,6 +1178,7 @@ export const registry: CapabilityUIRegistry = {
 
   UNINTERRUPTIBLE_POWER_SUPPLY: {
     priority: 95,
+    icon: faCarBattery,
     getCapabilityMetrics: (cap) => [
       createCapability(cap.isOnBattery, {
         icon: (e) => e.value ? faCarBattery : faPlugCircleBolt,
@@ -1155,6 +1205,7 @@ export const registry: CapabilityUIRegistry = {
 
   CONNECTIVITY: {
     priority: 999,
+    icon: faSignal,
     getCapabilityMetrics: (cap) => [
       createCapability(cap.isConnected, {
         icon: faSignal,

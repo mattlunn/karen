@@ -1,3 +1,5 @@
+import type { IconName } from '@fortawesome/fontawesome-svg-core';
+
 export interface ApiErrorResponse {
   error: string;
 }
@@ -149,8 +151,6 @@ export type CapabilityApiResponseBase = {
   isOn: BooleanStateApiResponse;
   targetTemperature: NumericStateApiResponse;
   currentTemperature: NumericStateApiResponse;
-} | {
-  type: null;
 };
 
 // A device can expose several instances of one capability (e.g. a presence
@@ -369,12 +369,7 @@ export interface DHWStatus {
 }
 
 // /api/devices endpoint
-export interface HomeRoom {
-  id: number;
-  name: string;
-  displayIconName: string | null;
-  displayWeight: number | null;
-}
+export type DeviceIcon = Extract<IconName, 'star' | 'tree' | 'fire'>;
 
 export interface RestDeviceResponse {
   id: number;
@@ -384,6 +379,7 @@ export interface RestDeviceResponse {
   provider: string;
   providerId: string;
   roomId: number | null;
+  icon: DeviceIcon | null;
   lastSeen: string;
   capabilities: CapabilityApiResponse[];
 }
@@ -396,7 +392,6 @@ export interface BrokenDeviceResponse {
 }
 
 export interface DevicesApiResponse {
-  rooms: HomeRoom[];
   devices: RestDeviceResponse[];
   brokenDevices: BrokenDeviceResponse[];
 }
@@ -621,4 +616,54 @@ export type VoiceWebhookRequest =
 export interface VoiceCommandResponse {
   speech: string;
   continue_conversation: boolean;
+}
+
+// /api/floor-plans endpoint. Coordinates are in the plan's own units (its SVG viewBox).
+export type FloorPlanPoint = [number, number];
+export type FloorPlanLine = [number, number, number, number];
+
+export interface FloorPlanRoom {
+  name: string;
+  roomId: number | null;
+  climateDeviceId: number | null;
+  floor: FloorPlanPoint[];
+  header: FloorPlanPoint;
+  surface: 'standard' | 'shaded' | 'hatched';
+}
+
+export interface FloorPlanDoor {
+  deviceId: number;
+  wall: 'top' | 'bottom' | 'left' | 'right';
+  from: number;
+  to: number;
+  wallLine: number;
+  hinge: 'from' | 'to';
+}
+
+export interface FloorPlanDeviceGroup {
+  at: FloorPlanPoint;
+  direction: 'horizontal' | 'vertical';
+  devices: {
+    deviceId: number;
+    tint?: FloorPlanPoint[];
+  }[];
+}
+
+export interface FloorPlan {
+  name: string;
+  viewBox: [number, number, number, number];
+  walls: {
+    exteriorOutside: FloorPlanPoint[];
+    exteriorInside: FloorPlanPoint[];
+    interior: FloorPlanLine[];
+  };
+  windows: FloorPlanLine[];
+  fixtures: { kind: 'unit' | 'carBody' | 'carGlass' | 'carRoof'; path: string; fill?: string }[];
+  rooms: FloorPlanRoom[];
+  doors: FloorPlanDoor[];
+  deviceGroups: FloorPlanDeviceGroup[];
+}
+
+export interface FloorPlansApiResponse {
+  floorPlans: FloorPlan[];
 }

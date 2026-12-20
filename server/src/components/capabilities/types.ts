@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ComponentType, ReactNode } from 'react';
 import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { QueryClient } from '@tanstack/react-query';
 import type {
@@ -153,9 +153,9 @@ export type GraphSectionConfig = GraphSectionChrome & (
 // ============================================================================
 
 /**
- * All valid capability types (excluding null).
+ * All valid capability types.
  */
-export type CapabilityType = Exclude<CapabilityApiResponse['type'], null>;
+export type CapabilityType = CapabilityApiResponse['type'];
 
 /**
  * Extract a specific capability type from the CapabilityApiResponse union.
@@ -163,11 +163,16 @@ export type CapabilityType = Exclude<CapabilityApiResponse['type'], null>;
 export type ExtractCapability<T extends CapabilityType> =
   CapabilityApiResponse & { type: T };
 
+export type RoomGroup = 'Doors' | 'Heating' | 'Lights' | 'Switches' | 'Media' | 'Sensors' | 'Appliances' | 'Other';
+
 /**
  * UI configuration for a capability type.
  */
 export interface CapabilityUIConfig<T extends CapabilityType> {
   priority: number;
+  icon: IconDefinition;
+  group?: RoomGroup;
+  RoomControl?: ComponentType<{ device: RestDeviceResponse }>;
   getCapabilityMetrics: (
     capability: ExtractCapability<T>,
     device: RestDeviceResponse

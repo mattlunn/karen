@@ -1,6 +1,7 @@
 import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, HasManyGetAssociationsMixin, CreationOptional, NonAttribute } from 'sequelize';
 import logger from '../logger';
 import { Event } from './event';
+import type { DeviceIcon } from '../api/types';
 import {
   Capability,
   ProviderLightCapability,
@@ -59,6 +60,7 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
   declare manufacturer: CreationOptional<string>;
   declare model: CreationOptional<string>;
   declare roomId: CreationOptional<number | null>;
+  declare icon: CreationOptional<DeviceIcon | null>;
   declare metaStringified: CreationOptional<string | null>;
 
   #metaParsed: Record<string, unknown>;
@@ -422,6 +424,12 @@ export default function (sequelize: Sequelize) {
 
     roomId: {
       type: DataTypes.NUMBER,
+      allowNull: true,
+      defaultValue: null
+    },
+
+    icon: {
+      type: DataTypes.STRING,
       allowNull: true,
       defaultValue: null
     },

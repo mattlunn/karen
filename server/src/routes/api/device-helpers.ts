@@ -119,7 +119,7 @@ export function mapStringState(eventPromise: Promise<StringEvent | null>, device
   });
 }
 
-export async function getCapabilityData(device: Device, capability: string, instanceId: string | null = null): Promise<CapabilityApiResponseBase> {
+export async function getCapabilityData(device: Device, capability: string, instanceId: string | null = null): Promise<CapabilityApiResponseBase | null> {
   switch (capability) {
     case 'CAMERA': {
       const now = new Date().toISOString();
@@ -445,7 +445,7 @@ export async function getCapabilityData(device: Device, capability: string, inst
     }
 
     default:
-      return { type: null };
+      return null;
   }
 }
 
@@ -470,13 +470,13 @@ export function getLastSeenFromCapabilities(capabilities: CapabilityApiResponse[
 
 export async function mapDeviceToResponse(device: Device): Promise<RestDeviceResponse> {
   const capabilities = device.getCapabilities();
-  const capabilityData = await Promise.all(
-    capabilities.flatMap(cap => device.getCapabilityInstances(cap).map(async (instance) => ({
-      ...await getCapabilityData(device, cap, instance.id),
-      instanceId: instance.id,
-      instanceName: instance.name
-    })))
-  );
+  const capabilityData = (await Promise.all(
+    capabilities.flatMap(cap => device.getCapabilityInstances(cap).map(async (instance) => {
+      const data = await getCapabilityData(device, cap, instance.id);
+
+      return data && { ...data, instanceId: instance.id, instanceName: instance.name };
+    }))
+  )).filter((capability) => capability !== null);
 
   const lastSeen = getLastSeenFromCapabilities(capabilityData, device.createdAt);
 
@@ -488,6 +488,7 @@ export async function mapDeviceToResponse(device: Device): Promise<RestDeviceRes
     provider: device.provider,
     providerId: device.providerId,
     roomId: device.roomId,
+    icon: device.icon,
     lastSeen,
     capabilities: capabilityData
   };
