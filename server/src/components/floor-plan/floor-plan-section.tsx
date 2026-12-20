@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import classNames from 'classnames';
-import { SegmentedControl } from '@mantine/core';
 import { useElementSize, useMediaQuery } from '@mantine/hooks';
 import type { FloorPlan as FloorPlanData, FloorPlanRoom, RestDeviceResponse } from '../../api/types';
 import FloorPlan from './floor-plan';
@@ -21,27 +20,26 @@ export default function FloorPlanSection({ plans, devices }: FloorPlanSectionPro
   const { ref, width } = useElementSize();
   const isPhone = useMediaQuery('(max-width: 48em)');
   const isSideBySide = useMediaQuery('(min-width: 88em)');
-  const [planName, setPlanName] = useState(plans[0].name);
   const [openRoom, setOpenRoom] = useState<FloorPlanRoom | null>(null);
   const devicesById = useMemo(() => new Map(devices.map((device) => [device.id, device])), [devices]);
-  const plan = plans.find((candidate) => candidate.name === planName) ?? plans[0];
-  const floorSwitch = plans.length > 1 && (
-    <SegmentedControl value={plan.name} onChange={setPlanName} data={plans.map((candidate) => candidate.name)} />
-  );
-
   const roomModal = <RoomModal room={openRoom} devices={devices} devicesById={devicesById} onClose={() => setOpenRoom(null)} />;
 
   if (isPhone) {
     return (
       <section className={styles.section}>
-        <PhoneScroller
-          key={plan.name}
-          toolbar={floorSwitch}
-          contentWidth={plan.viewBox[2] * PHONE_SCALE}
-          problems={toProblemPixels(getOpenDoorPoints(plan, devicesById), plan.viewBox, PHONE_SCALE)}
-        >
-          <FloorPlan plan={plan} devicesById={devicesById} scale={PHONE_SCALE} onRoomClick={setOpenRoom} />
-        </PhoneScroller>
+        <div className={styles.floors} style={{ gap: FLOOR_SPACING }}>
+          {plans.map((plan) => (
+            <div key={plan.name}>
+              <div className={styles.floorName}>{plan.name}</div>
+              <PhoneScroller
+                contentWidth={plan.viewBox[2] * PHONE_SCALE}
+                problems={toProblemPixels(getOpenDoorPoints(plan, devicesById), plan.viewBox, PHONE_SCALE)}
+              >
+                <FloorPlan plan={plan} devicesById={devicesById} scale={PHONE_SCALE} onRoomClick={setOpenRoom} />
+              </PhoneScroller>
+            </div>
+          ))}
+        </div>
         {roomModal}
       </section>
     );

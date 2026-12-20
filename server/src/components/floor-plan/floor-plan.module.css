@@ -233,13 +233,6 @@
   right: 4px;
 }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  min-height: 30px;
-  margin-bottom: 12px;
-}
-
 .roomTarget {
   fill: transparent;
   cursor: pointer;
