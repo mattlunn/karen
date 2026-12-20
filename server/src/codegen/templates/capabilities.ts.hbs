@@ -83,25 +83,25 @@ export class {{className}} {
   {{else}}
   {{#if isString}}
   get{{propertyName}}(): Promise<{{{valueType}}}> {
-    return getStringProperty(this.device, '{{fieldName}}', this.instanceId) as Promise<{{{valueType}}}>;
+    return getStringProperty(this.device, '{{fieldName}}', this.instanceId{{#if isNullable}}, null{{/if}}) as Promise<{{{valueType}}}>;
   }
 
-  get{{propertyName}}Event(): Promise<StringEvent | null> {
-    return getLatestStringEvent(this.device, '{{fieldName}}', this.instanceId);
+  get{{propertyName}}Event(): Promise<{{{eventType}}} | null> {
+    return getLatestStringEvent<{{{valueType}}}>(this.device, '{{fieldName}}', this.instanceId);
   }
 
-  get{{propertyName}}History(selection: HistorySelector): Promise<StringEvent[]> {
-    return getStringPropertyHistory(this.device, '{{fieldName}}', this.instanceId, selection);
+  get{{propertyName}}History(selection: HistorySelector): Promise<{{{eventType}}}[]> {
+    return getStringPropertyHistory<{{{valueType}}}>(this.device, '{{fieldName}}', this.instanceId, selection);
   }
 
-  async set{{propertyName}}State(value: {{{valueType}}}, stateTimestamp?: Date, reportedAt?: Date): Promise<StringEvent | null> {
+  async set{{propertyName}}State(value: {{{valueType}}}, stateTimestamp?: Date, reportedAt?: Date): Promise<{{{eventType}}} | null> {
     const event = await setStringProperty(this.device, '{{fieldName}}', this.instanceId, value, false, stateTimestamp, reportedAt);
 
     if (event === null) {
       return null;
     }
 
-    const eventWrapper = new StringEvent(event);
+    const eventWrapper = new {{{eventType}}}(event);
     DeviceCapabilityEvents.emit{{../capabilityName}}{{propertyName}}Changed(eventWrapper);
 
     return eventWrapper;
@@ -184,17 +184,17 @@ export type DeviceCapabilityEvent =
 
 export class DeviceCapabilityEvents {
   private static onPropertyChangedHelper<T>(event: DeviceCapabilityEvent, arg1: ((d: Device) => boolean) | ((e: T) => unknown), arg2?: (e: T) => unknown) {
-    let handler: (e: BooleanEvent | NumericEvent | StringEvent) => unknown;
+    let handler: (e: BooleanEvent | NumericEvent | StringEvent<string | null>) => unknown;
     let deviceFilter: (d: Device) => boolean;
 
     if (typeof arg2 === 'undefined') {
-      handler = arg1 as (e: BooleanEvent | NumericEvent | StringEvent) => unknown;
+      handler = arg1 as (e: BooleanEvent | NumericEvent | StringEvent<string | null>) => unknown;
     } else {
       deviceFilter = arg1 as (d: Device) => boolean;
-      handler = arg2 as (e: BooleanEvent | NumericEvent | StringEvent) => unknown;
+      handler = arg2 as (e: BooleanEvent | NumericEvent | StringEvent<string | null>) => unknown;
     }
 
-    const listener = async (e: BooleanEvent | NumericEvent | StringEvent) => {
+    const listener = async (e: BooleanEvent | NumericEvent | StringEvent<string | null>) => {
       if (typeof deviceFilter === 'undefined' || deviceFilter(await e.getDevice())) {
         handler(e);
       }
@@ -263,17 +263,17 @@ export class DeviceCapabilityEvents {
     bus.emit('ON_DEVICE_CAPABILITY_PROPERTY_CHANGED', e);
   }
   {{/if}}
-  static on{{../capabilityName}}{{propertyName}}Changed(deviceFilter: (d: Device) => boolean, handler: (e: {{eventType}}) => unknown): void;
-  static on{{../capabilityName}}{{propertyName}}Changed(handler: (e: {{eventType}}) => unknown): void
-  static on{{../capabilityName}}{{propertyName}}Changed(arg1: ((d: Device) => boolean) | ((e: {{eventType}}) => unknown), arg2?: (e: {{eventType}}) => unknown) {
+  static on{{../capabilityName}}{{propertyName}}Changed(deviceFilter: (d: Device) => boolean, handler: (e: {{{eventType}}}) => unknown): void;
+  static on{{../capabilityName}}{{propertyName}}Changed(handler: (e: {{{eventType}}}) => unknown): void
+  static on{{../capabilityName}}{{propertyName}}Changed(arg1: ((d: Device) => boolean) | ((e: {{{eventType}}}) => unknown), arg2?: (e: {{{eventType}}}) => unknown) {
     return this.onPropertyChangedHelper('ON_{{../capabilityEnumName}}_{{propertyEnumName}}_CHANGED', arg1, arg2);
   }
 
-  static off{{../capabilityName}}{{propertyName}}Changed(handler: (e: {{eventType}}) => unknown): void {
+  static off{{../capabilityName}}{{propertyName}}Changed(handler: (e: {{{eventType}}}) => unknown): void {
     return this.offPropertyChangedHelper('ON_{{../capabilityEnumName}}_{{propertyEnumName}}_CHANGED', handler);
   }
 
-  static emit{{../capabilityName}}{{propertyName}}Changed(e: {{eventType}}) {
+  static emit{{../capabilityName}}{{propertyName}}Changed(e: {{{eventType}}}) {
     bus.emit('ON_{{../capabilityEnumName}}_{{propertyEnumName}}_CHANGED', e);
     bus.emit('ON_DEVICE_CAPABILITY_PROPERTY_CHANGED', e);
   }
@@ -281,11 +281,11 @@ export class DeviceCapabilityEvents {
   {{/each}}
   {{/each}}
 
-  static onDeviceCapabilityPropertyChanged(handler: (e: BooleanEvent | NumericEvent | StringEvent) => unknown) {
+  static onDeviceCapabilityPropertyChanged(handler: (e: BooleanEvent | NumericEvent | StringEvent<string | null>) => unknown) {
     bus.on('ON_DEVICE_CAPABILITY_PROPERTY_CHANGED', handler);
   }
 
-  static offDeviceCapabilityPropertyChanged(handler: (e: BooleanEvent | NumericEvent | StringEvent) => unknown) {
+  static offDeviceCapabilityPropertyChanged(handler: (e: BooleanEvent | NumericEvent | StringEvent<string | null>) => unknown) {
     bus.off('ON_DEVICE_CAPABILITY_PROPERTY_CHANGED', handler);
   }
 }

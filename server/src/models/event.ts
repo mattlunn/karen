@@ -147,12 +147,12 @@ export class NumericEvent {
   }
 }
 
-export class StringEvent {
+export class StringEvent<T extends string | null = string> {
   protected event: Event;
 
   public id: number;
   public type: string;
-  public value: string;
+  public value: T;
   public instanceId: string | null;
   public start: Date;
   public end: Date | null;
@@ -163,7 +163,7 @@ export class StringEvent {
     this.event = e;
     this.id = e.id;
     this.type = e.type;
-    this.value = e.stringValue ?? '';
+    this.value = e.stringValue as T;
     this.instanceId = e.instanceId ?? null;
     this.start = e.start;
     this.end = e.end;

@@ -34,12 +34,12 @@ export async function getLatestNumericEvent(device: Device, propertyName: string
   return event ? new NumericEvent(event) : null;
 }
 
-export async function getLatestStringEvent(device: Device, propertyName: string, instanceId: string | null): Promise<StringEvent | null> {
+export async function getLatestStringEvent<T extends string | null = string>(device: Device, propertyName: string, instanceId: string | null): Promise<StringEvent<T> | null> {
   const event = await device.getLatestEvent(propertyName, instanceId);
-  return event ? new StringEvent(event) : null;
+  return event ? new StringEvent<T>(event) : null;
 }
 
-export async function getStringProperty(device: Device, propertyName: string, instanceId: string | null, defaultValue = ''): Promise<string> {
+export async function getStringProperty(device: Device, propertyName: string, instanceId: string | null, defaultValue: string | null = ''): Promise<string | null> {
   return (await device.getLatestEvent(propertyName, instanceId))?.stringValue ?? defaultValue;
 }
 
@@ -180,7 +180,7 @@ export function setNumericProperty(device: Device, propertyName: string, instanc
   });
 }
 
-export function setStringProperty(device: Device, propertyName: string, instanceId: string | null, propertyValue: string, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
+export function setStringProperty(device: Device, propertyName: string, instanceId: string | null, propertyValue: string | null, isMomentary: boolean, stateTimestamp: Date = new Date(), reportedAt: Date = stateTimestamp): Promise<Event | null> {
   return serialiseSeriesWrite(device, propertyName, instanceId, async () => {
     const lastEvent = await device.getLatestEvent(propertyName, instanceId);
 
@@ -298,7 +298,7 @@ export async function getNumericPropertyHistory(device: Device, propertyName: st
   return getPropertyHistory(device, propertyName, instanceId, timeRangeSelector, (event) => new NumericEvent(event));
 }
 
-export async function getStringPropertyHistory(device: Device, propertyName: string, instanceId: string | null, timeRangeSelector: HistorySelector): Promise<StringEvent[]> {
+export async function getStringPropertyHistory<T extends string | null = string>(device: Device, propertyName: string, instanceId: string | null, timeRangeSelector: HistorySelector): Promise<StringEvent<T>[]> {
   const events = await getEventsInRange(device, propertyName, instanceId, timeRangeSelector);
-  return events.map((event) => new StringEvent(event));
+  return events.map((event) => new StringEvent<T>(event));
 }

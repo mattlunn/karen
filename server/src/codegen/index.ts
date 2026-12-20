@@ -27,6 +27,7 @@ type PropertyDescriptor = {
 } | {
   type: 'string';
   enum?: string[];
+  isNullable?: boolean;
 });
 
 const toSnakeCase = (x: string) => x.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`).replace(/^_/, '');
@@ -50,8 +51,6 @@ function describeProperty(capabilityName: string, p: PropertyDescriptor) {
       precision = p.precision ?? null;
       break;
     case 'string':
-      eventType = 'StringEvent';
-
       if (p.enum) {
         typeAlias = `${capabilityName}${p.name}`;
         enumValues = p.enum;
@@ -59,7 +58,12 @@ function describeProperty(capabilityName: string, p: PropertyDescriptor) {
       } else {
         valueType = 'string';
       }
-      
+
+      if (p.isNullable) {
+        valueType += ' | null';
+      }
+
+      eventType = `StringEvent<${valueType}>`;
       break;
   }
 
@@ -68,6 +72,7 @@ function describeProperty(capabilityName: string, p: PropertyDescriptor) {
     propertyEnumName: toPascalUpperCase(p.name),
     isBoolean: p.type === 'boolean',
     isString: p.type === 'string',
+    isNullable: p.type === 'string' && (p.isNullable ?? false),
     isMomentary: p.isMomentary ?? false,
     isComputed: p.isComputed ?? false,
     isWriteable: p.isWriteable,
