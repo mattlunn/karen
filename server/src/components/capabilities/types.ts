@@ -1,4 +1,4 @@
-import { ComponentType, ReactNode } from 'react';
+import { ReactNode } from 'react';
 import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { QueryClient } from '@tanstack/react-query';
 import type {
@@ -172,7 +172,6 @@ export interface CapabilityUIConfig<T extends CapabilityType> {
   priority: number;
   icon: IconDefinition;
   group?: RoomGroup;
-  RoomControl?: ComponentType<{ device: RestDeviceResponse }>;
   getCapabilityMetrics: (
     capability: ExtractCapability<T>,
     device: RestDeviceResponse

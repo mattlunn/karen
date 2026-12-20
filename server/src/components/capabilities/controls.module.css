@@ -1,12 +1,10 @@
 .stepper {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
 .stepperValue {
-  min-width: 48px;
+  min-width: 3.5em;
   text-align: center;
-  font-size: 13px;
-  font-weight: 600;
 }

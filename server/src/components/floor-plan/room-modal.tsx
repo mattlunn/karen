@@ -19,7 +19,6 @@ function summarise(device: RestDeviceResponse) {
 
   return {
     group: GROUP_ORDER.find((group) => configs.some((config) => config.group === group)) ?? 'Other',
-    RoomControl: configs.find((config) => config.RoomControl)?.RoomControl,
     metrics,
     hasProblem: metrics.some((metric) => metric.isIssue),
   };
@@ -55,7 +54,7 @@ export default function RoomModal({ room, devices, onClose }: RoomModalProps) {
           return (
             <section key={groupName}>
               <div className={styles.rowGroup}>{groupName}</div>
-              {rows.map(({ device, RoomControl, metrics, hasProblem }) => (
+              {rows.map(({ device, metrics, hasProblem }) => (
                 <div key={device.id} className={styles.row}>
                   <div className={classNames(styles.rowIcon, hasProblem && styles.rowIconProblem)}>
                     <FontAwesomeIcon icon={getDeviceIcon(device)} color={hasProblem ? RED : getMetricIconColor(metrics[0])} />
@@ -64,11 +63,9 @@ export default function RoomModal({ room, devices, onClose }: RoomModalProps) {
                   <div className={styles.rowState}>
                     {metrics.slice(0, STATE_METRIC_COUNT).map((metric, i) => <span key={i} className={styles.rowValue}>{metric.value}</span>)}
                   </div>
-                  {RoomControl ? <RoomControl device={device} /> : (
-                    <Link to={`/device/${device.id}`} className={styles.rowLink} aria-label={`${device.name} details`}>
-                      <FontAwesomeIcon icon={faChevronRight} />
-                    </Link>
-                  )}
+                  <Link to={`/device/${device.id}`} className={styles.rowLink} aria-label={`${device.name} details`}>
+                    <FontAwesomeIcon icon={faChevronRight} />
+                  </Link>
                 </div>
               ))}
             </section>

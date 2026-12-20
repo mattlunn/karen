@@ -55,15 +55,13 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse } from '../../api/types';
-import ThermostatModal from '../modals/thermostat-modal';
 import ChargeScheduleModal from '../modals/charge-schedule-modal';
-import { TargetStepper, ToggleControl } from './controls';
+import { MetricDisplayContext, TargetStepper, ToggleControl } from './controls';
 import dayjs from '../../dayjs';
 import { humanDate, formatDuration } from '../../helpers/date';
 import { formatValueOrUnknown as v } from '../../helpers/format';
-import { updateDeviceCache, updateLight, updateMotionSensor, updateAppliance, updateLock, updateSwitch, updateVehicle, updateTelevision } from '../../helpers/device-updates';
+import { updateDeviceCache, updateLight, updateMotionSensor, updateAppliance, updateLock, updateVehicle, updateTelevision } from '../../helpers/device-updates';
 import type {
-  MetricDisplayVariant,
   CapabilityUIRegistry,
   CapabilityMetric,
   CapabilityEvent,
@@ -73,8 +71,6 @@ import type {
 // ============================================================================
 // Metric Display Context
 // ============================================================================
-
-const MetricDisplayContext = React.createContext<MetricDisplayVariant>('compact');
 
 export const MetricDisplayProvider = MetricDisplayContext.Provider;
 
@@ -401,7 +397,6 @@ export const registry: CapabilityUIRegistry = {
     priority: 20,
     icon: faThermometerFull,
     group: 'Heating',
-    RoomControl: TargetStepper,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.currentTemperature, {
         icon: faThermometerFull,
@@ -409,16 +404,11 @@ export const registry: CapabilityUIRegistry = {
         value: (e) => `${e.value.toFixed(1)}°C`,
         iconColor: '#ff6f22',
         iconHighlighted: !!cap.isHeating.value,
-        onIconClick: ({ openModal, closeModal }) => {
-          openModal(
-            <ThermostatModal device={device} capability={cap} closeModal={closeModal} />
-          );
-        },
       }),
       createCapability(cap.targetTemperature, {
         icon: faThermometerQuarter,
         title: 'Target Temperature',
-        value: (e) => `${e.value.toFixed(1)}°C`,
+        value: <TargetStepper device={device} />,
       }),
       createCapability(cap.power, {
         icon: faFire,
@@ -642,18 +632,13 @@ export const registry: CapabilityUIRegistry = {
     priority: 30,
     icon: faLightbulb,
     group: 'Lights',
-    RoomControl: ToggleControl,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.isOn, {
         icon: faLightbulb,
         title: 'Status',
-        value: (e) => e.value ? 'On' : 'Off',
+        value: <ToggleControl device={device} color="#ffa24d" />,
         iconColor: '#ffa24d',
         iconHighlighted: (e) => e.value,
-        onIconClick: async ({ queryClient }) => {
-          const data = await updateLight(device.id, { isOn: !cap.isOn.value });
-          updateDeviceCache(queryClient, device.id, data);
-        },
       }),
       createCapability(cap.brightness, {
         icon: faCircleHalfStroke,
@@ -688,18 +673,13 @@ export const registry: CapabilityUIRegistry = {
     priority: 40,
     icon: faPlug,
     group: 'Switches',
-    RoomControl: ToggleControl,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.isOn, {
         icon: (e) => e.value === true ? faToggleOn : faToggleOff,
         title: 'Switch',
-        value: (e) => e.value ? 'On' : 'Off',
+        value: <ToggleControl device={device} color="#04A7F4" />,
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value,
-        onIconClick: async ({ queryClient }) => {
-          const data = await updateSwitch(device.id, { isOn: !cap.isOn.value });
-          updateDeviceCache(queryClient, device.id, data);
-        },
       }),
     ],
   },
