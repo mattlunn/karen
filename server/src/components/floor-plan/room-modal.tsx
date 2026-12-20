@@ -5,7 +5,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronRight } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
 import type { FloorPlanRoom, RestDeviceResponse } from '../../api/types';
-import { findCapability } from '../../helpers/device';
 import { getCapabilityConfig, getDeviceIcon, getDeviceMetrics, getMetricIconColor, MetricDisplayProvider } from '../capabilities';
 import type { RoomGroup } from '../capabilities';
 import { RED } from './colors';
@@ -22,7 +21,7 @@ function summarise(device: RestDeviceResponse) {
     group: GROUP_ORDER.find((group) => configs.some((config) => config.group === group)) ?? 'Other',
     RoomControl: configs.find((config) => config.RoomControl)?.RoomControl,
     metrics,
-    hasProblem: findCapability(device, 'CONTACT_SENSOR')?.isOpen.value === true || metrics.some((metric) => metric.isIssue),
+    hasProblem: metrics.some((metric) => metric.isIssue),
   };
 }
 
