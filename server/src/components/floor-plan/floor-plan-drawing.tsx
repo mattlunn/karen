@@ -24,7 +24,6 @@ interface FloorPlanDrawingProps {
 }
 
 export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: FloorPlanDrawingProps) {
-  const isOpen = (deviceId: number) => findCapability(devicesById.get(deviceId), 'CONTACT_SENSOR')?.isOpen.value === true;
   const fixtures = (kinds: string[]) => plan.fixtures.filter((fixture) => kinds.includes(fixture.kind)).map((fixture, i) => (
     <path key={i} d={fixture.path} {...FIXTURE_STYLE[fixture.kind]} fill={fixture.fill ?? FIXTURE_STYLE[fixture.kind].fill} />
   ));
@@ -67,7 +66,7 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
       {plan.doors.map((door) => {
         const shape = getDoorShape(door);
 
-        if (!isOpen(door.deviceId)) {
+        if (findCapability(devicesById.get(door.deviceId), 'CONTACT_SENSOR')?.isOpen.value !== true) {
           return (
             <g key={door.deviceId}>
               <line {...lineProps(shape.gap)} stroke="#fff" strokeWidth={WALL_THICKNESS} />

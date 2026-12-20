@@ -87,7 +87,7 @@ export default function RoomModal({ room, devices, devicesById, onClose }: RoomM
                   </div>
                   <div className={styles.rowName}>{device.name}</div>
                   <div className={styles.rowState}>
-                    {metrics.slice(group === 'Lights' ? 1 : 0).slice(0, STATE_METRIC_COUNT).map((metric, i) => <span key={i} className={styles.rowValue}>{metric.value}</span>)}
+                    {metrics.slice(0, STATE_METRIC_COUNT).map((metric, i) => <span key={i} className={styles.rowValue}>{metric.value}</span>)}
                   </div>
                   {(group === 'Lights' || group === 'Switches') && <ToggleControl device={device} />}
                   {group === 'Heating' && findCapability(device, 'THERMOSTAT') && <TargetStepper device={device} />}
