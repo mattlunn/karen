@@ -15,37 +15,6 @@ import styles from './floor-plan.module.css';
 const ON_COLORS: Record<DeviceIcon, string> = { star: AMBER, tree: GREEN, fire: ORANGE };
 const LOW_BATTERY_PERCENTAGE = 25;
 
-interface DeviceGroupProps {
-  group: FloorPlanDeviceGroup;
-  devicesById: Map<number, RestDeviceResponse>;
-  left: number;
-  top: number;
-}
-
-export default function DeviceGroup({ group, devicesById, left, top }: DeviceGroupProps) {
-  const devices = group.devices.flatMap(({ deviceId }) => devicesById.get(deviceId) ?? []);
-  const [first] = devices;
-  const position = { left, top };
-
-  if (!first) {
-    return null;
-  }
-
-  if (findCapability(first, 'LOCK')) {
-    return <LockButton device={first} style={position} />;
-  }
-
-  if (findCapability(first, 'ELECTRIC_VEHICLE')) {
-    return <VehicleButton device={first} style={position} />;
-  }
-
-  return (
-    <div className={classNames(styles.group, group.direction === 'vertical' && styles.groupVertical)} style={position}>
-      {devices.map((device) => <DeviceButton key={device.id} device={device} />)}
-    </div>
-  );
-}
-
 function getOnColor(device: RestDeviceResponse) {
   if (device.icon) {
     return ON_COLORS[device.icon];
@@ -134,5 +103,36 @@ function VehicleButton({ device, style }: { device: RestDeviceResponse; style: R
         </div>
       )}
     </UnstyledButton>
+  );
+}
+
+interface DeviceGroupProps {
+  group: FloorPlanDeviceGroup;
+  devicesById: Map<number, RestDeviceResponse>;
+  left: number;
+  top: number;
+}
+
+export default function DeviceGroup({ group, devicesById, left, top }: DeviceGroupProps) {
+  const devices = group.devices.flatMap(({ deviceId }) => devicesById.get(deviceId) ?? []);
+  const [first] = devices;
+  const position = { left, top };
+
+  if (!first) {
+    return null;
+  }
+
+  if (findCapability(first, 'LOCK')) {
+    return <LockButton device={first} style={position} />;
+  }
+
+  if (findCapability(first, 'ELECTRIC_VEHICLE')) {
+    return <VehicleButton device={first} style={position} />;
+  }
+
+  return (
+    <div className={classNames(styles.group, group.direction === 'vertical' && styles.groupVertical)} style={position}>
+      {devices.map((device) => <DeviceButton key={device.id} device={device} />)}
+    </div>
   );
 }
