@@ -6,7 +6,7 @@ import { findCapability } from '../../helpers/device';
 import { updateDeviceCache, updateLight, updateLock, updateSwitch } from '../../helpers/device-updates';
 import { useThermostatMutation } from '../../hooks/mutations/use-device-mutations';
 import { AMBER } from '../floor-plan/colors';
-import styles from './room-controls.module.css';
+import styles from './controls.module.css';
 
 const TARGET_STEP = 0.5;
 const MIN_TARGET = 5;

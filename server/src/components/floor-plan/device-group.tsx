@@ -7,7 +7,7 @@ import classNames from 'classnames';
 import type { DeviceIcon, FloorPlanDeviceGroup, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
 import { getDeviceIcon, getDeviceMetrics, getMetricIconColor } from '../capabilities';
-import { useToggle } from '../capabilities/room-controls';
+import { useToggle } from '../capabilities/controls';
 import { AMBER, GREEN, ORANGE } from './colors';
 import styles from './floor-plan.module.css';
 
