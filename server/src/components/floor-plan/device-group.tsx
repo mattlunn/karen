@@ -55,7 +55,7 @@ export default function DeviceGroup({ group, devicesById, isOutside, left, top }
   );
 }
 
-function useToggle(device: RestDeviceResponse) {
+export function useToggle(device: RestDeviceResponse) {
   const queryClient = useQueryClient();
   const light = findCapability(device, 'LIGHT');
   const isOn = light ? light.isOn.value === true : findCapability(device, 'SWITCH')?.isOn.value === true;
