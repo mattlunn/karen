@@ -3,40 +3,22 @@ import { findCapability } from '../../helpers/device';
 
 export const WALL_THICKNESS = 24;
 
-type Lighting = 'bright' | 'dim';
-
-function getLighting(devices: (RestDeviceResponse | undefined)[]): Lighting | null {
-  const brightnesses = devices.flatMap((device) => {
+export function getLightTints(plan: FloorPlan, devicesById: Map<number, RestDeviceResponse>): { area: FloorPlanPoint[]; isBright: boolean }[] {
+  const tints = plan.deviceGroups.flatMap((group) => group.devices).flatMap(({ deviceId, tint }) => {
+    const device = devicesById.get(deviceId);
     const light = findCapability(device, 'LIGHT');
 
-    return light?.isOn.value && !device?.icon ? [light.brightness.value ?? 100] : [];
+    if (!device || !light?.isOn.value || device.icon) {
+      return [];
+    }
+
+    const brightness = light.brightness.value ?? 100;
+    const areas = tint ? [tint] : plan.rooms.filter((room) => room.roomId !== null && room.roomId === device.roomId).map((room) => room.floor);
+
+    return areas.map((area) => ({ area, brightness }));
   });
 
-  if (brightnesses.length === 0) {
-    return null;
-  }
-
-  return Math.max(...brightnesses) >= 60 ? 'bright' : 'dim';
-}
-
-export function getRoomLighting(room: FloorPlanRoom, deviceGroups: FloorPlanDeviceGroup[], devicesById: Map<number, RestDeviceResponse>): Lighting | null {
-  if (room.roomId === null) {
-    return null;
-  }
-
-  return getLighting(deviceGroups
-    .flatMap((group) => group.devices)
-    .filter(({ tint }) => !tint)
-    .map(({ deviceId }) => devicesById.get(deviceId))
-    .filter((device) => device?.roomId === room.roomId));
-}
-
-export function getLightTints(deviceGroups: FloorPlanDeviceGroup[], devicesById: Map<number, RestDeviceResponse>): { area: FloorPlanPoint[]; lighting: Lighting }[] {
-  return deviceGroups.flatMap((group) => group.devices).flatMap(({ deviceId, tint }) => {
-    const lighting = tint ? getLighting([devicesById.get(deviceId)]) : null;
-
-    return tint && lighting ? [{ area: tint, lighting }] : [];
-  });
+  return tints.sort((a, b) => a.brightness - b.brightness).map(({ area, brightness }) => ({ area, isBright: brightness >= 60 }));
 }
 
 export interface DoorShape {

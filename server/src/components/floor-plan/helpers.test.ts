@@ -1,5 +1,5 @@
 import type { DeviceIcon, FloorPlan, FloorPlanDoor, FloorPlanPoint, RestDeviceResponse } from '../../api/types';
-import { chooseClimateDetail, getDoorShape, getHeaderSpan, getLightTints, getRoomLighting } from './helpers';
+import { chooseClimateDetail, getDoorShape, getHeaderSpan, getLightTints } from './helpers';
 
 function state<T>(value: T) {
   return { start: '', end: null, lastReported: '', value };
@@ -35,20 +35,17 @@ const plan = {
   ],
 } as unknown as FloorPlan;
 
-describe('getRoomLighting', () => {
-  it('goes by the brightest light on in the room, leaving out tinted lights and lights with their own icon', () => {
-    const [left, right] = plan.rooms;
-
-    expect(getRoomLighting(left, plan.deviceGroups, devices(light(1, true, 40, null, 1)))).toBe('dim');
-    expect(getRoomLighting(right, plan.deviceGroups, devices(light(2, false, null, null, 2), light(3, true, null, 'star', 2), light(4, true, null, null, 2)))).toBeNull();
-    expect(getRoomLighting(right, plan.deviceGroups, devices(light(2, true, 20, null, 2), light(3, true, 90, null, 2)))).toBe('bright');
-  });
-});
-
 describe('getLightTints', () => {
-  it('lights only its own area for a light with a tint', () => {
-    expect(getLightTints(plan.deviceGroups, devices(light(4, true, 30, null, 2)))).toEqual([{ area: square(150, 50, 20), lighting: 'dim' }]);
-    expect(getLightTints(plan.deviceGroups, devices(light(4, false, null, null, 2)))).toEqual([]);
+  it('tints the room of each light that is on, or its own tint, dimmest first', () => {
+    expect(getLightTints(plan, devices(light(1, true, 90, null, 1), light(2, true, 40, null, 2), light(4, true, 20, null, 2)))).toEqual([
+      { area: square(150, 50, 20), isBright: false },
+      { area: square(100, 0, 100), isBright: false },
+      { area: square(0, 0, 100), isBright: true },
+    ]);
+  });
+
+  it('leaves out lights that are off or have their own icon', () => {
+    expect(getLightTints(plan, devices(light(1, false, null, null, 1), light(3, true, null, 'star', 2)))).toEqual([]);
   });
 });
 
