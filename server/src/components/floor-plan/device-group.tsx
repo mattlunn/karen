@@ -7,7 +7,8 @@ import classNames from 'classnames';
 import type { DeviceIcon, FloorPlanDeviceGroup, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
 import { getDeviceIcon } from '../capabilities';
-import { useLightMutation, useLockMutation, useSwitchMutation } from '../../hooks/mutations/use-device-mutations';
+import { useLockMutation } from '../../hooks/mutations/use-device-mutations';
+import { useToggle } from '../capabilities/room-controls';
 import { AMBER, GRAY_9, GREEN, ORANGE } from './colors';
 import styles from './floor-plan.module.css';
 
@@ -43,23 +44,6 @@ export default function DeviceGroup({ group, devicesById, left, top }: DeviceGro
       {devices.map((device) => <DeviceButton key={device.id} device={device} />)}
     </div>
   );
-}
-
-export function useToggle(device: RestDeviceResponse) {
-  const lightMutation = useLightMutation(device.id);
-  const switchMutation = useSwitchMutation(device.id);
-  const light = findCapability(device, 'LIGHT');
-  const isOn = light ? light.isOn.value === true : findCapability(device, 'SWITCH')?.isOn.value === true;
-
-  const toggle = () => {
-    if (light) {
-      lightMutation.mutate({ isOn: !isOn });
-    } else {
-      switchMutation.mutate({ isOn: !isOn });
-    }
-  };
-
-  return { isOn, brightness: light?.brightness.value ?? null, toggle };
 }
 
 function getOnColor(device: RestDeviceResponse) {

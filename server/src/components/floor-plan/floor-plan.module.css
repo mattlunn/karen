@@ -310,19 +310,6 @@
   color: var(--mantine-color-gray-5);
 }
 
-.stepper {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.stepperValue {
-  min-width: 48px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 600;
-}
-
 .floorName {
   margin-bottom: 8px;
   font-size: 11px;
