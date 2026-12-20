@@ -58,7 +58,6 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
           <line {...lineProps(window)} stroke={STRIP_BLUE} strokeWidth={5} />
         </g>
       ))}
-      {plan.mullions.map((mullion, i) => <line key={i} {...lineProps(mullion)} stroke={WALL} strokeWidth={5} />)}
 
       {plan.doors.map((door) => {
         const shape = getDoorShape(door);

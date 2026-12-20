@@ -658,7 +658,6 @@ export interface FloorPlan {
     interior: FloorPlanLine[];
   };
   windows: FloorPlanLine[];
-  mullions: FloorPlanLine[];
   fixtures: { kind: 'unit' | 'carBody' | 'carGlass' | 'carRoof'; path: string; fill?: string }[];
   rooms: FloorPlanRoom[];
   doors: FloorPlanDoor[];
