@@ -628,7 +628,7 @@ export interface FloorPlanRoom {
   climateDeviceId: number | null;
   floor: FloorPlanPoint[];
   header: FloorPlanPoint;
-  surface: 'floor' | 'tile' | 'garage';
+  surface: 'standard' | 'shaded' | 'hatched';
 }
 
 export interface FloorPlanDoor {

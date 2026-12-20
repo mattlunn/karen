@@ -5,7 +5,7 @@ import { getDoorShape, getLightTints, WALL_THICKNESS } from './helpers';
 import styles from './floor-plan.module.css';
 import { GRAY_0, GRAY_1, GRAY_3, GRAY_6, LIGHT_TINT_BRIGHT, LIGHT_TINT_DIM, RED, RED_TINT, STRIP_BLUE, WALL } from './colors';
 
-const SURFACE_FILL = { floor: '#fff', tile: GRAY_0, garage: GRAY_1 };
+const SURFACE_FILL = { standard: '#fff', shaded: GRAY_0, hatched: GRAY_1 };
 const FIXTURE_STYLE = {
   unit: { fill: GRAY_1, stroke: GRAY_3, strokeWidth: 3 },
   carBody: { fill: '#d6dae1' },
@@ -43,7 +43,7 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
       {plan.rooms.map((room) => (
         <React.Fragment key={room.name}>
           <polygon points={points(room.floor)} fill={SURFACE_FILL[room.surface]} />
-          {room.surface === 'garage' && <polygon points={points(room.floor)} fill="url(#floor-plan-hatch)" />}
+          {room.surface === 'hatched' && <polygon points={points(room.floor)} fill="url(#floor-plan-hatch)" />}
         </React.Fragment>
       ))}
       {getLightTints(plan, devicesById).map((tint, i) => (

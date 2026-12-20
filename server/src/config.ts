@@ -39,7 +39,7 @@ export interface FloorPlanConfig {
     climate_device_id: number | null;
     floor: FloorPlanPoint[];
     header: FloorPlanPoint;
-    surface: 'floor' | 'tile' | 'garage';
+    surface: 'standard' | 'shaded' | 'hatched';
   }[];
   doors: {
     device_id: number;
