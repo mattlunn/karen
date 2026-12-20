@@ -6,10 +6,10 @@ import { faBolt } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
 import type { DeviceApiResponse, DeviceIcon, RestDeviceResponse } from '../../api/types';
 import { useDeviceUpdate } from '../../hooks/mutations/use-device-mutations';
-import { AMBER, GREEN, ORANGE } from '../floor-plan/colors';
-import styles from '../floor-plan/floor-plan.module.css';
-import { getDeviceIcon, getDeviceMetrics, getMetricIconColor } from './helpers';
-import type { ExtractCapability } from './types';
+import { getDeviceIcon, getDeviceMetrics, getMetricIconColor } from '../capabilities';
+import type { ExtractCapability } from '../capabilities';
+import { AMBER, GREEN, ORANGE } from './colors';
+import styles from './floor-plan.module.css';
 
 const ON_COLORS: Record<DeviceIcon, string> = { star: AMBER, tree: GREEN, fire: ORANGE };
 

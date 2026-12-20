@@ -54,8 +54,8 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse } from '../../api/types';
 import ChargeScheduleModal from '../modals/charge-schedule-modal';
+import { ToggleButton, VehicleButton } from '../floor-plan/device-buttons';
 import { NumberInputControl, NumericControl, TelevisionSourceControl, ThermostatTargetControl, ToggleControl } from './controls';
-import { ToggleButton, VehicleButton } from './floor-plan-buttons';
 import dayjs from '../../dayjs';
 import { humanDate, formatDuration } from '../../helpers/date';
 import { formatValueOrUnknown as v } from '../../helpers/format';
