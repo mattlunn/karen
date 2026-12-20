@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { Button, Popover, Text, UnstyledButton } from '@mantine/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBatteryQuarter, faBolt, faFire, faLightbulb, faLock, faLockOpen, faStar, faTree, faTv } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
 import type { FloorPlanDeviceGroup, FloorPlanDeviceIcon, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
-import { updateDeviceCache, updateLight, updateLock, updateSwitch } from '../capabilities/registry';
+import { useLightMutation, useLockMutation, useSwitchMutation } from '../../hooks/mutations/use-device-mutations';
 import { AMBER, GRAY_9, GREEN, ORANGE } from './colors';
 import styles from './floor-plan.module.css';
 
@@ -56,14 +55,17 @@ export default function DeviceGroup({ group, devicesById, isOutside, left, top }
 }
 
 export function useToggle(device: RestDeviceResponse) {
-  const queryClient = useQueryClient();
+  const lightMutation = useLightMutation(device.id);
+  const switchMutation = useSwitchMutation(device.id);
   const light = findCapability(device, 'LIGHT');
   const isOn = light ? light.isOn.value === true : findCapability(device, 'SWITCH')?.isOn.value === true;
 
-  const toggle = async () => {
-    const data = light ? await updateLight(device.id, { isOn: !isOn }) : await updateSwitch(device.id, { isOn: !isOn });
-
-    updateDeviceCache(queryClient, device.id, data);
+  const toggle = () => {
+    if (light) {
+      lightMutation.mutate({ isOn: !isOn });
+    } else {
+      switchMutation.mutate({ isOn: !isOn });
+    }
   };
 
   return { isOn, brightness: light?.brightness.value ?? null, toggle };
@@ -98,15 +100,15 @@ function OutsideLightButton({ device, style }: { device: RestDeviceResponse; sty
 }
 
 function LockButton({ device, style }: { device: RestDeviceResponse; style: React.CSSProperties }) {
-  const queryClient = useQueryClient();
+  const { mutate } = useLockMutation(device.id);
   const [isConfirming, setIsConfirming] = useState(false);
   const isLocked = findCapability(device, 'LOCK')?.isLocked.value === true;
   const battery = findCapability(device, 'BATTERY_LEVEL_INDICATOR')?.batteryPercentage.value ?? null;
   const isBatteryLow = battery !== null && battery <= LOW_BATTERY_PERCENTAGE;
 
-  const setLocked = async (locked: boolean) => {
+  const setLocked = (locked: boolean) => {
     setIsConfirming(false);
-    updateDeviceCache(queryClient, device.id, await updateLock(device.id, { isLocked: locked }));
+    mutate({ isLocked: locked });
   };
 
   return (
