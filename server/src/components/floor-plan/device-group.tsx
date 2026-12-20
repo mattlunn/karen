@@ -4,7 +4,7 @@ import { UnstyledButton } from '@mantine/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBolt } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
-import type { DeviceIcon, FloorPlanDeviceGroup, RestDeviceResponse } from '../../api/types';
+import type { DeviceApiResponse, DeviceIcon, FloorPlanDeviceGroup, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
 import { getDeviceIcon, getDeviceMetrics, getMetricIconColor } from '../capabilities';
 import { updateLight, updateLock, updateSwitch } from '../../helpers/device-updates';
@@ -22,35 +22,20 @@ function getOnColor(device: RestDeviceResponse) {
   return getMetricIconColor(getDeviceMetrics(device)[0]);
 }
 
-function useToggle(device: RestDeviceResponse) {
-  const light = findCapability(device, 'LIGHT');
-  const lock = findCapability(device, 'LOCK');
-  const isOn = lock ? lock.isLocked.value === false : (light ?? findCapability(device, 'SWITCH'))?.isOn.value === true;
-
-  const { mutate } = useDeviceUpdate<void>(() => {
-    if (lock) {
-      return updateLock(device.id, { isLocked: isOn });
-    }
-
-    if (light) {
-      return updateLight(device.id, { isOn: !isOn });
-    }
-
-    return updateSwitch(device.id, { isOn: !isOn });
-  });
-
-  return { isOn, brightness: light?.brightness.value ?? null, toggle: () => mutate() };
-}
-
-function DeviceButton({ device }: { device: RestDeviceResponse }) {
-  const { isOn, brightness, toggle } = useToggle(device);
+function ToggleButton({ device, isOn, brightness = null, onChange }: {
+  device: RestDeviceResponse;
+  isOn: boolean;
+  brightness?: number | null;
+  onChange: (isOn: boolean) => Promise<DeviceApiResponse>;
+}) {
+  const { mutate } = useDeviceUpdate(onChange);
   const showsBrightness = isOn && device.icon === null && brightness !== null && brightness < 100;
   const issue = getDeviceMetrics(device).slice(1).find((metric) => metric.isIssue);
 
   return (
     <UnstyledButton
       className={classNames(styles.item, isOn && styles.itemOn)}
-      onClick={toggle}
+      onClick={() => mutate(!isOn)}
       aria-label={`${device.name}: ${isOn ? 'on' : 'off'}${showsBrightness ? `, ${brightness}%` : ''}`}
     >
       <FontAwesomeIcon icon={getDeviceIcon(device)} color={isOn ? getOnColor(device) : undefined} />
@@ -111,11 +96,22 @@ export default function DeviceGroup({ group, devicesById, left, top }: DeviceGro
   return (
     <div className={classNames(styles.group, group.direction === 'vertical' && styles.groupVertical)} style={{ left, top }}>
       {devices.map((device) => {
+        const light = findCapability(device, 'LIGHT');
+        const lock = findCapability(device, 'LOCK');
+
         if (findCapability(device, 'ELECTRIC_VEHICLE')) {
           return <VehicleButton key={device.id} device={device} />;
         }
 
-        return <DeviceButton key={device.id} device={device} />;
+        if (lock) {
+          return <ToggleButton key={device.id} device={device} isOn={lock.isLocked.value === false} onChange={(isOn) => updateLock(device.id, { isLocked: !isOn })} />;
+        }
+
+        if (light) {
+          return <ToggleButton key={device.id} device={device} isOn={light.isOn.value === true} brightness={light.brightness.value} onChange={(isOn) => updateLight(device.id, { isOn })} />;
+        }
+
+        return <ToggleButton key={device.id} device={device} isOn={findCapability(device, 'SWITCH')?.isOn.value === true} onChange={(isOn) => updateSwitch(device.id, { isOn })} />;
       })}
     </div>
   );
