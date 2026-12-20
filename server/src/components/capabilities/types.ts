@@ -45,6 +45,7 @@ type CapabilityMetricBase = {
   iconColor?: string;
   iconHighlighted?: boolean;
   isIssue?: boolean;
+  isPrimaryControl?: boolean;
   onIconClick?: (ctx: IconClickContext) => void | Promise<void>;
 };
 
@@ -104,6 +105,7 @@ export type CreateCapabilityConfig<E extends CapabilityEvent | null> = {
   iconColor?: EventResolved<WithObservedValue<E>, string | undefined>;
   iconHighlighted?: EventResolved<WithObservedValue<E>, boolean | undefined>;
   isIssue?: EventResolved<WithObservedValue<E>, boolean | undefined>;
+  isPrimaryControl?: boolean;
   onIconClick?: (ctx: IconClickContext) => void | Promise<void>;
   since?: string;
   lastReported?: string;

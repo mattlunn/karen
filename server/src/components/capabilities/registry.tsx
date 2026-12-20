@@ -239,6 +239,7 @@ function createCapability<E extends CapabilityEvent | null>(
     iconColor: config.iconColor === undefined ? undefined : resolve(config.iconColor, observedEvent),
     iconHighlighted: config.iconHighlighted === undefined ? undefined : resolve(config.iconHighlighted, observedEvent),
     isIssue: config.isIssue === undefined ? undefined : resolve(config.isIssue, observedEvent),
+    isPrimaryControl: config.isPrimaryControl,
     onIconClick: config.onIconClick,
   };
 
@@ -409,6 +410,7 @@ export const registry: CapabilityUIRegistry = {
         icon: faThermometerQuarter,
         title: 'Target Temperature',
         value: <TargetStepper device={device} />,
+        isPrimaryControl: true,
       }),
       createCapability(cap.power, {
         icon: faFire,
@@ -637,6 +639,7 @@ export const registry: CapabilityUIRegistry = {
         icon: faLightbulb,
         title: 'Status',
         value: <ToggleControl device={device} color="#ffa24d" />,
+        isPrimaryControl: true,
         iconColor: '#ffa24d',
         iconHighlighted: (e) => e.value,
       }),
@@ -678,6 +681,7 @@ export const registry: CapabilityUIRegistry = {
         icon: (e) => e.value === true ? faToggleOn : faToggleOff,
         title: 'Switch',
         value: <ToggleControl device={device} color="#04A7F4" />,
+        isPrimaryControl: true,
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value,
       }),
