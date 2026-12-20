@@ -366,7 +366,6 @@ export const registry: CapabilityUIRegistry = {
   ELECTRIC_VEHICLE: {
     priority: 15,
     icon: faCar,
-    group: 'Other',
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.odometer, {
         icon: faRoad,
@@ -884,7 +883,6 @@ export const registry: CapabilityUIRegistry = {
   BIN_COLLECTION: {
     priority: 45,
     icon: faTrash,
-    group: 'Other',
     getCapabilityMetrics: (cap) => {
       let value = 'None scheduled';
       let footer: string | undefined = `schedule ends ${dayjs(cap.until).format('D MMM YYYY')}`;
@@ -932,7 +930,6 @@ export const registry: CapabilityUIRegistry = {
   MOTION_SENSOR_SENSITIVITY: {
     priority: 51,
     icon: faGauge,
-    group: 'Other',
     getCapabilityMetrics: (cap, device) => [
       {
         icon: faGauge,
@@ -1053,7 +1050,6 @@ export const registry: CapabilityUIRegistry = {
   BUTTON: {
     priority: 85,
     icon: faHandPointer,
-    group: 'Other',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.lastPressed, {
         icon: faHandPointer,
@@ -1080,7 +1076,6 @@ export const registry: CapabilityUIRegistry = {
   BATTERY_LEVEL_INDICATOR: {
     priority: 90,
     icon: faBatteryFull,
-    group: 'Other',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.batteryPercentage, {
         icon: (e) => {
@@ -1099,7 +1094,6 @@ export const registry: CapabilityUIRegistry = {
   BATTERY_LOW_INDICATOR: {
     priority: 91,
     icon: faBatteryFull,
-    group: 'Other',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.isLow, {
         icon: (e) => e.value === false ? faBatteryFull : faBatteryEmpty,
@@ -1113,7 +1107,6 @@ export const registry: CapabilityUIRegistry = {
   ENERGY_MONITOR: {
     priority: 100,
     icon: faBolt,
-    group: 'Other',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.currentPower, {
         icon: faBolt,
@@ -1173,7 +1166,6 @@ export const registry: CapabilityUIRegistry = {
   ENERGY_COST: {
     priority: 101,
     icon: faSterlingSign,
-    group: 'Other',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.standingCharge, {
         icon: faSterlingSign,
@@ -1189,7 +1181,6 @@ export const registry: CapabilityUIRegistry = {
   UNINTERRUPTIBLE_POWER_SUPPLY: {
     priority: 95,
     icon: faCarBattery,
-    group: 'Other',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.isOnBattery, {
         icon: (e) => e.value ? faCarBattery : faPlugCircleBolt,
@@ -1217,7 +1208,6 @@ export const registry: CapabilityUIRegistry = {
   CONNECTIVITY: {
     priority: 999,
     icon: faSignal,
-    group: 'Other',
     getCapabilityMetrics: (cap) => [
       createCapability(cap.isConnected, {
         icon: faSignal,
