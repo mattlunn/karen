@@ -24,12 +24,12 @@ function toNumberWithin(min: number, max: number): (value: string) => number {
   };
 }
 
-function toActiveFaultCodes(value: string): string[] {
+function toVaillantFaultCodes(value: string): string[] {
   if (!/^(-|\d+)(;(-|\d+)){4}$/.test(value)) {
     throw new Error(`Expected 5 fault slots but got "${value}"`);
   }
 
-  return value.split(';').filter(slot => slot !== '-');
+  return value.split(';').filter(slot => slot !== '-').map(code => `F.${code.padStart(3, '0')}`);
 }
 
 export default class EbusClient {
@@ -157,11 +157,11 @@ export default class EbusClient {
     return this.#read({ value: 'CompressorBlocktime', circuit: 'hmu' }, toNumberWithin(0, 120));
   }
 
-  // The heat pump's own faults (e.g. 824, building circuit pressure too low) never reach the controller's.
+  // The heat pump's own faults (e.g. F.824, building circuit pressure too low) never reach the controller's.
   async getCurrentError(): Promise<string> {
     const [controllerFaults, heatPumpFaults] = await Promise.all([
-      this.#read({ value: 'currenterror', circuit: 'ctlv3' }, toActiveFaultCodes),
-      this.#read({ value: 'currenterror', circuit: 'hmu' }, toActiveFaultCodes)
+      this.#read({ value: 'currenterror', circuit: 'ctlv3' }, toVaillantFaultCodes),
+      this.#read({ value: 'currenterror', circuit: 'hmu' }, toVaillantFaultCodes)
     ]);
 
     return controllerFaults[0] ?? heatPumpFaults[0] ?? '-';

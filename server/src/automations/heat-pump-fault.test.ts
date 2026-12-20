@@ -30,8 +30,8 @@ describe('heat-pump-fault', () => {
     require('./heat-pump-fault').default({ audience: 'all' });
   });
 
-  it('notifies of a heat pump fault, as Vaillant displays it', async () => {
-    await reportFault('824');
+  it('notifies of a heat pump fault', async () => {
+    await reportFault('F.824');
 
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
       severity: 'warning',
@@ -41,14 +41,8 @@ describe('heat-pump-fault', () => {
     }));
   });
 
-  it('pads short codes', async () => {
-    await reportFault('22');
-
-    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ message: 'The heat pump has reported fault F.022.' }));
-  });
-
   it('notifies when a fault it reported clears', async () => {
-    await reportFault('824');
+    await reportFault('F.824');
     await reportFault('-');
 
     expect(mockNotify).toHaveBeenLastCalledWith(expect.objectContaining({

@@ -10,10 +10,6 @@ export const parameters = z.object({
 
 const ALERTED_FAULT_KEY = 'heat-pump-fault.alerted';
 
-function toVaillantFaultCode(code: string): string {
-  return `F.${code.padStart(3, '0')}`;
-}
-
 export default function ({ audience }: z.infer<typeof parameters>) {
   DeviceCapabilityEvents.onHeatPumpCurrentErrorChanged(createBackgroundTransaction('automations:heat-pump-fault', async (event: StringEvent) => {
     const alertedFault = state.get<string>(ALERTED_FAULT_KEY);
@@ -25,7 +21,7 @@ export default function ({ audience }: z.infer<typeof parameters>) {
         severity: 'warning',
         audience,
         devices: [await event.getDevice()],
-        message: `The heat pump has reported fault ${toVaillantFaultCode(event.value)}.`
+        message: `The heat pump has reported fault ${event.value}.`
       });
     } else if (alertedFault !== undefined) {
       state.delete(ALERTED_FAULT_KEY);
@@ -34,7 +30,7 @@ export default function ({ audience }: z.infer<typeof parameters>) {
         severity: 'notice',
         audience,
         devices: [await event.getDevice()],
-        message: `✅ The heat pump's fault ${toVaillantFaultCode(alertedFault)} has cleared.`
+        message: `✅ The heat pump's fault ${alertedFault} has cleared.`
       });
     }
   }));
