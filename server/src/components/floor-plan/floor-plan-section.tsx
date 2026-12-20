@@ -28,7 +28,7 @@ export default function FloorPlanSection({ plans, devices }: FloorPlanSectionPro
     <SegmentedControl size="xs" value={plan.name} onChange={setPlanName} data={plans.map((candidate) => candidate.name)} />
   );
 
-  const roomModal = <RoomModal room={openRoom} devices={devices} devicesById={devicesById} isPhone={isPhone} onClose={() => setOpenRoom(null)} />;
+  const roomModal = <RoomModal room={openRoom} devices={devices} devicesById={devicesById} onClose={() => setOpenRoom(null)} />;
 
   if (isPhone) {
     return (

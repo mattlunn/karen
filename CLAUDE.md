@@ -274,7 +274,7 @@ The registry provides:
 
 Interactive controls use `onIconClick` which receives `{ openModal, closeModal, queryClient }`. The `value` field can be a React component for interactive controls (e.g., brightness dropdown).
 
-**Metric icon semantics**: a metric's icon is a deliberate signal, not decoration. Four orthogonal `CapabilityMetric` properties drive how it renders (in `StatusItem` on the device page). When adding or editing a capability, set them by meaning — do not reach for `iconColor` just to make a card look colourful:
+**Metric icon semantics**: a metric's icon is a deliberate signal, not decoration. Four orthogonal `CapabilityMetric` properties drive how it renders (in `StatusItem` on the device page and in the compact `DeviceControl` cards in the floor plan's room modal). When adding or editing a capability, set them by meaning — do not reach for `iconColor` just to make a card look colourful:
 
 - **`isIssue`** — the metric is in a problem state (offline, battery low, sensor triggered). Renders the icon **red**, overriding any colour, and surfaces the device in issue lists (`getDeviceIssues`). Set it whenever a state is genuinely wrong.
 - **`iconHighlighted`** — the metric has a meaningful active/inactive (on/off, running/idle) state and is currently *active* (light on, heating, motion detected, charging, schedule set). When defined, the icon is neutral grey while inactive and switches to `iconColor` while active. Only set it on metrics that actually have such a state — never on plain readings.

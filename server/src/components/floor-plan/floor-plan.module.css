@@ -262,28 +262,11 @@
   }
 }
 
-.sheetInner {
-  align-items: flex-end;
-  padding: 0;
-}
-
-.sheetContent {
-  flex-basis: 100%;
-  max-width: 100%;
-  border-radius: 12px 12px 0 0;
-}
-
 .modalTitle {
   display: block;
+  margin-bottom: 6px;
   font-size: 20px;
   font-weight: 700;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
 }
 
 .chip {
@@ -295,80 +278,17 @@
   font-weight: 400;
 }
 
-.chipProblem {
-  background: var(--mantine-color-red-0);
-  color: var(--mantine-color-red-8);
-  font-weight: 700;
-}
-
-.rowGroup {
-  margin: 14px 0 2px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--mantine-color-gray-6);
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--mantine-color-gray-1);
-}
-
-.rowIcon {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--mantine-color-gray-1);
-}
-
-.rowIconProblem {
-  background: var(--mantine-color-red-0);
-}
-
-.rowText {
-  flex: 1;
-  min-width: 0;
-}
-
-.rowName {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.rowState {
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--mantine-color-gray-6);
-}
-
-.rowStateProblem {
-  color: var(--mantine-color-red-6);
-  font-weight: 700;
-}
-
-.rowLink {
-  display: flex;
-  padding: 6px;
-  color: var(--mantine-color-gray-5);
-}
-
-.stepper {
-  display: flex;
-  align-items: center;
+.deviceControls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
+  padding: 0;
+  list-style: none;
 }
 
-.stepperValue {
-  min-width: 48px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 600;
+.deviceControl {
+  padding: 10px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 6px;
+  background: #fff;
 }
