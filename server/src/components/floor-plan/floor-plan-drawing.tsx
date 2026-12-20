@@ -38,7 +38,6 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
         </pattern>
       </defs>
 
-      {plan.outdoor.map((area, i) => <polygon key={i} points={points(area)} fill="#eef0f3" />)}
       {fixtures(['carBody', 'carRoof', 'carGlass'])}
 
       <polygon points={points(plan.walls.outer)} fill={WALL} />

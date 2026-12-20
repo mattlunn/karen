@@ -21,7 +21,6 @@ router.get<Record<string, never>, FloorPlansApiResponse>('/', (req, res) => {
       },
       windows: plan.windows.map(line),
       mullions: plan.mullions.map(line),
-      outdoor: plan.outdoor.map((area) => area.map(point)),
       fixtures: plan.fixtures.map(({ kind, path }) => ({ kind, path })),
       rooms: plan.rooms.map((room) => ({
         name: room.name,
