@@ -52,7 +52,7 @@ describe('findRoomAt', () => {
 
 describe('getLightTints', () => {
   it('tints the room of each light that is on, dimmest first', () => {
-    const devices = new Map([light(1, true, 40), light(2, true, 90), light(3, true, null, 'candles'), light(4, false)].map((d) => [d.id, d]));
+    const devices = new Map([light(1, true, 40), light(2, true, 90), light(3, true, null, 'star'), light(4, false)].map((d) => [d.id, d]));
 
     expect(getLightTints(plan, devices)).toEqual([
       { area: square(0, 0, 100), isBright: false },

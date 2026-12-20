@@ -52,7 +52,7 @@ export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[]
   return result;
 }
 
-const DEVICE_ICONS: Record<DeviceIcon, IconDefinition> = { candles: faStar, tree: faTree, fire: faFire };
+const DEVICE_ICONS: Record<DeviceIcon, IconDefinition> = { star: faStar, tree: faTree, fire: faFire };
 
 export function getDeviceIcon(device: RestDeviceResponse): IconDefinition {
   if (device.icon) {

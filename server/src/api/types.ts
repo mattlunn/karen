@@ -1,3 +1,5 @@
+import type { IconName } from '@fortawesome/fontawesome-svg-core';
+
 export interface ApiErrorResponse {
   error: string;
 }
@@ -369,7 +371,7 @@ export interface DHWStatus {
 }
 
 // /api/devices endpoint
-export type DeviceIcon = 'candles' | 'tree' | 'fire';
+export type DeviceIcon = Extract<IconName, 'star' | 'tree' | 'fire'>;
 
 export interface RestDeviceResponse {
   id: number;
