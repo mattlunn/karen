@@ -7,7 +7,8 @@ import classNames from 'classnames';
 import type { DeviceIcon, FloorPlanDeviceGroup, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
 import { getDeviceIcon, getDeviceMetrics, getMetricIconColor } from '../capabilities';
-import { useToggle } from '../capabilities/controls';
+import { updateLight, updateLock, updateSwitch } from '../../helpers/device-updates';
+import { useDeviceUpdate } from '../../hooks/mutations/use-device-mutations';
 import { AMBER, GREEN, ORANGE } from './colors';
 import styles from './floor-plan.module.css';
 
@@ -19,6 +20,26 @@ function getOnColor(device: RestDeviceResponse) {
   }
 
   return getMetricIconColor(getDeviceMetrics(device)[0]);
+}
+
+function useToggle(device: RestDeviceResponse) {
+  const light = findCapability(device, 'LIGHT');
+  const lock = findCapability(device, 'LOCK');
+  const isOn = lock ? lock.isLocked.value === false : (light ?? findCapability(device, 'SWITCH'))?.isOn.value === true;
+
+  const { mutate } = useDeviceUpdate<void>(() => {
+    if (lock) {
+      return updateLock(device.id, { isLocked: isOn });
+    }
+
+    if (light) {
+      return updateLight(device.id, { isOn: !isOn });
+    }
+
+    return updateSwitch(device.id, { isOn: !isOn });
+  });
+
+  return { isOn, brightness: light?.brightness.value ?? null, toggle: () => mutate() };
 }
 
 function DeviceButton({ device }: { device: RestDeviceResponse }) {

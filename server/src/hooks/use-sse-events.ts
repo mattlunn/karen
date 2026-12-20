@@ -59,7 +59,7 @@ export function useSSEEvents() {
     };
 
     const handleDeviceUpdate = (event: DeviceUpdateEvent) => {
-      updateDeviceCache(queryClient, event.device.id, { device: event.device });
+      updateDeviceCache(queryClient, { device: event.device });
     };
 
     connect();

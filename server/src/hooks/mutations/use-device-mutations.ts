@@ -1,21 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ThermostatUpdateRequest, VehicleUpdateRequest } from '../../api/types';
-import { updateDeviceCache, updateThermostat, updateVehicle } from '../../helpers/device-updates';
+import type { DeviceApiResponse } from '../../api/types';
+import { updateDeviceCache } from '../../helpers/device-updates';
 
-export function useThermostatMutation(deviceId: number) {
+export function useDeviceUpdate<T>(onChange: (value: T) => Promise<DeviceApiResponse>) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: ThermostatUpdateRequest) => updateThermostat(deviceId, data),
-    onSuccess: (data) => updateDeviceCache(queryClient, deviceId, data),
-  });
-}
-
-export function useVehicleMutation(deviceId: number) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (data: VehicleUpdateRequest) => updateVehicle(deviceId, data),
-    onSuccess: (data) => updateDeviceCache(queryClient, deviceId, data),
+    mutationFn: onChange,
+    onSuccess: (data) => updateDeviceCache(queryClient, data),
   });
 }

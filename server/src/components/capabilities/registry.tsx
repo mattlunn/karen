@@ -58,7 +58,7 @@ import { NumberInputControl, NumericControl, SourceControl, TargetStepper, Toggl
 import dayjs from '../../dayjs';
 import { humanDate, formatDuration } from '../../helpers/date';
 import { formatValueOrUnknown as v } from '../../helpers/format';
-import { updateDeviceCache, updateLight, updateMotionSensor, updateAppliance, updateLock, updateVehicle, updateTelevision } from '../../helpers/device-updates';
+import { updateDeviceCache, updateLight, updateMotionSensor, updateAppliance, updateLock, updateSwitch, updateThermostat, updateVehicle, updateTelevision } from '../../helpers/device-updates';
 import type {
   CapabilityUIRegistry,
   CapabilityMetric,
@@ -224,7 +224,7 @@ export const registry: CapabilityUIRegistry = {
         iconHighlighted: (e) => e.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateVehicle(device.id, { isPreheating: !cap.isPreheating.value });
-          updateDeviceCache(queryClient, device.id, data);
+          updateDeviceCache(queryClient, data);
         },
       }),
       createCapability(cap.isPrecooling, {
@@ -235,7 +235,7 @@ export const registry: CapabilityUIRegistry = {
         iconHighlighted: (e) => e.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateVehicle(device.id, { isPrecooling: !cap.isPrecooling.value });
-          updateDeviceCache(queryClient, device.id, data);
+          updateDeviceCache(queryClient, data);
         },
       }),
     ],
@@ -287,7 +287,7 @@ export const registry: CapabilityUIRegistry = {
       createCapability(cap.targetTemperature, {
         icon: faThermometerQuarter,
         title: 'Target Temperature',
-        value: <TargetStepper device={device} />,
+        value: (e) => <TargetStepper target={e.value} onChange={(targetTemperature) => updateThermostat(device.id, { targetTemperature })} />,
         isPrimaryControl: true,
       }),
       createCapability(cap.power, {
@@ -325,18 +325,18 @@ export const registry: CapabilityUIRegistry = {
       {
         icon: faTv,
         title: 'Source',
-        value: cap.availableSources.length > 0 ? <SourceControl device={device} capability={cap} /> : '-',
+        value: cap.availableSources.length > 0 ? <SourceControl sources={cap.availableSources} onChange={(source) => updateTelevision(device.id, { source })} /> : '-',
         iconColor: '#04A7F4',
       },
       createCapability(cap.volume, {
         icon: cap.isMuted.value ? faVolumeXmark : faVolumeHigh,
         title: 'Volume',
-        value: <NumericControl deviceId={device.id} selectedValue={cap.volume.value ?? 0} min={0} max={20} increment={1} onClick={(value) => updateTelevision(device.id, { volume: value })} />,
+        value: (e) => <NumericControl selectedValue={e.value} min={0} max={20} increment={1} onChange={(volume) => updateTelevision(device.id, { volume })} />,
         iconColor: '#04A7F4',
         iconHighlighted: !cap.isMuted.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateTelevision(device.id, { isMuted: !cap.isMuted.value });
-          updateDeviceCache(queryClient, device.id, data);
+          updateDeviceCache(queryClient, data);
         },
       }),
     ],
@@ -516,7 +516,7 @@ export const registry: CapabilityUIRegistry = {
       createCapability(cap.isOn, {
         icon: faLightbulb,
         title: 'Status',
-        value: <ToggleControl device={device} color="#ffa24d" />,
+        value: (e) => <ToggleControl isOn={e.value} color="#ffa24d" onChange={(isOn) => updateLight(device.id, { isOn })} />,
         isPrimaryControl: true,
         iconColor: '#ffa24d',
         iconHighlighted: (e) => e.value,
@@ -524,7 +524,7 @@ export const registry: CapabilityUIRegistry = {
       createCapability(cap.brightness, {
         icon: faCircleHalfStroke,
         title: 'Brightness',
-        value: <NumericControl deviceId={device.id} selectedValue={cap.brightness.value ?? 100} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onClick={(value) => updateLight(device.id, { brightness: value })} />,
+        value: (e) => <NumericControl selectedValue={e.value} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onChange={(brightness) => updateLight(device.id, { brightness })} />,
       }),
     ],
     getGraphSections: () => [
@@ -544,7 +544,7 @@ export const registry: CapabilityUIRegistry = {
         isIssue: (e) => !e.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateLock(device.id, { isLocked: !cap.isLocked.value });
-          updateDeviceCache(queryClient, device.id, data);
+          updateDeviceCache(queryClient, data);
         },
       }),
     ],
@@ -558,7 +558,7 @@ export const registry: CapabilityUIRegistry = {
       createCapability(cap.isOn, {
         icon: (e) => e.value === true ? faToggleOn : faToggleOff,
         title: 'Switch',
-        value: <ToggleControl device={device} color="#04A7F4" />,
+        value: (e) => <ToggleControl isOn={e.value} color="#04A7F4" onChange={(isOn) => updateSwitch(device.id, { isOn })} />,
         isPrimaryControl: true,
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value,
@@ -590,7 +590,7 @@ export const registry: CapabilityUIRegistry = {
           icon: faSoap,
           title: 'Tablets Left',
           // Keyed on the value so the input picks up server-side decrements.
-          value: <NumberInputControl key={cap.tabletsRemaining} deviceId={device.id} initialValue={cap.tabletsRemaining} onSubmit={(value) => updateAppliance(device.id, { tabletsRemaining: value })} />,
+          value: <NumberInputControl key={cap.tabletsRemaining} initialValue={cap.tabletsRemaining} onChange={(tabletsRemaining) => updateAppliance(device.id, { tabletsRemaining })} />,
           footer: tabletsFooter,
           isIssue: cap.tabletsRemaining !== null && cap.tabletsRemaining < cap.runsPerWeek,
         },
@@ -707,7 +707,7 @@ export const registry: CapabilityUIRegistry = {
       {
         icon: faGauge,
         title: 'Sensitivity',
-        value: <NumericControl deviceId={device.id} selectedValue={cap.sensitivity.value ?? 0} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onClick={(value) => updateMotionSensor(device.id, { sensitivity: value })} />,
+        value: <NumericControl selectedValue={cap.sensitivity.value ?? 0} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onChange={(sensitivity) => updateMotionSensor(device.id, { sensitivity })} />,
         ...(cap.pendingSensitivity !== null
           ? { footer: `pending ${cap.pendingSensitivity}% on next sync` }
           : { since: cap.sensitivity.start, lastReported: cap.sensitivity.lastReported }),

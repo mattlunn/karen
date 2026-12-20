@@ -24,10 +24,10 @@ export const updateThermostat = (deviceId: number, data: ThermostatUpdateRequest
 export const updateVehicle = (deviceId: number, data: VehicleUpdateRequest) => put(deviceId, 'vehicle', data);
 export const updateTelevision = (deviceId: number, data: TelevisionUpdateRequest) => put(deviceId, 'television', data);
 
-export function updateDeviceCache(queryClient: QueryClient, deviceId: number, data: DeviceApiResponse) {
-  queryClient.setQueryData(['device', deviceId], data);
+export function updateDeviceCache(queryClient: QueryClient, data: DeviceApiResponse) {
+  queryClient.setQueryData(['device', data.device.id], data);
   queryClient.setQueryData(['devices'], (old: DevicesApiResponse | undefined) => old && {
     ...old,
-    devices: old.devices.map((device) => device.id === deviceId ? data.device : device),
+    devices: old.devices.map((device) => device.id === data.device.id ? data.device : device),
   });
 }

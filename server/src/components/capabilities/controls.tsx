@@ -1,10 +1,7 @@
 import React from 'react';
 import { ActionIcon, NativeSelect, NumberInput, Switch } from '@mantine/core';
-import { useQueryClient } from '@tanstack/react-query';
-import type { CapabilityApiResponse, DeviceApiResponse, RestDeviceResponse } from '../../api/types';
-import { findCapability } from '../../helpers/device';
-import { updateDeviceCache, updateLight, updateLock, updateSwitch, updateTelevision } from '../../helpers/device-updates';
-import { useThermostatMutation } from '../../hooks/mutations/use-device-mutations';
+import type { DeviceApiResponse, TelevisionSourceApiResponse } from '../../api/types';
+import { useDeviceUpdate } from '../../hooks/mutations/use-device-mutations';
 import type { MetricDisplayVariant } from './types';
 import styles from './controls.module.css';
 
@@ -17,24 +14,20 @@ export const MetricDisplayContext = React.createContext<MetricDisplayVariant>('c
 
 export const MetricDisplayProvider = MetricDisplayContext.Provider;
 
-type TelevisionCapability = Extract<CapabilityApiResponse, { type: 'TELEVISION' }>;
-
-export function NumberInputControl({ deviceId, initialValue, onSubmit }: {
-  deviceId: number;
+export function NumberInputControl({ initialValue, onChange }: {
   initialValue: number | null;
-  onSubmit: (value: number) => Promise<DeviceApiResponse>;
+  onChange: (value: number) => Promise<DeviceApiResponse>;
 }) {
-  const queryClient = useQueryClient();
+  const { mutate, isPending } = useDeviceUpdate(onChange);
   const variant = React.useContext(MetricDisplayContext);
   const [value, setValue] = React.useState<number | string>(initialValue ?? '');
 
-  const submit = async () => {
+  const submit = () => {
     if (typeof value !== 'number' || value === initialValue) {
       return;
     }
 
-    const result = await onSubmit(value);
-    updateDeviceCache(queryClient, deviceId, result);
+    mutate(value);
   };
 
   return (
@@ -42,6 +35,7 @@ export function NumberInputControl({ deviceId, initialValue, onSubmit }: {
       value={value}
       onChange={setValue}
       onBlur={submit}
+      disabled={isPending}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
           e.currentTarget.blur();
@@ -59,16 +53,15 @@ export function NumberInputControl({ deviceId, initialValue, onSubmit }: {
   );
 }
 
-export function NumericControl({ deviceId, selectedValue, min, max, increment, formatLabel = String, onClick }: {
-  deviceId: number;
+export function NumericControl({ selectedValue, min, max, increment, formatLabel = String, onChange }: {
   selectedValue: number;
   min: number;
   max: number;
   increment: number;
   formatLabel?: (value: number) => string;
-  onClick: (value: number) => Promise<DeviceApiResponse>;
+  onChange: (value: number) => Promise<DeviceApiResponse>;
 }) {
-  const queryClient = useQueryClient();
+  const { mutate, isPending } = useDeviceUpdate(onChange);
   const variant = React.useContext(MetricDisplayContext);
   const data: { value: string; label: string }[] = [];
   let selected: string | undefined;
@@ -85,10 +78,8 @@ export function NumericControl({ deviceId, selectedValue, min, max, increment, f
     <NativeSelect
       data={data}
       defaultValue={selected}
-      onChange={async (e) => {
-        const result = await onClick(Number(e.target.value));
-        updateDeviceCache(queryClient, deviceId, result);
-      }}
+      onChange={(e) => mutate(Number(e.target.value))}
+      disabled={isPending}
       size={variant === 'compact' ? 'xs' : 'xl'}
       w="fit-content"
       display={variant === 'compact' ? 'inline-block' : 'block'}
@@ -96,12 +87,15 @@ export function NumericControl({ deviceId, selectedValue, min, max, increment, f
   );
 }
 
-export function SourceControl({ device, capability }: { device: RestDeviceResponse; capability: TelevisionCapability }) {
-  const queryClient = useQueryClient();
+export function SourceControl({ sources, onChange }: {
+  sources: TelevisionSourceApiResponse[];
+  onChange: (source: string) => Promise<DeviceApiResponse>;
+}) {
+  const { mutate, isPending } = useDeviceUpdate(onChange);
   const variant = React.useContext(MetricDisplayContext);
 
-  const guide = capability.availableSources.filter(s => s.kind === 'guide').map(s => s.label);
-  const channels = capability.availableSources.filter(s => s.kind === 'channel').map(s => s.label);
+  const guide = sources.filter(s => s.kind === 'guide').map(s => s.label);
+  const channels = sources.filter(s => s.kind === 'channel').map(s => s.label);
 
   // CurrentSource is write-only (there's no way to read the TV's actual source
   // back), so this control always starts on a blank placeholder rather than
@@ -115,10 +109,8 @@ export function SourceControl({ device, capability }: { device: RestDeviceRespon
     <NativeSelect
       data={data}
       defaultValue=""
-      onChange={async (e) => {
-        const result = await updateTelevision(device.id, { source: e.target.value });
-        updateDeviceCache(queryClient, device.id, result);
-      }}
+      onChange={(e) => mutate(e.target.value)}
+      disabled={isPending}
       size={variant === 'compact' ? 'xs' : 'xl'}
       w="fit-content"
       display={variant === 'compact' ? 'inline-block' : 'block'}
@@ -126,39 +118,22 @@ export function SourceControl({ device, capability }: { device: RestDeviceRespon
   );
 }
 
-export function useToggle(device: RestDeviceResponse) {
-  const queryClient = useQueryClient();
-  const light = findCapability(device, 'LIGHT');
-  const lock = findCapability(device, 'LOCK');
-  const isOn = lock ? lock.isLocked.value === false : (light ?? findCapability(device, 'SWITCH'))?.isOn.value === true;
-
-  const toggle = async () => {
-    let data: DeviceApiResponse;
-
-    if (lock) {
-      data = await updateLock(device.id, { isLocked: isOn });
-    } else if (light) {
-      data = await updateLight(device.id, { isOn: !isOn });
-    } else {
-      data = await updateSwitch(device.id, { isOn: !isOn });
-    }
-
-    updateDeviceCache(queryClient, device.id, data);
-  };
-
-  return { isOn, brightness: light?.brightness.value ?? null, toggle };
-}
-
-export function ToggleControl({ device, color }: { device: RestDeviceResponse; color: string }) {
-  const { isOn, toggle } = useToggle(device);
+export function ToggleControl({ isOn, color, onChange }: {
+  isOn: boolean;
+  color: string;
+  onChange: (isOn: boolean) => Promise<DeviceApiResponse>;
+}) {
+  const { mutate, isPending } = useDeviceUpdate(onChange);
   const variant = React.useContext(MetricDisplayContext);
 
-  return <Switch checked={isOn} onChange={toggle} color={color} size={variant === 'compact' ? 'sm' : 'xl'} display="inline-block" aria-label={device.name} />;
+  return <Switch checked={isOn} onChange={() => mutate(!isOn)} disabled={isPending} color={color} size={variant === 'compact' ? 'sm' : 'xl'} display="inline-block" />;
 }
 
-export function TargetStepper({ device }: { device: RestDeviceResponse }) {
-  const target = findCapability(device, 'THERMOSTAT')?.targetTemperature.value ?? 0;
-  const { mutate, isPending } = useThermostatMutation(device.id);
+export function TargetStepper({ target, onChange }: {
+  target: number;
+  onChange: (target: number) => Promise<DeviceApiResponse>;
+}) {
+  const { mutate, isPending } = useDeviceUpdate(onChange);
   const size = React.useContext(MetricDisplayContext) === 'compact' ? 'sm' : 'xl';
   const isOff = target < MIN_TARGET;
   const lower = target <= MIN_TARGET ? 0 : target - TARGET_STEP;
@@ -166,9 +141,9 @@ export function TargetStepper({ device }: { device: RestDeviceResponse }) {
 
   return (
     <div className={styles.stepper}>
-      <ActionIcon variant="default" size={size} disabled={isOff || isPending} onClick={() => mutate({ targetTemperature: lower })} aria-label="Lower target">−</ActionIcon>
+      <ActionIcon variant="default" size={size} disabled={isOff || isPending} onClick={() => mutate(lower)} aria-label="Lower target">−</ActionIcon>
       <span className={styles.stepperValue}>{isOff ? 'Off' : `${target.toFixed(1)}°`}</span>
-      <ActionIcon variant="default" size={size} disabled={target >= MAX_TARGET || isPending} onClick={() => mutate({ targetTemperature: raise })} aria-label="Raise target">+</ActionIcon>
+      <ActionIcon variant="default" size={size} disabled={target >= MAX_TARGET || isPending} onClick={() => mutate(raise)} aria-label="Raise target">+</ActionIcon>
     </div>
   );
 }
