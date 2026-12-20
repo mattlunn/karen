@@ -158,13 +158,13 @@ export default class EbusClient {
   }
 
   // The heat pump's own faults (e.g. F.824, building circuit pressure too low) never reach the controller's.
-  async getCurrentError(): Promise<string> {
+  async getCurrentError(): Promise<string | null> {
     const [controllerFaults, heatPumpFaults] = await Promise.all([
       this.#read({ value: 'currenterror', circuit: 'ctlv3' }, toVaillantFaultCodes),
       this.#read({ value: 'currenterror', circuit: 'hmu' }, toVaillantFaultCodes)
     ]);
 
-    return controllerFaults[0] ?? heatPumpFaults[0] ?? '';
+    return controllerFaults[0] ?? heatPumpFaults[0] ?? null;
   }
 
   async getDHWIsOn(): Promise<boolean> {

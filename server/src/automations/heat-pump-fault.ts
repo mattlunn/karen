@@ -11,10 +11,10 @@ export const parameters = z.object({
 const ALERTED_FAULT_KEY = 'heat-pump-fault.alerted';
 
 export default function ({ audience }: z.infer<typeof parameters>) {
-  DeviceCapabilityEvents.onHeatPumpCurrentErrorChanged(createBackgroundTransaction('automations:heat-pump-fault', async (event: StringEvent) => {
+  DeviceCapabilityEvents.onHeatPumpCurrentErrorChanged(createBackgroundTransaction('automations:heat-pump-fault', async (event: StringEvent<string | null>) => {
     const alertedFault = state.get<string>(ALERTED_FAULT_KEY);
 
-    if (event.value !== '') {
+    if (event.value !== null) {
       state.set(ALERTED_FAULT_KEY, event.value);
 
       await Log.notify({

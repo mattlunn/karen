@@ -415,7 +415,7 @@ describe('setBooleanProperty', () => {
 
 describe('setStringProperty', () => {
   let mockDevice: { id: number; getLatestEvent: jest.Mock };
-  let mockEvent: { start: Date; stringValue: string; end: Date | null; lastReported: Date; save: jest.Mock };
+  let mockEvent: { start: Date; stringValue: string | null; end: Date | null; lastReported: Date; save: jest.Mock };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -506,6 +506,29 @@ describe('setStringProperty', () => {
 
       expect(mockEvent.lastReported).toEqual(newTimestamp);
       expect(mockEvent.save).toHaveBeenCalled();
+      expect(Event.create).not.toHaveBeenCalled();
+      expect(result).toBeNull();
+    });
+
+    it('stores null as a new value', async () => {
+      mockDevice.getLatestEvent.mockResolvedValue(mockEvent);
+      const newTimestamp = new Date('2024-01-16T00:00:00Z');
+      (Event.create as jest.Mock).mockResolvedValue({ id: 2 });
+
+      await setStringProperty(mockDevice as unknown as Device, 'mode', null, null, false, newTimestamp);
+
+      expect(mockEvent.end).toEqual(newTimestamp);
+      expect(Event.create).toHaveBeenCalledWith(expect.objectContaining({ stringValue: null }));
+    });
+
+    it('treats a repeated null as unchanged', async () => {
+      mockEvent.stringValue = null;
+      mockDevice.getLatestEvent.mockResolvedValue(mockEvent);
+      const newTimestamp = new Date('2024-01-16T00:00:00Z');
+
+      const result = await setStringProperty(mockDevice as unknown as Device, 'mode', null, null, false, newTimestamp);
+
+      expect(mockEvent.lastReported).toEqual(newTimestamp);
       expect(Event.create).not.toHaveBeenCalled();
       expect(result).toBeNull();
     });
