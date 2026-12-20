@@ -99,13 +99,6 @@ export function getDeviceGraphSection(device: RestDeviceResponse, graphId: strin
   });
 }
 
-/**
- * Get metrics that are issues (for device list warnings).
- */
-export function getDeviceIssues(device: RestDeviceResponse): CapabilityMetric[] {
-  return getDeviceMetrics(device).filter((m) => m.isIssue);
-}
-
 // Icon colour is a state signal, not decoration. See `getMetricIconColor`.
 const ICON_COLOR_NEUTRAL = 'light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3))';
 const ICON_COLOR_ISSUE = 'var(--mantine-color-red-6)';

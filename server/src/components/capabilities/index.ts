@@ -18,7 +18,6 @@ export {
   getDeviceIcon,
   getDeviceGraphSections,
   getDeviceGraphSection,
-  getDeviceIssues,
   getMetricIconColor,
   getMetricButtonBackgroundColor,
 } from './helpers';
