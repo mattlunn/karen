@@ -191,22 +191,6 @@
   position: relative;
 }
 
-.pageDots {
-  display: flex;
-  gap: 5px;
-}
-
-.pageDots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--mantine-color-gray-3);
-}
-
-.pageDots .pageDotActive {
-  background: var(--mantine-color-gray-7);
-}
-
 .phoneViewport {
   position: relative;
 }
@@ -261,8 +245,6 @@
 .toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   min-height: 30px;
   margin-bottom: 12px;
 }

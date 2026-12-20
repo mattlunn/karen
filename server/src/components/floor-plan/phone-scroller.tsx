@@ -37,13 +37,7 @@ export default function PhoneScroller({ toolbar, contentWidth, problems, childre
 
   return (
     <div className={styles.phone}>
-      <div className={styles.toolbar}>
-        {toolbar || <span />}
-        <div className={styles.pageDots} aria-hidden="true">
-          <i className={classNames(scrollLeft <= scrollRange / 2 && styles.pageDotActive)} />
-          <i className={classNames(scrollLeft > scrollRange / 2 && styles.pageDotActive)} />
-        </div>
-      </div>
+      {toolbar && <div className={styles.toolbar}>{toolbar}</div>}
       <div className={styles.phoneViewport}>
         <div ref={scrollerRef} className={styles.phoneScroller} onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}>
           <div style={{ width: contentWidth + RIGHT_PADDING }}>{children}</div>
