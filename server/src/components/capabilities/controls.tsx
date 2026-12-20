@@ -10,6 +10,7 @@ import styles from './controls.module.css';
 
 const TARGET_STEP = 0.5;
 const MIN_TARGET = 5;
+const MAX_TARGET = 25;
 const TARGET_WHEN_TURNED_ON = 18;
 
 export const MetricDisplayContext = React.createContext<MetricDisplayVariant>('compact');
@@ -45,17 +46,18 @@ export function ToggleControl({ device, color }: { device: RestDeviceResponse; c
 }
 
 export function TargetStepper({ device }: { device: RestDeviceResponse }) {
-  const target = findCapability(device, 'THERMOSTAT')?.targetTemperature.value ?? null;
+  const target = findCapability(device, 'THERMOSTAT')?.targetTemperature.value ?? 0;
   const { mutate, isPending } = useThermostatMutation(device.id);
   const size = React.useContext(MetricDisplayContext) === 'compact' ? 'sm' : 'xl';
-  const lower = target === null || target <= MIN_TARGET ? 0 : target - TARGET_STEP;
-  const raise = target === null ? TARGET_WHEN_TURNED_ON : target + TARGET_STEP;
+  const isOff = target < MIN_TARGET;
+  const lower = target <= MIN_TARGET ? 0 : target - TARGET_STEP;
+  const raise = isOff ? TARGET_WHEN_TURNED_ON : target + TARGET_STEP;
 
   return (
     <div className={styles.stepper}>
-      <ActionIcon variant="default" size={size} disabled={target === null || isPending} onClick={() => mutate({ targetTemperature: lower })} aria-label="Lower target">−</ActionIcon>
-      <span className={styles.stepperValue}>{target === null ? 'Off' : `${target.toFixed(1)}°`}</span>
-      <ActionIcon variant="default" size={size} disabled={isPending} onClick={() => mutate({ targetTemperature: raise })} aria-label="Raise target">+</ActionIcon>
+      <ActionIcon variant="default" size={size} disabled={isOff || isPending} onClick={() => mutate({ targetTemperature: lower })} aria-label="Lower target">−</ActionIcon>
+      <span className={styles.stepperValue}>{isOff ? 'Off' : `${target.toFixed(1)}°`}</span>
+      <ActionIcon variant="default" size={size} disabled={target >= MAX_TARGET || isPending} onClick={() => mutate({ targetTemperature: raise })} aria-label="Raise target">+</ActionIcon>
     </div>
   );
 }
