@@ -10,3 +10,10 @@ export function forDeviceCapability<T extends CapabilityInstanceApiResponse['typ
     return cap ? [mapper(device, cap)] : [];
   });
 }
+
+export function findCapability<T extends CapabilityInstanceApiResponse['type']>(
+  device: RestDeviceResponse | undefined,
+  type: T
+): Extract<CapabilityInstanceApiResponse, { type: T }> | undefined {
+  return device?.capabilityInstances.find((c): c is Extract<CapabilityInstanceApiResponse, { type: T }> => c.type === type);
+}

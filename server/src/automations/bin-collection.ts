@@ -30,7 +30,7 @@ export default function ({ reminderTime }: z.infer<typeof parameters>) {
         const cap = device.getCapabilityInstance('BIN_COLLECTION');
         const next = cap.getNextCollectionDate();
 
-        if (dayjs(next.date).isSame(tomorrow, 'day')) {
+        if (next && dayjs(next.date).isSame(tomorrow, 'day')) {
           if (next.isOverride) {
             overrideTomorrow.push(device);
           } else {

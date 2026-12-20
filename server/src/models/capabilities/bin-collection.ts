@@ -1,6 +1,6 @@
 import { BinCollectionBaseInstance } from './capabilities.gen';
 import config from '../../config';
-import dayjs from '../../dayjs';
+import dayjs, { Dayjs } from '../../dayjs';
 import { buildRruleString, isOccurrenceDay, getNextOccurrence } from '../../helpers/recurrence';
 
 interface BinItemConfig {
@@ -18,6 +18,7 @@ interface Override {
 
 export interface BinScheduleData {
   rrule: string;
+  until: string;
   exdates: string[];
   overrides: Override[];
 }
@@ -36,7 +37,7 @@ export class BinCollectionInstance extends BinCollectionBaseInstance {
   #getRelevantOverrides(): Override[] {
     const bin = this.#getBinItem();
     return config.bins.overrides.filter(o =>
-      isOccurrenceDay(bin.anchorDate, bin.intervalWeeks, o.originalDate)
+      isOccurrenceDay(bin.anchorDate, bin.intervalWeeks, o.originalDate) && o.originalDate <= config.bins.until
     );
   }
 
@@ -49,23 +50,28 @@ export class BinCollectionInstance extends BinCollectionBaseInstance {
     const overrides = this.#getRelevantOverrides();
 
     return {
-      rrule: buildRruleString(bin.anchorDate, bin.intervalWeeks),
+      rrule: buildRruleString(bin.anchorDate, bin.intervalWeeks, config.bins.until),
+      until: config.bins.until,
       exdates: overrides.map(o => o.originalDate),
       overrides,
     };
   }
 
-  getNextCollectionDate(after: Date = new Date()): { date: Date; isOverride: boolean } {
+  getNextCollectionDate(after: Date = new Date()): { date: Date; isOverride: boolean } | null {
     const bin = this.#getBinItem();
     const afterDay = dayjs(after);
     const overrides = this.#getRelevantOverrides();
 
     // Find the next regular occurrence that hasn't been overridden
     const exdateSet = new Set(overrides.map(o => o.originalDate));
-    let nextRegular = getNextOccurrence(bin.anchorDate, bin.intervalWeeks, afterDay);
+    let nextRegular: Dayjs | null = getNextOccurrence(bin.anchorDate, bin.intervalWeeks, afterDay);
 
     while (exdateSet.has(nextRegular.format('YYYY-MM-DD'))) {
       nextRegular = nextRegular.add(bin.intervalWeeks * 7, 'day');
+    }
+
+    if (nextRegular.isAfter(config.bins.until, 'day')) {
+      nextRegular = null;
     }
 
     // Check if there's an override date that comes sooner
@@ -74,9 +80,15 @@ export class BinCollectionInstance extends BinCollectionBaseInstance {
       .filter(d => d.isSameOrAfter(afterDay, 'day'))
       .sort((a, b) => a.diff(b))[0];
 
-    return soonestOverride && soonestOverride.isBefore(nextRegular, 'day')
-      ? { date: soonestOverride.toDate(), isOverride: true }
-      : { date: nextRegular.toDate(), isOverride: false };
+    if (soonestOverride && (nextRegular === null || soonestOverride.isBefore(nextRegular, 'day'))) {
+      return { date: soonestOverride.toDate(), isOverride: true };
+    }
+
+    if (nextRegular === null) {
+      return null;
+    }
+
+    return { date: nextRegular.toDate(), isOverride: false };
   }
 
   getOverrideForOriginalDate(date: Date): string | null {

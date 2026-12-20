@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Box, Button, Group, Slider, Text, Title } from '@mantine/core';
-import { useVehicleMutation } from '../../hooks/mutations/use-device-mutations';
+import { useDeviceUpdate } from '../../hooks/mutations/use-device-mutations';
+import { updateVehicle } from '../../helpers/device-updates';
 import { formatValueOrUnknown as v } from '../../helpers/format';
-import type { RestDeviceResponse, CapabilityInstanceApiResponse } from '../../api/types';
+import type { RestDeviceResponse, CapabilityInstanceApiResponse, VehicleUpdateRequest } from '../../api/types';
 import dayjs, { Dayjs } from '../../dayjs';
 import DateTimeSelect from '../date-time-select';
 
@@ -17,10 +18,10 @@ interface ChargeScheduleModalProps {
 export default function ChargeScheduleModal({ device, capability, closeModal }: ChargeScheduleModalProps) {
   const [targetPercentage, setTargetPercentage] = useState<number>(100);
   const [targetTime, setTargetTime] = useState<Dayjs>(dayjs().add(1, 'day').hour(7).minute(0).second(0));
-  const { mutate: updateVehicle, isPending } = useVehicleMutation(device.id);
+  const { mutate, isPending } = useDeviceUpdate((data: VehicleUpdateRequest) => updateVehicle(device.id, data));
 
   const handleSubmit = () => {
-    updateVehicle({
+    mutate({
       manualChargeSchedule: {
         targetPercentage,
         targetTime: targetTime.toISOString()

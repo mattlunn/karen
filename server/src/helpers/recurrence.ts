@@ -1,8 +1,10 @@
 import dayjs, { Dayjs } from '../dayjs';
 
-export function buildRruleString(anchorDate: string, intervalWeeks: number): string {
+export function buildRruleString(anchorDate: string, intervalWeeks: number, until: string): string {
   const dtstart = anchorDate.replace(/-/g, '') + 'T000000';
-  return `DTSTART:${dtstart}\nRRULE:FREQ=WEEKLY;INTERVAL=${intervalWeeks}`;
+  const untilEndOfDay = until.replace(/-/g, '') + 'T235959';
+
+  return `DTSTART:${dtstart}\nRRULE:FREQ=WEEKLY;INTERVAL=${intervalWeeks};UNTIL=${untilEndOfDay}`;
 }
 
 export function isOccurrenceDay(anchorDate: string, intervalWeeks: number, dateStr: string): boolean {

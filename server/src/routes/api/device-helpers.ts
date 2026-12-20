@@ -120,7 +120,7 @@ export function mapStringState(eventPromise: Promise<StringEvent | null>, device
   });
 }
 
-export async function getCapabilityData(device: Device, capability: AnyCapabilityInstance): Promise<CapabilityInstanceApiResponseBase> {
+export async function getCapabilityData(device: Device, capability: AnyCapabilityInstance): Promise<CapabilityInstanceApiResponseBase | null> {
   switch (capability.type) {
     case 'CAMERA': {
       const now = new Date().toISOString();
@@ -164,6 +164,7 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
       const heatPump = capability;
 
       const [lastLegionellaCycle] = await heatPump.getLegionellaCycles(device.createdAt, new Date(), 1);
+      const boostSchedule = heatPump.getDHWBoostSchedule();
 
       return awaitPromises({
         type: 'HEAT_PUMP' as const,
@@ -171,6 +172,7 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
         compressorModulation: mapNumericState(heatPump.getCompressorModulationEvent(), device),
         dhwTemperature: mapNumericState(heatPump.getDHWTemperatureEvent(), device),
         dhwBoost: mapBooleanState(heatPump.getDHWBoostEvent(), device),
+        dhwBoostSchedule: boostSchedule && { minutes: boostSchedule.minutes, endsAt: boostSchedule.endsAt.toISOString() },
         dhwMaxChargeTime: mapNumericState(heatPump.getDHWMaxChargeTimeEvent(), device),
         lastLegionellaCycle: lastLegionellaCycle?.toISOString() ?? null,
         plannedDhwRun: heatPump.getPlannedDHWWindow(),
@@ -334,7 +336,7 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
         type: 'BIN_COLLECTION' as const,
         color: cap.getColor(),
         ...schedule,
-        nextCollection: { date: dayjs(next.date).format('YYYY-MM-DD'), isOverride: next.isOverride },
+        nextCollection: next && { date: dayjs(next.date).format('YYYY-MM-DD'), isOverride: next.isOverride },
       };
     }
 
@@ -366,6 +368,16 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
       return awaitPromises({
         type: 'CONNECTIVITY' as const,
         isConnected: mapBooleanState(conn.getIsConnectedEvent(), device)
+      });
+    }
+
+    case 'UNINTERRUPTIBLE_POWER_SUPPLY': {
+      const ups = capability;
+      return awaitPromises({
+        type: 'UNINTERRUPTIBLE_POWER_SUPPLY' as const,
+        isOnBattery: mapBooleanState(ups.getIsOnBatteryEvent(), device),
+        runtimeRemainingMinutes: mapNumericState(ups.getRuntimeRemainingMinutesEvent(), device),
+        needsBatteryReplacement: mapBooleanState(ups.getNeedsBatteryReplacementEvent(), device),
       });
     }
 
@@ -435,7 +447,7 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
     }
 
     default:
-      return { type: null };
+      return null;
   }
 }
 
@@ -477,17 +489,22 @@ export function getCapabilityLabel(device: Device, capability: AnyCapabilityInst
 }
 
 export async function mapDeviceToResponse(device: Device): Promise<RestDeviceResponse> {
-  const capabilityData = await Promise.all(device.getCapabilityInstances().map(async (capability) => ({
-    ...await getCapabilityData(device, capability),
-    capabilityInstanceId: capability.id!,
-    providerDeviceId: capability.providerDevice.id,
-    label: getCapabilityLabel(device, capability)
-  })));
+  const capabilityData = (await Promise.all(device.getCapabilityInstances().map(async (capability) => {
+    const data = await getCapabilityData(device, capability);
+
+    return data && {
+      ...data,
+      capabilityInstanceId: capability.id!,
+      providerDeviceId: capability.providerDevice.id,
+      label: getCapabilityLabel(device, capability)
+    };
+  }))).filter((capability) => capability !== null);
 
   return {
     id: device.id,
     name: device.name,
     roomId: device.roomId,
+    icon: device.icon,
     lastSeen: getLastSeenFromCapabilities(capabilityData, device.createdAt),
     providerDevices: device.getProviderDevices().map(mapProviderDeviceToResponse),
     capabilityInstances: capabilityData

@@ -1,5 +1,4 @@
 import React from 'react';
-import { NativeSelect, NumberInput } from '@mantine/core';
 import {
   faLightbulb,
   faThermometerQuarter,
@@ -41,22 +40,29 @@ import {
   faSignal,
   faTv,
   faSterlingSign,
+  faRotate,
   faJugDetergent,
   faSoap,
   faBottleDroplet,
   faJar,
   faMusic,
   faFireBurner,
+  faCarBattery,
+  faPlugCircleBolt,
+  faHourglassHalf,
+  faCar,
+  faLock,
+  faSun,
 } from '@fortawesome/free-solid-svg-icons';
-import { useQueryClient, QueryClient } from '@tanstack/react-query';
-import type { CapabilityInstanceApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../../api/types';
-import ThermostatModal from '../modals/thermostat-modal';
+import type { CapabilityInstanceApiResponse, RestDeviceResponse, DeviceApiResponse } from '../../api/types';
 import ChargeScheduleModal from '../modals/charge-schedule-modal';
+import { ToggleButton, VehicleButton } from '../floor-plan/device-buttons';
+import { NumberInputControl, NumericControl, TelevisionSourceControl, ThermostatTargetControl, ToggleControl } from './controls';
 import dayjs from '../../dayjs';
 import { humanDate, formatDuration } from '../../helpers/date';
 import { formatValueOrUnknown as v } from '../../helpers/format';
+import { updateDeviceCache, updateLight, updateMotionSensor, updateAppliance, updateLock, updateSwitch, updateThermostat, updateVehicle, updateTelevision } from '../../helpers/device-updates';
 import type {
-  MetricDisplayVariant,
   CapabilityUIRegistry,
   CapabilityMetric,
   CapabilityEvent,
@@ -64,218 +70,7 @@ import type {
 } from './types';
 
 // ============================================================================
-// Mutation Functions
-// ============================================================================
-
-async function updateLight(deviceId: number, data: LightUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/light`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update light');
-  return res.json();
-}
-
-async function updateMotionSensor(deviceId: number, data: MotionSensorUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/motion-sensor`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update motion sensor');
-  return res.json();
-}
-
-async function updateAppliance(deviceId: number, data: ApplianceUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/appliance`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update appliance');
-  return res.json();
-}
-
-async function updateLock(deviceId: number, data: LockUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/lock`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update lock');
-  return res.json();
-}
-
-async function updateSwitch(deviceId: number, data: SwitchUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/switch`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update switch');
-  return res.json();
-}
-
-async function updateVehicle(deviceId: number, data: VehicleUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/vehicle`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update vehicle');
-  return res.json();
-}
-
-async function updateTelevision(deviceId: number, data: TelevisionUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/television`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update television');
-  return res.json();
-}
-
-function updateDeviceCache(queryClient: QueryClient, deviceId: number, data: DeviceApiResponse) {
-  queryClient.setQueryData(['device', deviceId], data);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  queryClient.setQueryData(['devices'], (old: any) => {
-    if (!old) return old;
-    return {
-      ...old,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      devices: old.devices.map((device: any) =>
-        device.id === deviceId ? data.device : device
-      ),
-    };
-  });
-}
-
-// ============================================================================
-// Metric Display Context
-// ============================================================================
-
-const MetricDisplayContext = React.createContext<MetricDisplayVariant>('compact');
-
-export const MetricDisplayProvider = MetricDisplayContext.Provider;
-
-// ============================================================================
-// Interactive Controls
-// ============================================================================
-
-type TelevisionInstance = Extract<CapabilityInstanceApiResponse, { type: 'TELEVISION' }>;
-
-function NumberInputControl({ deviceId, initialValue, onSubmit }: {
-  deviceId: number;
-  initialValue: number | null;
-  onSubmit: (value: number) => Promise<DeviceApiResponse>;
-}) {
-  const queryClient = useQueryClient();
-  const variant = React.useContext(MetricDisplayContext);
-  const [value, setValue] = React.useState<number | string>(initialValue ?? '');
-
-  const submit = async () => {
-    if (typeof value !== 'number' || value === initialValue) {
-      return;
-    }
-
-    const result = await onSubmit(value);
-    updateDeviceCache(queryClient, deviceId, result);
-  };
-
-  return (
-    <NumberInput
-      value={value}
-      onChange={setValue}
-      onBlur={submit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.currentTarget.blur();
-        }
-      }}
-      min={0}
-      allowDecimal={false}
-      allowNegative={false}
-      hideControls
-      placeholder="-"
-      size={variant === 'compact' ? 'xs' : 'xl'}
-      w={variant === 'compact' ? 70 : 120}
-      display={variant === 'compact' ? 'inline-block' : 'block'}
-    />
-  );
-}
-
-
-function NumericControl({ deviceId, selectedValue, min, max, increment, formatLabel = String, onClick }: {
-  deviceId: number;
-  selectedValue: number;
-  min: number;
-  max: number;
-  increment: number;
-  formatLabel?: (value: number) => string;
-  onClick: (value: number) => Promise<DeviceApiResponse>;
-}) {
-  const queryClient = useQueryClient();
-  const variant = React.useContext(MetricDisplayContext);
-  const data: { value: string; label: string }[] = [];
-  let selected: string | undefined;
-
-  for (let i = min; i <= max; i += increment) {
-    const shouldSelect = i === selectedValue || (selectedValue < i && selected === undefined);
-    if (shouldSelect) {
-      selected = String(i);
-    }
-    data.push({ value: String(i), label: formatLabel(i) });
-  }
-
-  return (
-    <NativeSelect
-      data={data}
-      defaultValue={selected}
-      onChange={async (e) => {
-        const result = await onClick(Number(e.target.value));
-        updateDeviceCache(queryClient, deviceId, result);
-      }}
-      size={variant === 'compact' ? 'xs' : 'xl'}
-      w="fit-content"
-      display={variant === 'compact' ? 'inline-block' : 'block'}
-    />
-  );
-}
-
-function SourceControl({ device, capability }: { device: RestDeviceResponse; capability: TelevisionInstance }) {
-  const queryClient = useQueryClient();
-  const variant = React.useContext(MetricDisplayContext);
-
-  const guide = capability.availableSources.filter(s => s.kind === 'guide').map(s => s.label);
-  const channels = capability.availableSources.filter(s => s.kind === 'channel').map(s => s.label);
-
-  // CurrentSource is write-only (there's no way to read the TV's actual source
-  // back), so this control always starts on a blank placeholder rather than
-  // whichever source happens to be listed first. Without it, selecting that
-  // first-listed source (e.g. the guide) wouldn't fire onChange at all.
-  const data: ({ value: string; label: string } | { group: string; items: string[] })[] = [{ value: '', label: '-' }];
-  if (guide.length > 0) data.push({ group: 'Guide', items: guide });
-  if (channels.length > 0) data.push({ group: 'Channels', items: channels });
-
-  return (
-    <NativeSelect
-      data={data}
-      defaultValue=""
-      onChange={async (e) => {
-        const result = await updateTelevision(device.id, { source: e.target.value });
-        updateDeviceCache(queryClient, device.id, result);
-      }}
-      size={variant === 'compact' ? 'xs' : 'xl'}
-      w="fit-content"
-      display={variant === 'compact' ? 'inline-block' : 'block'}
-    />
-  );
-}
-
-// ============================================================================
-// createCapabilityInstance helper
+// createCapability helper
 // ============================================================================
 
 function resolve<E, T>(value: T | ((event: E) => T), event: E): T {
@@ -298,7 +93,7 @@ function hasNullValue(event: CapabilityEvent | null): boolean {
  * the unobserved state); `value`, `iconHighlighted` and `isIssue` fall back to
  * generic defaults so per-capability callbacks don't handle absence.
  */
-function createCapabilityInstance<E extends CapabilityEvent | null>(
+function createCapability<E extends CapabilityEvent | null>(
   event: E,
   config: CreateCapabilityConfig<E>
 ): CapabilityMetric {
@@ -325,6 +120,7 @@ function createCapabilityInstance<E extends CapabilityEvent | null>(
     iconColor: config.iconColor === undefined ? undefined : resolve(config.iconColor, observedEvent),
     iconHighlighted: config.iconHighlighted === undefined ? undefined : resolve(config.iconHighlighted, observedEvent),
     isIssue: config.isIssue === undefined ? undefined : resolve(config.isIssue, observedEvent),
+    isPrimaryControl: config.isPrimaryControl,
     onIconClick: config.onIconClick,
   };
 
@@ -346,8 +142,10 @@ function createCapabilityInstance<E extends CapabilityEvent | null>(
 export const registry: CapabilityUIRegistry = {
   CAMERA: {
     priority: 10,
+    icon: faVideo,
+    group: 'Media',
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.snapshotUrl, {
+      createCapability(cap.snapshotUrl, {
         icon: faVideo,
         title: 'Camera',
         value: 'Active',
@@ -357,19 +155,21 @@ export const registry: CapabilityUIRegistry = {
 
   ELECTRIC_VEHICLE: {
     priority: 15,
+    icon: faCar,
+    getFloorPlanButton: (cap, device) => <VehicleButton device={device} vehicle={cap} />,
     getCapabilityMetrics: (cap, device) => [
-      createCapabilityInstance(cap.odometer, {
+      createCapability(cap.odometer, {
         icon: faRoad,
         title: 'Mileage',
         value: (e) => `${Math.round(e.value).toLocaleString()} mi`,
       }),
-      createCapabilityInstance(null, {
+      createCapability(null, {
         icon: faSterlingSign,
         title: 'Cost per Mile',
         value: v(cap.pencePerMile, (pence) => `${pence.toFixed(1)}p/mi`),
         footer: `since ${dayjs(cap.pencePerMileSince).format('D MMM')}`,
       }),
-      createCapabilityInstance(cap.chargePercentage, {
+      createCapability(cap.chargePercentage, {
         icon: (e) => {
           if (e.value === null || e.value <= 25) return faBatteryEmpty;
           if (e.value > 75) return faBatteryFull;
@@ -385,28 +185,28 @@ export const registry: CapabilityUIRegistry = {
         },
         iconHighlighted: !!cap.isCharging.value,
       }),
-      createCapabilityInstance(cap.isAtHome, {
+      createCapability(cap.isAtHome, {
         icon: faHouse,
         title: 'Location',
         value: (e) => e.value ? 'Home' : 'Away',
         iconColor: '#2ecc71',
         iconHighlighted: (e) => e.value,
       }),
-      createCapabilityInstance(cap.isCableConnected, {
+      createCapability(cap.isCableConnected, {
         icon: faPlug,
         title: 'Cable',
         value: (e) => e.value ? 'Connected' : 'Disconnected',
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value,
       }),
-      createCapabilityInstance(cap.isCharging, {
+      createCapability(cap.isCharging, {
         icon: faBolt,
         title: 'Charging',
         value: (e) => e.value ? 'Yes' : 'No',
         iconColor: '#2ecc71',
         iconHighlighted: (e) => e.value,
       }),
-      createCapabilityInstance(null, {
+      createCapability(null, {
         icon: faCalendarCheck,
         title: 'Schedule',
         value: cap.chargeSchedule
@@ -420,7 +220,7 @@ export const registry: CapabilityUIRegistry = {
           );
         },
       }),
-      createCapabilityInstance(cap.isPreheating, {
+      createCapability(cap.isPreheating, {
         icon: faFire,
         title: 'Preheating',
         value: (e) => e.value ? 'On' : 'Off',
@@ -428,10 +228,10 @@ export const registry: CapabilityUIRegistry = {
         iconHighlighted: (e) => e.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateVehicle(device.id, { isPreheating: !cap.isPreheating.value });
-          updateDeviceCache(queryClient, device.id, data);
+          updateDeviceCache(queryClient, data);
         },
       }),
-      createCapabilityInstance(cap.isPrecooling, {
+      createCapability(cap.isPrecooling, {
         icon: faSnowflake,
         title: 'Precooling',
         value: (e) => e.value ? 'On' : 'Off',
@@ -439,7 +239,7 @@ export const registry: CapabilityUIRegistry = {
         iconHighlighted: (e) => e.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateVehicle(device.id, { isPrecooling: !cap.isPrecooling.value });
-          updateDeviceCache(queryClient, device.id, data);
+          updateDeviceCache(queryClient, data);
         },
       }),
     ],
@@ -478,27 +278,25 @@ export const registry: CapabilityUIRegistry = {
 
   THERMOSTAT: {
     priority: 20,
+    icon: faThermometerFull,
+    group: 'Heating',
     getCapabilityMetrics: (cap, device) => [
-      createCapabilityInstance(cap.targetTemperature, {
+      createCapability(cap.targetTemperature, {
         icon: faThermometerFull,
         title: 'Target Temperature',
-        value: (e) => `${e.value.toFixed(1)}°C`,
+        value: (e) => <ThermostatTargetControl target={e.value} onChange={(targetTemperature) => updateThermostat(device.id, { targetTemperature })} />,
         iconColor: '#ff6f22',
         iconHighlighted: !!cap.isHeating.value,
-        onIconClick: ({ openModal, closeModal }) => {
-          openModal(
-            <ThermostatModal device={device} capability={cap} closeModal={closeModal} />
-          );
-        },
+        isPrimaryControl: true,
       }),
-      createCapabilityInstance(cap.power, {
+      createCapability(cap.power, {
         icon: faFire,
         title: 'Power',
         value: (e) => `${e.value}%`,
         iconColor: '#ff6f22',
         iconHighlighted: (e) => e.value > 0,
       }),
-      createCapabilityInstance(cap.isPassive, {
+      createCapability(cap.isPassive, {
         icon: faSnowflake,
         title: 'Passive',
         value: (e) => e.value ? 'Yes' : 'No',
@@ -520,22 +318,24 @@ export const registry: CapabilityUIRegistry = {
 
   TELEVISION: {
     priority: 32,
+    icon: faTv,
+    group: 'Media',
     getCapabilityMetrics: (cap, device) => [
       {
         icon: faTv,
         title: 'Source',
-        value: cap.availableSources.length > 0 ? <SourceControl device={device} capability={cap} /> : '-',
+        value: cap.availableSources.length > 0 ? <TelevisionSourceControl sources={cap.availableSources} onChange={(source) => updateTelevision(device.id, { source })} /> : '-',
         iconColor: '#04A7F4',
       },
-      createCapabilityInstance(cap.volume, {
+      createCapability(cap.volume, {
         icon: cap.isMuted.value ? faVolumeXmark : faVolumeHigh,
         title: 'Volume',
-        value: <NumericControl deviceId={device.id} selectedValue={cap.volume.value ?? 0} min={0} max={20} increment={1} onClick={(value) => updateTelevision(device.id, { volume: value })} />,
+        value: (e) => <NumericControl selectedValue={e.value} min={0} max={20} increment={1} onChange={(volume) => updateTelevision(device.id, { volume })} />,
         iconColor: '#04A7F4',
         iconHighlighted: !cap.isMuted.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateTelevision(device.id, { isMuted: !cap.isMuted.value });
-          updateDeviceCache(queryClient, device.id, data);
+          updateDeviceCache(queryClient, data);
         },
       }),
     ],
@@ -543,15 +343,17 @@ export const registry: CapabilityUIRegistry = {
 
   MEDIA_PLAYER: {
     priority: 33,
+    icon: faMusic,
+    group: 'Media',
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.isPlaying, {
+      createCapability(cap.isPlaying, {
         icon: faMusic,
         title: 'Music',
         value: (e) => e.value ? 'Playing' : 'Not playing',
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value,
       }),
-      createCapabilityInstance(cap.volume, {
+      createCapability(cap.volume, {
         icon: faVolumeHigh,
         title: 'Volume',
         value: (e) => `${e.value}%`,
@@ -561,52 +363,60 @@ export const registry: CapabilityUIRegistry = {
 
   HEAT_PUMP: {
     priority: 25,
+    icon: faFire,
+    group: 'Heating',
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.mode, {
+      createCapability(cap.mode, {
         icon: faFire,
         title: 'Mode',
         value: (e) => `${e.value[0]}${e.value.slice(1).toLowerCase()}`,
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value !== 'STANDBY',
       }),
-      createCapabilityInstance(cap.dayCoP, {
+      createCapability(cap.dayCoP, {
         icon: faLeaf,
         title: "Today's CoP",
         value: (e) => e.value.toFixed(1),
       }),
-      createCapabilityInstance(cap.dayPower, {
+      createCapability(cap.dayPower, {
         icon: faBolt,
         title: "Today's Power",
         value: (e) => `${e.value.toFixed(1)} kWh`,
       }),
-      createCapabilityInstance(cap.dayYield, {
+      createCapability(cap.dayYield, {
         icon: faFire,
         title: "Today's Yield",
         value: (e) => `${e.value.toFixed(1)} kWh`,
       }),
-      createCapabilityInstance(cap.outsideTemperature, {
+      createCapability(cap.outsideTemperature, {
         icon: faTree,
         title: 'Outside Temperature',
         value: (e) => `${e.value.toFixed(1)}°C`,
       }),
-      createCapabilityInstance(cap.dhwTemperature, {
+      createCapability(cap.dhwTemperature, {
         icon: faFaucetDrip,
         title: 'Hot Water Temperature',
         value: (e) => `${e.value.toFixed(1)}°C`,
       }),
-      createCapabilityInstance(cap.dhwBoost, {
+      createCapability(cap.dhwBoost, {
         icon: faFaucetDrip,
         title: 'Hot Water Boost',
-        value: (e) => e.value ? 'Boosting' : 'Idle',
+        value: (e) => {
+          if (!e.value) {
+            return 'Idle';
+          }
+
+          return cap.dhwBoostSchedule ? `Until ${dayjs(cap.dhwBoostSchedule.endsAt).format('HH:mm')}` : 'Boosting';
+        },
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value,
       }),
-      createCapabilityInstance(cap.dhwMaxChargeTime, {
+      createCapability(cap.dhwMaxChargeTime, {
         icon: faFaucet,
         title: 'Hot Water Charge Time',
         value: (e) => `${e.value} min`,
       }),
-      createCapabilityInstance(null, {
+      createCapability(null, {
         icon: faCalendarCheck,
         title: 'Last Legionella Cycle',
         value: cap.lastLegionellaCycle
@@ -614,7 +424,7 @@ export const registry: CapabilityUIRegistry = {
           : 'Never',
         footer: cap.lastLegionellaCycle ? dayjs(cap.lastLegionellaCycle).fromNow() : undefined,
       }),
-      createCapabilityInstance(null, {
+      createCapability(null, {
         icon: faCalendarDay,
         title: 'Next Hot Water Run',
         value: cap.plannedDhwRun
@@ -624,17 +434,17 @@ export const registry: CapabilityUIRegistry = {
           ? `${cap.plannedDhwRun.reason.toLowerCase()} · to ${cap.plannedDhwRun.targetTemp}°C`
           : undefined,
       }),
-      createCapabilityInstance(cap.actualFlowTemperature, {
+      createCapability(cap.actualFlowTemperature, {
         icon: faThermometer4,
         title: 'Flow Temperature',
         value: (e) => `${e.value.toFixed(1)}°C`,
       }),
-      createCapabilityInstance(cap.returnTemperature, {
+      createCapability(cap.returnTemperature, {
         icon: faThermometer2,
         title: 'Return Temperature',
         value: (e) => `${e.value.toFixed(1)}°C`,
       }),
-      createCapabilityInstance(cap.systemPressure, {
+      createCapability(cap.systemPressure, {
         icon: faGauge,
         title: 'System Pressure',
         value: (e) => `${e.value.toFixed(1)} bar`,
@@ -705,22 +515,22 @@ export const registry: CapabilityUIRegistry = {
 
   LIGHT: {
     priority: 30,
+    icon: faLightbulb,
+    group: 'Lights',
+    getFloorPlanButton: (cap, device) => <ToggleButton device={device} isOn={cap.isOn.value === true} brightness={cap.brightness.value} onChange={(isOn) => updateLight(device.id, { isOn })} />,
     getCapabilityMetrics: (cap, device) => [
-      createCapabilityInstance(cap.isOn, {
+      createCapability(cap.isOn, {
         icon: faLightbulb,
         title: 'Status',
-        value: (e) => e.value ? 'On' : 'Off',
+        value: (e) => <ToggleControl isOn={e.value} color="#ffa24d" onChange={(isOn) => updateLight(device.id, { isOn })} />,
+        isPrimaryControl: true,
         iconColor: '#ffa24d',
         iconHighlighted: (e) => e.value,
-        onIconClick: async ({ queryClient }) => {
-          const data = await updateLight(device.id, { isOn: !cap.isOn.value });
-          updateDeviceCache(queryClient, device.id, data);
-        },
       }),
-      createCapabilityInstance(cap.brightness, {
+      createCapability(cap.brightness, {
         icon: faCircleHalfStroke,
         title: 'Brightness',
-        value: <NumericControl deviceId={device.id} selectedValue={cap.brightness.value ?? 100} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onClick={(value) => updateLight(device.id, { brightness: value })} />,
+        value: (e) => <NumericControl selectedValue={e.value} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onChange={(brightness) => updateLight(device.id, { brightness })} />,
       }),
     ],
     getGraphSections: () => [
@@ -730,16 +540,18 @@ export const registry: CapabilityUIRegistry = {
 
   LOCK: {
     priority: 35,
+    icon: faLock,
+    group: 'Doors',
+    getFloorPlanButton: (cap, device) => <ToggleButton device={device} isOn={cap.isLocked.value === false} onChange={(isOn) => updateLock(device.id, { isLocked: !isOn })} />,
     getCapabilityMetrics: (cap, device) => [
-      createCapabilityInstance(cap.isLocked, {
+      createCapability(cap.isLocked, {
         icon: (e) => e.value === false ? faDoorOpen : faDoorClosed,
         title: 'Lock',
         value: (e) => e.value ? 'Locked' : 'Unlocked',
-        iconColor: '#04A7F4',
-        iconHighlighted: (e) => !e.value,
+        isIssue: (e) => !e.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateLock(device.id, { isLocked: !cap.isLocked.value });
-          updateDeviceCache(queryClient, device.id, data);
+          updateDeviceCache(queryClient, data);
         },
       }),
     ],
@@ -747,23 +559,25 @@ export const registry: CapabilityUIRegistry = {
 
   SWITCH: {
     priority: 40,
+    icon: faPlug,
+    group: 'Switches',
+    getFloorPlanButton: (cap, device) => <ToggleButton device={device} isOn={cap.isOn.value === true} onChange={(isOn) => updateSwitch(device.id, { isOn })} />,
     getCapabilityMetrics: (cap, device) => [
-      createCapabilityInstance(cap.isOn, {
+      createCapability(cap.isOn, {
         icon: (e) => e.value === true ? faToggleOn : faToggleOff,
         title: 'Switch',
-        value: (e) => e.value ? 'On' : 'Off',
+        value: (e) => <ToggleControl isOn={e.value} color="#04A7F4" onChange={(isOn) => updateSwitch(device.id, { isOn })} />,
+        isPrimaryControl: true,
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value,
-        onIconClick: async ({ queryClient }) => {
-          const data = await updateSwitch(device.id, { isOn: !cap.isOn.value });
-          updateDeviceCache(queryClient, device.id, data);
-        },
       }),
     ],
   },
 
   APPLIANCE: {
     priority: 38,
+    icon: faRotate,
+    group: 'Appliances',
     getCapabilityMetrics: (cap, device) => {
       let tabletsFooter: string | undefined;
 
@@ -772,7 +586,7 @@ export const registry: CapabilityUIRegistry = {
       }
 
       return [
-        createCapabilityInstance(null, {
+        createCapability(null, {
           icon: faJugDetergent,
           title: 'Runs / week',
           value: cap.runsPerWeek.toFixed(1),
@@ -784,7 +598,7 @@ export const registry: CapabilityUIRegistry = {
           icon: faSoap,
           title: 'Tablets Left',
           // Keyed on the value so the input picks up server-side decrements.
-          value: <NumberInputControl key={cap.tabletsRemaining} deviceId={device.id} initialValue={cap.tabletsRemaining} onSubmit={(value) => updateAppliance(device.id, { tabletsRemaining: value })} />,
+          value: <NumberInputControl key={cap.tabletsRemaining} initialValue={cap.tabletsRemaining} onChange={(tabletsRemaining) => updateAppliance(device.id, { tabletsRemaining })} />,
           footer: tabletsFooter,
           isIssue: cap.tabletsRemaining !== null && cap.tabletsRemaining < cap.runsPerWeek,
         },
@@ -794,8 +608,10 @@ export const registry: CapabilityUIRegistry = {
 
   DISHWASHER: {
     priority: 37,
+    icon: faSoap,
+    group: 'Appliances',
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(null, {
+      createCapability(null, {
         icon: faUtensils,
         title: 'Scheduled Start',
         value: cap.scheduledRun
@@ -805,13 +621,13 @@ export const registry: CapabilityUIRegistry = {
         iconColor: '#04A7F4',
         iconHighlighted: cap.scheduledRun !== null,
       }),
-      createCapabilityInstance(cap.isRinseAidLow, {
+      createCapability(cap.isRinseAidLow, {
         icon: faBottleDroplet,
         title: 'Rinse Aid',
         value: (e) => e.value ? 'LOW' : 'OK',
         isIssue: (e) => e.value,
       }),
-      createCapabilityInstance(cap.isSaltLow, {
+      createCapability(cap.isSaltLow, {
         icon: faJar,
         title: 'Salt',
         value: (e) => e.value ? 'LOW' : 'OK',
@@ -822,20 +638,22 @@ export const registry: CapabilityUIRegistry = {
 
   OVEN: {
     priority: 36,
+    icon: faFireBurner,
+    group: 'Appliances',
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.isOn, {
+      createCapability(cap.isOn, {
         icon: faFireBurner,
         title: 'Oven',
         value: (e) => e.value ? 'On' : 'Off',
         iconColor: '#ff6f22',
         iconHighlighted: (e) => e.value,
       }),
-      createCapabilityInstance(cap.targetTemperature, {
+      createCapability(cap.targetTemperature, {
         icon: faThermometerQuarter,
         title: 'Target Temperature',
         value: (e) => cap.isOn.value ? `${e.value}°C` : 'Off',
       }),
-      createCapabilityInstance(cap.currentTemperature, {
+      createCapability(cap.currentTemperature, {
         icon: faThermometerFull,
         title: 'Current Temperature',
         value: (e) => `${e.value}°C`,
@@ -845,22 +663,29 @@ export const registry: CapabilityUIRegistry = {
 
   BIN_COLLECTION: {
     priority: 45,
+    icon: faTrash,
     getCapabilityMetrics: (cap) => {
-      const next = dayjs(cap.nextCollection.date);
-      let footer: string | undefined;
+      let value = 'None scheduled';
+      let footer: string | undefined = `schedule ends ${dayjs(cap.until).format('D MMM YYYY')}`;
 
-      if (cap.nextCollection.isOverride) {
-        const nextDateStr = next.format('YYYY-MM-DD');
-        const originalDate = cap.overrides.find(o => o.newDate === nextDateStr)!.originalDate;
+      if (cap.nextCollection !== null) {
+        const next = dayjs(cap.nextCollection.date);
 
-        footer = `rescheduled from ${dayjs(originalDate).format('ddd D MMM')}`;
+        value = next.format('ddd D MMM');
+        footer = undefined;
+
+        if (cap.nextCollection.isOverride) {
+          const originalDate = cap.overrides.find(o => o.newDate === cap.nextCollection!.date)!.originalDate;
+
+          footer = `rescheduled from ${dayjs(originalDate).format('ddd D MMM')}`;
+        }
       }
 
       return [
-        createCapabilityInstance(null, {
+        createCapability(null, {
           icon: faTrash,
           title: 'Next Collection',
-          value: next.format('ddd D MMM'),
+          value,
           footer,
           iconColor: cap.color,
         }),
@@ -870,8 +695,10 @@ export const registry: CapabilityUIRegistry = {
 
   MOTION_SENSOR: {
     priority: 50,
+    icon: faPersonWalking,
+    group: 'Sensors',
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.hasMotion, {
+      createCapability(cap.hasMotion, {
         icon: faPersonWalking,
         title: 'Motion',
         value: (e) => e.value ? 'Motion detected' : 'No motion',
@@ -883,11 +710,12 @@ export const registry: CapabilityUIRegistry = {
 
   MOTION_SENSOR_SENSITIVITY: {
     priority: 51,
+    icon: faGauge,
     getCapabilityMetrics: (cap, device) => [
       {
         icon: faGauge,
         title: 'Sensitivity',
-        value: <NumericControl deviceId={device.id} selectedValue={cap.sensitivity.value ?? 0} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onClick={(value) => updateMotionSensor(device.id, { sensitivity: value })} />,
+        value: <NumericControl selectedValue={cap.sensitivity.value ?? 0} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onChange={(sensitivity) => updateMotionSensor(device.id, { sensitivity })} />,
         ...(cap.pendingSensitivity !== null
           ? { footer: `pending ${cap.pendingSensitivity}% on next sync` }
           : { since: cap.sensitivity.start, lastReported: cap.sensitivity.lastReported }),
@@ -897,9 +725,11 @@ export const registry: CapabilityUIRegistry = {
 
   ALARM_SENSOR: {
     priority: 55,
+    icon: faBell,
+    group: 'Sensors',
     getCapabilityMetrics: (cap) => {
       const metrics: CapabilityMetric[] = [
-        createCapabilityInstance(cap.isTriggered, {
+        createCapability(cap.isTriggered, {
           icon: faBell,
           title: 'Status',
           value: (e) => e.value ? 'TRIGGERED' : 'OK',
@@ -914,7 +744,7 @@ export const registry: CapabilityUIRegistry = {
           ? 'still active'
           : `triggered for ${formatDuration(cap.lastTriggered.durationSeconds)}`;
 
-        metrics.push(createCapabilityInstance(null, {
+        metrics.push(createCapability(null, {
           icon: faBell,
           title: 'Last Triggered',
           value: `${humanDate(start)} at ${start.format('HH:mm')}`,
@@ -931,21 +761,24 @@ export const registry: CapabilityUIRegistry = {
 
   CONTACT_SENSOR: {
     priority: 55,
+    icon: faDoorClosed,
+    group: 'Doors',
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.isOpen, {
+      createCapability(cap.isOpen, {
         icon: (e) => e.value ? faDoorOpen : faDoorClosed,
         title: 'Status',
         value: (e) => e.value ? 'Open' : 'Closed',
-        iconHighlighted: (e) => e.value,
-        iconColor: '#04A7F4',
+        isIssue: (e) => e.value,
       }),
     ],
   },
 
   HUMIDITY_SENSOR: {
     priority: 60,
+    icon: faDroplet,
+    group: 'Sensors',
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.humidity, {
+      createCapability(cap.humidity, {
         icon: faDroplet,
         title: 'Humidity',
         value: (e) => `${e.value}%`,
@@ -955,8 +788,10 @@ export const registry: CapabilityUIRegistry = {
 
   TEMPERATURE_SENSOR: {
     priority: 65,
+    icon: faThermometerQuarter,
+    group: 'Sensors',
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.currentTemperature, {
+      createCapability(cap.currentTemperature, {
         icon: faThermometerQuarter,
         title: 'Current Temperature',
         value: (e) => `${e.value.toFixed(1)}°C`,
@@ -966,8 +801,10 @@ export const registry: CapabilityUIRegistry = {
 
   LIGHT_SENSOR: {
     priority: 70,
+    icon: faSun,
+    group: 'Sensors',
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.illuminance, {
+      createCapability(cap.illuminance, {
         icon: faLightbulb,
         title: 'Illuminance',
         value: (e) => `${e.value} lx`,
@@ -977,8 +814,10 @@ export const registry: CapabilityUIRegistry = {
 
   SPEAKER: {
     priority: 80,
+    icon: faVolumeHigh,
+    group: 'Media',
     getCapabilityMetrics: () => [
-      createCapabilityInstance(null, {
+      createCapability(null, {
         icon: faVolumeHigh,
         title: 'Speaker',
         value: 'Connected',
@@ -990,22 +829,23 @@ export const registry: CapabilityUIRegistry = {
 
   BUTTON: {
     priority: 85,
+    icon: faHandPointer,
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.lastPressed, {
+      createCapability(cap.lastPressed, {
         icon: faHandPointer,
         title: 'Last Pressed',
         value: (e) => e
           ? `${humanDate(dayjs(e.start))} at ${dayjs(e.start).format('HH:mm')}`
           : 'Never',
       }),
-      createCapabilityInstance(null, {
+      createCapability(null, {
         icon: faCalendarDay,
         title: "Today's Presses",
         value: cap.pressesToday.toString(),
         iconColor: '#04A7F4',
         iconHighlighted: cap.pressesToday > 0,
       }),
-      createCapabilityInstance(null, {
+      createCapability(null, {
         icon: faHashtag,
         title: 'Total Presses',
         value: cap.totalPresses.toString(),
@@ -1015,8 +855,9 @@ export const registry: CapabilityUIRegistry = {
 
   BATTERY_LEVEL_INDICATOR: {
     priority: 90,
+    icon: faBatteryFull,
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.batteryPercentage, {
+      createCapability(cap.batteryPercentage, {
         icon: (e) => {
           if (e.value === null || e.value <= 25) return faBatteryEmpty;
           if (e.value > 75) return faBatteryFull;
@@ -1032,8 +873,9 @@ export const registry: CapabilityUIRegistry = {
 
   BATTERY_LOW_INDICATOR: {
     priority: 91,
+    icon: faBatteryFull,
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.isLow, {
+      createCapability(cap.isLow, {
         icon: (e) => e.value === false ? faBatteryFull : faBatteryEmpty,
         title: 'Battery',
         value: (e) => e.value ? 'LOW' : 'OK',
@@ -1044,25 +886,26 @@ export const registry: CapabilityUIRegistry = {
 
   ENERGY_MONITOR: {
     priority: 100,
+    icon: faBolt,
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.currentPower, {
+      createCapability(cap.currentPower, {
         icon: faBolt,
         title: 'Current Power',
         value: (e) => `${Math.round(e.value).toLocaleString()} W`,
         iconColor: '#f1c40f',
         iconHighlighted: (e) => e.value > 0,
       }),
-      createCapabilityInstance(cap.dayEnergy, {
+      createCapability(cap.dayEnergy, {
         icon: faPlug,
         title: "Today's Energy",
         value: (e) => `${e.value.toFixed(2)} kWh`,
       }),
-      createCapabilityInstance(cap.dayCost, {
+      createCapability(cap.dayCost, {
         icon: faSterlingSign,
         title: "Today's Cost",
         value: (e) => `£${(e.value / 100).toFixed(2)}`,
       }),
-      createCapabilityInstance(null, {
+      createCapability(null, {
         icon: faSterlingSign,
         title: 'Avg Unit Price',
         value: v(cap.avgUnitPrice, (rate) => `${rate.toFixed(1)}p/kWh`),
@@ -1102,8 +945,9 @@ export const registry: CapabilityUIRegistry = {
 
   ENERGY_COST: {
     priority: 101,
+    icon: faSterlingSign,
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.standingCharge, {
+      createCapability(cap.standingCharge, {
         icon: faSterlingSign,
         title: 'Standing Charge',
         value: (e) => `${e.value.toFixed(2)}p/day`,
@@ -1114,10 +958,38 @@ export const registry: CapabilityUIRegistry = {
     ],
   },
 
+  UNINTERRUPTIBLE_POWER_SUPPLY: {
+    priority: 95,
+    icon: faCarBattery,
+    getCapabilityMetrics: (cap) => [
+      createCapability(cap.isOnBattery, {
+        icon: (e) => e.value ? faCarBattery : faPlugCircleBolt,
+        title: 'Power Source',
+        value: (e) => e.value ? 'Battery' : 'Mains',
+        isIssue: (e) => e.value,
+      }),
+      createCapability(cap.runtimeRemainingMinutes, {
+        icon: faHourglassHalf,
+        title: 'Runtime',
+        value: (e) => `${e.value} min`,
+      }),
+      createCapability(cap.needsBatteryReplacement, {
+        icon: faCarBattery,
+        title: 'Battery Health',
+        value: (e) => e.value ? 'REPLACE' : 'OK',
+        isIssue: (e) => e.value,
+      }),
+    ],
+    getGraphSections: () => [
+      { title: 'Runtime Remaining', graphs: [{ id: 'ups-runtime', yMin: 0 }] },
+    ],
+  },
+
   CONNECTIVITY: {
     priority: 999,
+    icon: faSignal,
     getCapabilityMetrics: (cap) => [
-      createCapabilityInstance(cap.isConnected, {
+      createCapability(cap.isConnected, {
         icon: faSignal,
         title: 'Connection',
         value: (e) => e.value ? 'Online' : 'Offline',

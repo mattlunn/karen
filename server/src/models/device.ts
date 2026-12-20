@@ -2,6 +2,7 @@ import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, 
 import { CapabilityInstance, CapabilityInstancePlacement } from './capability-instance';
 import { ProviderDevice } from './provider-device';
 import { CapabilityType, CapabilityInstanceOfType, AnyCapabilityInstance, createCapabilityInstance } from './capabilities';
+import type { DeviceIcon } from '../api/types';
 
 export class Device extends Model<InferAttributes<Device>, InferCreationAttributes<Device>> {
   declare id: CreationOptional<number>;
@@ -10,6 +11,7 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
   declare deletedAt: CreationOptional<Date | null>;
   declare name: string;
   declare roomId: CreationOptional<number | null>;
+  declare icon: CreationOptional<DeviceIcon | null>;
 
   declare capabilityInstances?: NonAttribute<CapabilityInstance[]>;
 
@@ -145,6 +147,12 @@ export default function (sequelize: Sequelize) {
 
     roomId: {
       type: DataTypes.NUMBER,
+      allowNull: true,
+      defaultValue: null
+    },
+
+    icon: {
+      type: DataTypes.STRING,
       allowNull: true,
       defaultValue: null
     }

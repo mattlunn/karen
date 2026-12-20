@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react';
 import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { faQuestion } from '@fortawesome/free-solid-svg-icons';
-import type { RestDeviceResponse } from '../../api/types';
+import { faFire, faQuestion, faStar, faTree } from '@fortawesome/free-solid-svg-icons';
+import type { DeviceIcon, RestDeviceResponse } from '../../api/types';
 import type { CapabilityType, CapabilityUIConfig, CapabilityMetric, GraphConfig, GraphSectionConfig } from './types';
 import { registry } from './registry';
 
@@ -15,18 +16,12 @@ export function getCapabilityConfig<T extends CapabilityType>(
 
 /**
  * Get all metrics for a device, sorted by capability priority.
- * First metric's icon is the "device icon".
  */
 export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[] {
   const capabilitiesWithMetrics: { priority: number; metrics: CapabilityMetric[] }[] = [];
 
   for (const capability of device.capabilityInstances) {
-    if (capability.type === null) {
-      continue;
-    }
-
-    const capType = capability.type as CapabilityType;
-    const config = registry[capType];
+    const config = registry[capability.type];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const metrics = (config.getCapabilityMetrics as any)(capability, device) as CapabilityMetric[];
 
@@ -50,12 +45,25 @@ export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[]
   return result;
 }
 
-/**
- * Get the primary icon for a device (first metric's icon).
- */
+const DEVICE_ICONS: Record<DeviceIcon, IconDefinition> = { star: faStar, tree: faTree, fire: faFire };
+
 export function getDeviceIcon(device: RestDeviceResponse): IconDefinition {
-  const metrics = getDeviceMetrics(device);
-  return metrics[0]?.icon ?? faQuestion;
+  if (device.icon) {
+    return DEVICE_ICONS[device.icon];
+  }
+
+  const configs = device.capabilityInstances.map((capability) => registry[capability.type]);
+
+  return configs.sort((a, b) => a.priority - b.priority)[0]?.icon ?? faQuestion;
+}
+
+export function getFloorPlanButton(device: RestDeviceResponse): ReactNode {
+  const capability = device.capabilityInstances
+    .filter((c) => registry[c.type].getFloorPlanButton)
+    .sort((a, b) => registry[a.type].priority - registry[b.type].priority)[0];
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return capability && (registry[capability.type].getFloorPlanButton as any)(capability, device);
 }
 
 /**
@@ -65,10 +73,6 @@ export function getDeviceGraphSections(device: RestDeviceResponse): GraphSection
   const sections: GraphSectionConfig[] = [];
 
   for (const capability of device.capabilityInstances) {
-    if (capability.type === null) {
-      continue;
-    }
-
     const config = registry[capability.type];
 
     if (config.getGraphSections) {
@@ -94,13 +98,6 @@ export function getDeviceGraphSection(device: RestDeviceResponse, graphId: strin
 
     return graphs.some((graph) => graph.id === graphId);
   });
-}
-
-/**
- * Get metrics that are issues (for device list warnings).
- */
-export function getDeviceIssues(device: RestDeviceResponse): CapabilityMetric[] {
-  return getDeviceMetrics(device).filter((m) => m.isIssue);
 }
 
 // Icon colour is a state signal, not decoration. See `getMetricIconColor`.

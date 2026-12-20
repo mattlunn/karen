@@ -1,0 +1,10 @@
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stepperValue {
+  min-width: 3.5em;
+  text-align: center;
+}

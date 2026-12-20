@@ -2,6 +2,7 @@ import type { ProviderDevice } from '../provider-device';
 import type { CapabilityInstance } from '../capability-instance';
 import { ProviderThermostatCapabilityBase, ProviderElectricVehicleCapabilityBase, ProviderTelevisionCapabilityBase, ProviderMediaPlayerCapabilityBase, ProviderHeatPumpCapabilityBase, ProviderMotionSensorSensitivityCapabilityBase } from './capabilities.gen';
 import { PriceSlot } from '../../helpers/prices';
+import type { DHWBoostMinutes } from '../../api/types';
 
 export { LightInstance } from './light';
 export { LockInstance } from './lock';
@@ -48,7 +49,8 @@ import {
   ContactSensorInstance,
   ConnectivityInstance,
   EnergyMonitorInstance,
-  OvenInstance
+  OvenInstance,
+  UninterruptiblePowerSupplyInstance
 } from './capabilities.gen';
 
 const capabilityInstanceClasses = {
@@ -79,7 +81,8 @@ const capabilityInstanceClasses = {
   ENERGY_COST: EnergyCostInstance,
   APPLIANCE: ApplianceInstance,
   DISHWASHER: DishwasherInstance,
-  OVEN: OvenInstance
+  OVEN: OvenInstance,
+  UNINTERRUPTIBLE_POWER_SUPPLY: UninterruptiblePowerSupplyInstance
 } satisfies Record<CapabilityType, unknown>;
 
 export type CapabilityInstanceOfType<T extends CapabilityType> = InstanceType<(typeof capabilityInstanceClasses)[T]>;
@@ -99,8 +102,15 @@ export interface DHWPlannedWindow {
   reason: DHWTargetReason;
 }
 
+export interface DHWBoostSchedule {
+  minutes: Exclude<DHWBoostMinutes, 0>;
+  endsAt: Date;
+}
+
 export interface ProviderHeatPumpCapability extends ProviderHeatPumpCapabilityBase {
   getPlannedDHWWindow(device: ProviderDevice): DHWPlannedWindow | null;
+  getDHWBoostSchedule(device: ProviderDevice): DHWBoostSchedule | null;
+  setDHWBoostMinutes(device: ProviderDevice, minutes: DHWBoostMinutes): Promise<void>;
   getLegionellaCycles(device: ProviderDevice, since: Date, until: Date, limit?: number): Promise<Date[]>;
 }
 

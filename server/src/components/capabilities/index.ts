@@ -9,6 +9,7 @@ export type {
   ExtractCapability,
   CapabilityUIConfig,
   CapabilityUIRegistry,
+  RoomGroup,
 } from './types';
 
 // Helper functions
@@ -16,12 +17,12 @@ export {
   getCapabilityConfig,
   getDeviceMetrics,
   getDeviceIcon,
+  getFloorPlanButton,
   getDeviceGraphSections,
   getDeviceGraphSection,
-  getDeviceIssues,
   getMetricIconColor,
   getMetricButtonBackgroundColor,
 } from './helpers';
 
 // Context provider
-export { MetricDisplayProvider } from './registry';
+export { MetricDisplayProvider } from './controls';

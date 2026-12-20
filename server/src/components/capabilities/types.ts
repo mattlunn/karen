@@ -45,6 +45,7 @@ type CapabilityMetricBase = {
   iconColor?: string;
   iconHighlighted?: boolean;
   isIssue?: boolean;
+  isPrimaryControl?: boolean;
   onIconClick?: (ctx: IconClickContext) => void | Promise<void>;
 };
 
@@ -104,6 +105,7 @@ export type CreateCapabilityConfig<E extends CapabilityEvent | null> = {
   iconColor?: EventResolved<WithObservedValue<E>, string | undefined>;
   iconHighlighted?: EventResolved<WithObservedValue<E>, boolean | undefined>;
   isIssue?: EventResolved<WithObservedValue<E>, boolean | undefined>;
+  isPrimaryControl?: boolean;
   onIconClick?: (ctx: IconClickContext) => void | Promise<void>;
   since?: string;
   lastReported?: string;
@@ -153,9 +155,9 @@ export type GraphSectionConfig = GraphSectionChrome & (
 // ============================================================================
 
 /**
- * All valid capability types (excluding null).
+ * All valid capability types.
  */
-export type CapabilityType = Exclude<CapabilityInstanceApiResponse['type'], null>;
+export type CapabilityType = CapabilityInstanceApiResponse['type'];
 
 /**
  * Extract a specific capability type from the CapabilityInstanceApiResponse union.
@@ -163,16 +165,21 @@ export type CapabilityType = Exclude<CapabilityInstanceApiResponse['type'], null
 export type ExtractCapability<T extends CapabilityType> =
   CapabilityInstanceApiResponse & { type: T };
 
+export type RoomGroup = 'Doors' | 'Heating' | 'Lights' | 'Switches' | 'Media' | 'Sensors' | 'Appliances' | 'Other';
+
 /**
  * UI configuration for a capability type.
  */
 export interface CapabilityUIConfig<T extends CapabilityType> {
   priority: number;
+  icon: IconDefinition;
+  group?: RoomGroup;
   getCapabilityMetrics: (
     capability: ExtractCapability<T>,
     device: RestDeviceResponse
   ) => CapabilityMetric[];
   getGraphSections?: (capability: ExtractCapability<T>) => GraphSectionConfig[];
+  getFloorPlanButton?: (capability: ExtractCapability<T>, device: RestDeviceResponse) => ReactNode;
 }
 
 /**

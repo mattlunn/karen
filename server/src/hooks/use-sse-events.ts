@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { DeviceApiResponse, DevicesApiResponse, DeviceUpdateEvent, RestDeviceResponse, SSEEvent } from '../api/types';
+import { DeviceUpdateEvent, SSEEvent } from '../api/types';
+import { updateDeviceCache } from '../helpers/device-updates';
 
 type SSEStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
 
@@ -58,18 +59,7 @@ export function useSSEEvents() {
     };
 
     const handleDeviceUpdate = (event: DeviceUpdateEvent) => {
-      queryClient.setQueryData(['device', event.device.id], { device: event.device } satisfies DeviceApiResponse);
-      queryClient.setQueryData(['devices'], (old: DevicesApiResponse | undefined) => {
-        if (!old) return old;
-        return {
-          ...old,
-          devices: old.devices.map((device: RestDeviceResponse) => {
-            if (device.id !== event.device.id) return device;
-
-            return event.device;
-          }),
-        };
-      });
+      updateDeviceCache(queryClient, { device: event.device });
     };
 
     connect();

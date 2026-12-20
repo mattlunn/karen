@@ -1,3 +1,5 @@
+import type { IconName } from '@fortawesome/fontawesome-svg-core';
+
 export interface ApiErrorResponse {
   error: string;
 }
@@ -47,6 +49,7 @@ export type CapabilityInstanceApiResponseBase = {
   compressorModulation: NumericStateApiResponse;
   dhwTemperature: NumericStateApiResponse;
   dhwBoost: BooleanStateApiResponse;
+  dhwBoostSchedule: DHWBoostScheduleApiResponse | null;
   dhwMaxChargeTime: NumericStateApiResponse;
   lastLegionellaCycle: string | null;
   plannedDhwRun: DhwPlannedRunApiResponse | null;
@@ -111,12 +114,18 @@ export type CapabilityInstanceApiResponseBase = {
   type: 'BIN_COLLECTION';
   color: string;
   rrule: string;
+  until: string;
   exdates: string[];
   overrides: Array<{ originalDate: string; newDate: string }>;
-  nextCollection: { date: string; isOverride: boolean };
+  nextCollection: { date: string; isOverride: boolean } | null;
 } | {
   type: 'CONNECTIVITY';
   isConnected: BooleanStateApiResponse;
+} | {
+  type: 'UNINTERRUPTIBLE_POWER_SUPPLY';
+  isOnBattery: BooleanStateApiResponse;
+  runtimeRemainingMinutes: NumericStateApiResponse;
+  needsBatteryReplacement: BooleanStateApiResponse;
 } | {
   type: 'ENERGY_MONITOR';
   currentPower: NumericStateApiResponse;
@@ -142,8 +151,6 @@ export type CapabilityInstanceApiResponseBase = {
   isOn: BooleanStateApiResponse;
   targetTemperature: NumericStateApiResponse;
   currentTemperature: NumericStateApiResponse;
-} | {
-  type: null;
 };
 
 // `label` is null unless the device shows several capabilities of the same type.
@@ -353,19 +360,21 @@ export type AlarmMode = 'OFF' | 'AWAY' | 'NIGHT';
 export type UserStatus = 'HOME' | 'AWAY';
 export type CentralHeatingMode = 'ON' | 'OFF' | 'SETBACK';
 export type DHWHeatingMode = 'OFF' | 'AUTO';
+export type DHWBoostMinutes = 0 | 30 | 60 | 90;
+
+export interface DHWBoostScheduleApiResponse {
+  minutes: Exclude<DHWBoostMinutes, 0>;
+  endsAt: string;
+}
 
 export interface DHWStatus {
   mode: DHWHeatingMode;
   isBoosting: boolean;
+  boostSchedule: DHWBoostScheduleApiResponse | null;
 }
 
 // /api/devices endpoint
-export interface HomeRoom {
-  id: number;
-  name: string;
-  displayIconName: string | null;
-  displayWeight: number | null;
-}
+export type DeviceIcon = Extract<IconName, 'star' | 'tree' | 'fire'>;
 
 export interface ProviderDeviceApiResponse {
   id: number;
@@ -379,6 +388,7 @@ export interface RestDeviceResponse {
   id: number;
   name: string;
   roomId: number | null;
+  icon: DeviceIcon | null;
   lastSeen: string;
   providerDevices: ProviderDeviceApiResponse[];
   capabilityInstances: CapabilityInstanceApiResponse[];
@@ -399,7 +409,6 @@ export interface UnplacedCapabilityInstanceApiResponse {
 }
 
 export interface DevicesApiResponse {
-  rooms: HomeRoom[];
   devices: RestDeviceResponse[];
   brokenDevices: BrokenDeviceResponse[];
   unplacedCapabilityInstances: UnplacedCapabilityInstanceApiResponse[];
@@ -491,7 +500,7 @@ export interface SilencingWindowsApiResponse {
 export interface HeatingUpdateRequest {
   centralHeating?: CentralHeatingMode;
   dhw?: DHWHeatingMode;
-  dhwBoost?: boolean;
+  dhwBoostMinutes?: DHWBoostMinutes;
 }
 
 export interface HeatingStatusResponse {
@@ -625,4 +634,54 @@ export type VoiceWebhookRequest =
 export interface VoiceCommandResponse {
   speech: string;
   continue_conversation: boolean;
+}
+
+// /api/floor-plans endpoint. Coordinates are in the plan's own units (its SVG viewBox).
+export type FloorPlanPoint = [number, number];
+export type FloorPlanLine = [number, number, number, number];
+
+export interface FloorPlanRoom {
+  name: string;
+  roomId: number | null;
+  climateDeviceId: number | null;
+  floor: FloorPlanPoint[];
+  header: FloorPlanPoint;
+  surface: 'standard' | 'shaded' | 'hatched';
+}
+
+export interface FloorPlanDoor {
+  deviceId: number;
+  wall: 'top' | 'bottom' | 'left' | 'right';
+  from: number;
+  to: number;
+  wallLine: number;
+  hinge: 'from' | 'to';
+}
+
+export interface FloorPlanDeviceGroup {
+  at: FloorPlanPoint;
+  direction: 'horizontal' | 'vertical';
+  devices: {
+    deviceId: number;
+    tint?: FloorPlanPoint[];
+  }[];
+}
+
+export interface FloorPlan {
+  name: string;
+  viewBox: [number, number, number, number];
+  walls: {
+    exteriorOutside: FloorPlanPoint[];
+    exteriorInside: FloorPlanPoint[];
+    interior: FloorPlanLine[];
+  };
+  windows: FloorPlanLine[];
+  fixtures: { kind: 'unit' | 'carBody' | 'carGlass' | 'carRoof'; path: string; fill?: string }[];
+  rooms: FloorPlanRoom[];
+  doors: FloorPlanDoor[];
+  deviceGroups: FloorPlanDeviceGroup[];
+}
+
+export interface FloorPlansApiResponse {
+  floorPlans: FloorPlan[];
 }

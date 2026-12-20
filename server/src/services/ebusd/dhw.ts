@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { ProviderDevice, Device, Log } from '../../models';
-import { HeatPumpInstance, HeatPumpDHWMode, DHWPlannedWindow, DHWTargetReason } from '../../models/capabilities';
+import { DeviceCapabilityEvents, HeatPumpInstance, HeatPumpDHWMode, DHWPlannedWindow, DHWTargetReason, DHWBoostSchedule } from '../../models/capabilities';
+import type { DHWBoostMinutes } from '../../api/types';
 import config from '../../config';
 import dayjs from '../../dayjs';
 import nowAndSetCron from '../../helpers/now-and-set-cron';
 import setCron from '../../helpers/set-cron';
+import durableTimer from '../../helpers/durable-timer';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 import logger from '../../logger';
 import EbusClient from './client';
@@ -298,27 +300,53 @@ export async function setDHWMode(mode: HeatPumpDHWMode): Promise<void> {
   await reconcile();
 }
 
-// `on` writes HwcSFMode = load - the same one-time cylinder charge the panel
+type BoostTimerPayload = { startedAt: string; minutes: Exclude<DHWBoostMinutes, 0> };
+
+const BOOST_TIMER_KEY = 'heatpump';
+
+const boostTimer = durableTimer<BoostTimerPayload>('dhw-boost', () => setDHWBoostMinutes(0));
+
+// The controller can end the load itself, at setpoint or HwcMaxChargeTime.
+DeviceCapabilityEvents.onHeatPumpDHWBoostEnd(() => boostTimer.cancel(BOOST_TIMER_KEY));
+
+export function getDHWBoostSchedule(): DHWBoostSchedule | null {
+  const payload = boostTimer.getPendingPayload(BOOST_TIMER_KEY);
+
+  return payload === undefined ? null : {
+    minutes: payload.minutes,
+    endsAt: dayjs(payload.startedAt).add(payload.minutes, 'minute').toDate(),
+  };
+}
+
+// Starting writes HwcSFMode = load - the same one-time cylinder charge the panel
 // button triggers. HwcOpMode is forced to `manual` first so the circuit runs
-// even when the base mode is OFF. The controller owns completion (it reverts
-// HwcSFMode to `auto` at setpoint or when HwcMaxChargeTime expires), so there's
-// no target, timeout or persisted state; `off` just hands it back.
-export async function setDHWBoost(on: boolean): Promise<void> {
+// even when the base mode is OFF. The controller can still end the load sooner
+// (at setpoint, or when HwcMaxChargeTime expires), so `minutes` is only a cap.
+export async function setDHWBoostMinutes(minutes: DHWBoostMinutes): Promise<void> {
   const client = new EbusClient(config.ebusd.host, config.ebusd.port);
   const device = await ProviderDevice.findByProviderIdOrError('ebusd', 'heatpump');
   const heatPump = device.getCapabilityInstance('HEAT_PUMP');
 
-  if (on) {
-    await client.setDHWOpMode('manual');
-    await client.setDHWSpecialFunction('load');
+  if (minutes === 0) {
+    boostTimer.cancel(BOOST_TIMER_KEY);
 
-    await Promise.all([
-      heatPump.setDHWBoostState(true),
-      heatPump.setDHWIsOnState(true),
-    ]);
-  } else {
     await client.setDHWSpecialFunction('auto');
     await heatPump.setDHWBoostState(false);
+  } else {
+    const startedAt = boostTimer.getPendingPayload(BOOST_TIMER_KEY)?.startedAt ?? dayjs().toISOString();
+    const endsAt = dayjs(startedAt).add(minutes, 'minute');
+
+    if (!await heatPump.getDHWBoost()) {
+      await client.setDHWOpMode('manual');
+      await client.setDHWSpecialFunction('load');
+
+      await Promise.all([
+        heatPump.setDHWBoostState(true),
+        heatPump.setDHWIsOnState(true),
+      ]);
+    }
+
+    boostTimer.start(BOOST_TIMER_KEY, dayjs.duration(endsAt.diff(dayjs())), { startedAt, minutes });
   }
 
   await reconcile();

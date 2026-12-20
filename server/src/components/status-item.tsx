@@ -85,7 +85,7 @@ export function StatusItem(props: StatusItemProps) {
         )}
       </Group>
 
-      <Group align="flex-end" gap="xs" mt={typeof value === 'string' ? 20 : 0}>
+      <Group align={typeof value === 'string' ? 'flex-end' : 'center'} gap="xs" mih={56}>
         <Text component="div" className={styles.value}>{value}</Text>
       </Group>
 

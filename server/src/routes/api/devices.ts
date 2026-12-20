@@ -1,9 +1,8 @@
 import express from 'express';
-import { CapabilityInstance, Device, ProviderDevice, Room } from '../../models';
+import { CapabilityInstance, Device, ProviderDevice } from '../../models';
 import {
   RestDeviceResponse,
   BrokenDeviceResponse,
-  HomeRoom,
   DevicesApiResponse,
   UnplacedCapabilityInstanceApiResponse
 } from '../../api/types';
@@ -35,22 +34,13 @@ function getUnplacedCapabilityInstances(devices: Device[], providerDevices: Prov
 }
 
 router.get<Record<string, never>, DevicesApiResponse>('/', async (req, res) => {
-  const [allDevices, allRooms, allProviderDevices] = await Promise.all([
+  const [allDevices, allProviderDevices] = await Promise.all([
     Device.findAll(),
-    Room.findAll(),
     ProviderDevice.findAll({ include: [{ model: CapabilityInstance, as: 'capabilityInstances' }] })
   ]);
 
   const devices: RestDeviceResponse[] = [];
   const brokenDevices: BrokenDeviceResponse[] = [];
-  const rooms: HomeRoom[] = allRooms
-    .sort((a, b) => (a.displayWeight ?? 0) - (b.displayWeight ?? 0))
-    .map(room => ({
-      id: room.id as number,
-      name: room.name,
-      displayIconName: room.displayIconName,
-      displayWeight: room.displayWeight
-    }));
 
   await Promise.all(
     allDevices.map((device) => {
@@ -71,7 +61,6 @@ router.get<Record<string, never>, DevicesApiResponse>('/', async (req, res) => {
   );
 
   res.json({
-    rooms,
     devices,
     brokenDevices,
     unplacedCapabilityInstances: getUnplacedCapabilityInstances(allDevices, allProviderDevices)
