@@ -38,7 +38,7 @@ export interface FloorPlanConfig {
     room_id: number | null;
     climate_device_id: number | null;
     floor: FloorPlanPoint[];
-    header?: FloorPlanPoint;
+    header: FloorPlanPoint;
     surface: 'standard' | 'shaded' | 'hatched';
   }[];
   doors: {
@@ -54,6 +54,7 @@ export interface FloorPlanConfig {
     direction: 'horizontal' | 'vertical';
     devices: {
       device_id: number;
+      tint?: FloorPlanPoint[];
     }[];
   }[];
 }

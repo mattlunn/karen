@@ -3,36 +3,40 @@ import { findCapability } from '../../helpers/device';
 
 export const WALL_THICKNESS = 24;
 
-export function isInside([x, y]: FloorPlanPoint, polygon: FloorPlanPoint[]): boolean {
-  let inside = false;
+type Lighting = 'bright' | 'dim';
 
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [xi, yi] = polygon[i];
-    const [xj, yj] = polygon[j];
+function getLighting(devices: (RestDeviceResponse | undefined)[]): Lighting | null {
+  const brightnesses = devices.flatMap((device) => {
+    const light = findCapability(device, 'LIGHT');
 
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
-      inside = !inside;
-    }
-  }
-
-  return inside;
-}
-
-export function getRoomLighting(room: FloorPlanRoom, deviceGroups: FloorPlanDeviceGroup[], devicesById: Map<number, RestDeviceResponse>): 'bright' | 'dim' | null {
-  const brightnesses = deviceGroups
-    .filter((group) => isInside(group.at, room.floor))
-    .flatMap((group) => group.devices.map(({ deviceId }) => devicesById.get(deviceId)))
-    .flatMap((device) => {
-      const light = findCapability(device, 'LIGHT');
-
-      return light?.isOn.value && !device?.icon ? [light.brightness.value ?? 100] : [];
-    });
+    return light?.isOn.value && !device?.icon ? [light.brightness.value ?? 100] : [];
+  });
 
   if (brightnesses.length === 0) {
     return null;
   }
 
   return Math.max(...brightnesses) >= 60 ? 'bright' : 'dim';
+}
+
+export function getRoomLighting(room: FloorPlanRoom, deviceGroups: FloorPlanDeviceGroup[], devicesById: Map<number, RestDeviceResponse>): Lighting | null {
+  if (room.roomId === null) {
+    return null;
+  }
+
+  return getLighting(deviceGroups
+    .flatMap((group) => group.devices)
+    .filter(({ tint }) => !tint)
+    .map(({ deviceId }) => devicesById.get(deviceId))
+    .filter((device) => device?.roomId === room.roomId));
+}
+
+export function getLightTints(deviceGroups: FloorPlanDeviceGroup[], devicesById: Map<number, RestDeviceResponse>): { area: FloorPlanPoint[]; lighting: Lighting }[] {
+  return deviceGroups.flatMap((group) => group.devices).flatMap(({ deviceId, tint }) => {
+    const lighting = tint ? getLighting([devicesById.get(deviceId)]) : null;
+
+    return tint && lighting ? [{ area: tint, lighting }] : [];
+  });
 }
 
 export interface DoorShape {

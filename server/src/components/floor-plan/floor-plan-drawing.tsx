@@ -1,7 +1,7 @@
 import React from 'react';
 import type { FloorPlan, FloorPlanLine, FloorPlanPoint, FloorPlanRoom, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
-import { getDoorShape, getRoomLighting, WALL_THICKNESS } from './helpers';
+import { getDoorShape, getLightTints, getRoomLighting, WALL_THICKNESS } from './helpers';
 import styles from './floor-plan.module.css';
 import { GRAY_0, GRAY_1, GRAY_3, GRAY_6, LIGHT_TINT_BRIGHT, LIGHT_TINT_DIM, RED, RED_TINT, STRIP_BLUE, WALL } from './colors';
 
@@ -51,6 +51,9 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
           </React.Fragment>
         );
       })}
+      {getLightTints(plan.deviceGroups, devicesById).map((tint, i) => (
+        <polygon key={i} points={points(tint.area)} fill={LIT_FILL[tint.lighting]} />
+      ))}
       {fixtures(['unit'])}
 
       {plan.walls.interior.map((wall, i) => <line key={i} {...lineProps(wall)} stroke={WALL} strokeWidth={11} />)}

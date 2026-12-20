@@ -2,7 +2,7 @@ import React from 'react';
 import { UnstyledButton } from '@mantine/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faDroplet, faFire } from '@fortawesome/free-solid-svg-icons';
-import type { FloorPlanPoint, FloorPlanRoom } from '../../api/types';
+import type { FloorPlanRoom } from '../../api/types';
 import { chooseClimateDetail, getHeaderSpan } from './helpers';
 import type { RoomClimate } from './helpers';
 import styles from './floor-plan.module.css';
@@ -28,7 +28,6 @@ function measure(text: string, size: number, weight: number) {
 
 interface RoomHeaderProps {
   room: FloorPlanRoom;
-  header: FloorPlanPoint;
   climate: RoomClimate | null;
   scale: number;
   left: number;
@@ -36,7 +35,7 @@ interface RoomHeaderProps {
   onClick?: () => void;
 }
 
-export default function RoomHeader({ room, header, climate, scale, left, top, onClick }: RoomHeaderProps) {
+export default function RoomHeader({ room, climate, scale, left, top, onClick }: RoomHeaderProps) {
   const temperature = climate && `${climate.temperature.toFixed(1)}°`;
   const target = climate && (climate.target === null ? 'off' : `→ ${climate.target}°`);
   const humidity = climate?.humidity !== null && climate?.humidity !== undefined ? `${Math.round(climate.humidity)}%` : null;
@@ -45,7 +44,7 @@ export default function RoomHeader({ room, header, climate, scale, left, top, on
       temperature: measure(temperature, 14, 700) + (climate.isHeating ? ICON_WITH_GAP_WIDTH : 0),
       target: GAP + measure(target, 10.5, 400),
       humidity: humidity ? GAP + ICON_WITH_GAP_WIDTH + measure(humidity, 10.5, 400) : 0,
-    }, (getHeaderSpan(room.floor, header) - INTERIOR_HALF_WALL) * scale - INSET * 2)
+    }, (getHeaderSpan(room.floor, room.header) - INTERIOR_HALF_WALL) * scale - INSET * 2)
     : null;
 
   return (

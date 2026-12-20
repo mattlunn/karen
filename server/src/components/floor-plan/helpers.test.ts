@@ -1,11 +1,11 @@
 import type { DeviceIcon, FloorPlan, FloorPlanDoor, FloorPlanPoint, RestDeviceResponse } from '../../api/types';
-import { chooseClimateDetail, getDoorShape, getHeaderSpan, getRoomLighting, isInside } from './helpers';
+import { chooseClimateDetail, getDoorShape, getHeaderSpan, getLightTints, getRoomLighting } from './helpers';
 
 function state<T>(value: T) {
   return { start: '', end: null, lastReported: '', value };
 }
 
-function light(id: number, isOn: boolean, brightness: number | null = null, icon: DeviceIcon | null = null): RestDeviceResponse {
+function light(id: number, isOn: boolean, brightness: number | null, icon: DeviceIcon | null, roomId: number): RestDeviceResponse {
   return {
     id,
     name: `Light ${id}`,
@@ -13,44 +13,42 @@ function light(id: number, isOn: boolean, brightness: number | null = null, icon
     model: '',
     provider: '',
     providerId: '',
-    roomId: null,
+    roomId,
     icon,
     lastSeen: '',
     capabilities: [{ type: 'LIGHT', isOn: state(isOn), brightness: state(brightness) }],
   } as unknown as RestDeviceResponse;
 }
 
+const devices = (...lights: RestDeviceResponse[]) => new Map(lights.map((device) => [device.id, device]));
+
 const square = (x: number, y: number, size: number): [number, number][] => [[x, y], [x + size, y], [x + size, y + size], [x, y + size]];
 
 const plan = {
   rooms: [
-    { name: 'Left', floor: square(0, 0, 100) },
-    { name: 'Right', floor: square(100, 0, 100) },
+    { name: 'Left', roomId: 1, floor: square(0, 0, 100) },
+    { name: 'Right', roomId: 2, floor: square(100, 0, 100) },
   ],
   deviceGroups: [
     { at: [50, 50], direction: 'horizontal', devices: [{ deviceId: 1 }] },
-    { at: [150, 50], direction: 'horizontal', devices: [{ deviceId: 2 }, { deviceId: 3 }] },
+    { at: [150, 50], direction: 'horizontal', devices: [{ deviceId: 2 }, { deviceId: 3 }, { deviceId: 4, tint: square(150, 50, 20) }] },
   ],
 } as unknown as FloorPlan;
 
-describe('isInside', () => {
-  it('finds points inside an L-shaped polygon and not in its notch', () => {
-    const shape: [number, number][] = [[0, 0], [100, 0], [100, 50], [50, 50], [50, 100], [0, 100]];
+describe('getRoomLighting', () => {
+  it('goes by the brightest light on in the room, leaving out tinted lights and lights with their own icon', () => {
+    const [left, right] = plan.rooms;
 
-    expect(isInside([25, 75], shape)).toBe(true);
-    expect(isInside([75, 25], shape)).toBe(true);
-    expect(isInside([75, 75], shape)).toBe(false);
+    expect(getRoomLighting(left, plan.deviceGroups, devices(light(1, true, 40, null, 1)))).toBe('dim');
+    expect(getRoomLighting(right, plan.deviceGroups, devices(light(2, false, null, null, 2), light(3, true, null, 'star', 2), light(4, true, null, null, 2)))).toBeNull();
+    expect(getRoomLighting(right, plan.deviceGroups, devices(light(2, true, 20, null, 2), light(3, true, 90, null, 2)))).toBe('bright');
   });
 });
 
-describe('getRoomLighting', () => {
-  it('goes by the brightest light that is on in the room, ignoring lights with their own icon', () => {
-    const devices = new Map([light(1, true, 40), light(2, false), light(3, true, null, 'star')].map((d) => [d.id, d]));
-    const [left, right] = plan.rooms;
-
-    expect(getRoomLighting(left, plan.deviceGroups, devices)).toBe('dim');
-    expect(getRoomLighting(right, plan.deviceGroups, devices)).toBeNull();
-    expect(getRoomLighting(right, plan.deviceGroups, new Map([light(2, true, 90), light(3, true, 20)].map((d) => [d.id, d])))).toBe('bright');
+describe('getLightTints', () => {
+  it('lights only its own area for a light with a tint', () => {
+    expect(getLightTints(plan.deviceGroups, devices(light(4, true, 30, null, 2)))).toEqual([{ area: square(150, 50, 20), lighting: 'dim' }]);
+    expect(getLightTints(plan.deviceGroups, devices(light(4, false, null, null, 2)))).toEqual([]);
   });
 });
 
