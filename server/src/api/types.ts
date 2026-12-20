@@ -667,7 +667,7 @@ export interface FloorPlan {
   };
   windows: FloorPlanLine[];
   mullions: FloorPlanLine[];
-  fixtures: { kind: 'unit' | 'carBody' | 'carGlass' | 'carRoof'; path: string }[];
+  fixtures: { kind: 'unit' | 'carBody' | 'carGlass' | 'carRoof'; path: string; fill?: string }[];
   rooms: FloorPlanRoom[];
   doors: FloorPlanDoor[];
   deviceGroups: FloorPlanDeviceGroup[];

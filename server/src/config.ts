@@ -33,7 +33,7 @@ export interface FloorPlanConfig {
   };
   windows: FloorPlanLine[];
   mullions: FloorPlanLine[];
-  fixtures: { kind: 'unit' | 'carBody' | 'carGlass' | 'carRoof'; path: string }[];
+  fixtures: { kind: 'unit' | 'carBody' | 'carGlass' | 'carRoof'; path: string; fill?: string }[];
   rooms: {
     name: string;
     room_id: number | null;
