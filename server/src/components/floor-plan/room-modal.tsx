@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router';
-import { Modal } from '@mantine/core';
+import { Group, Modal } from '@mantine/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronRight } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
@@ -15,12 +15,13 @@ const STATE_METRIC_COUNT = 3;
 
 function summarise(device: RestDeviceResponse) {
   const metrics = getDeviceMetrics(device);
+  const control = metrics.find((metric) => metric.isPrimaryControl);
   const configs = device.capabilities.map((capability) => getCapabilityConfig(capability.type));
 
   return {
     group: GROUP_ORDER.find((group) => configs.some((config) => config.group === group)) ?? 'Other',
-    RoomControl: configs.find((config) => config.RoomControl)?.RoomControl,
     metrics,
+    control,
     hasProblem: metrics.some((metric) => metric.isIssue),
   };
 }
@@ -55,20 +56,21 @@ export default function RoomModal({ room, devices, onClose }: RoomModalProps) {
           return (
             <section key={groupName}>
               <div className={styles.rowGroup}>{groupName}</div>
-              {rows.map(({ device, RoomControl, metrics, hasProblem }) => (
+              {rows.map(({ device, metrics, control, hasProblem }) => (
                 <div key={device.id} className={styles.row}>
                   <div className={classNames(styles.rowIcon, hasProblem && styles.rowIconProblem)}>
                     <FontAwesomeIcon icon={getDeviceIcon(device)} color={hasProblem ? RED : getMetricIconColor(metrics[0])} />
                   </div>
                   <div className={styles.rowName}>{device.name}</div>
                   <div className={styles.rowState}>
-                    {metrics.slice(0, STATE_METRIC_COUNT).map((metric, i) => <span key={i} className={styles.rowValue}>{metric.value}</span>)}
+                    {metrics.filter((metric) => metric !== control).slice(0, STATE_METRIC_COUNT).map((metric, i) => <span key={i} className={styles.rowValue}>{metric.value}</span>)}
                   </div>
-                  {RoomControl ? <RoomControl device={device} /> : (
+                  <Group gap="xs" wrap="nowrap">
+                    {control?.value}
                     <Link to={`/device/${device.id}`} className={styles.rowLink} aria-label={`${device.name} details`}>
                       <FontAwesomeIcon icon={faChevronRight} />
                     </Link>
-                  )}
+                  </Group>
                 </div>
               ))}
             </section>

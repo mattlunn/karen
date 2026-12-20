@@ -1,5 +1,4 @@
 import React from 'react';
-import { NativeSelect, NumberInput } from '@mantine/core';
 import {
   faLightbulb,
   faThermometerQuarter,
@@ -53,232 +52,20 @@ import {
   faLock,
   faSun,
 } from '@fortawesome/free-solid-svg-icons';
-import { useQueryClient, QueryClient } from '@tanstack/react-query';
-import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../../api/types';
-import ThermostatModal from '../modals/thermostat-modal';
+import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse } from '../../api/types';
 import ChargeScheduleModal from '../modals/charge-schedule-modal';
-import { TargetStepper, ToggleControl } from './room-controls';
+import { ToggleButton, VehicleButton } from '../floor-plan/device-buttons';
+import { NumberInputControl, NumericControl, TelevisionSourceControl, ThermostatTargetControl, ToggleControl } from './controls';
 import dayjs from '../../dayjs';
 import { humanDate, formatDuration } from '../../helpers/date';
 import { formatValueOrUnknown as v } from '../../helpers/format';
+import { updateDeviceCache, updateLight, updateMotionSensor, updateAppliance, updateLock, updateSwitch, updateThermostat, updateVehicle, updateTelevision } from '../../helpers/device-updates';
 import type {
-  MetricDisplayVariant,
   CapabilityUIRegistry,
   CapabilityMetric,
   CapabilityEvent,
   CreateCapabilityConfig,
 } from './types';
-
-// ============================================================================
-// Mutation Functions
-// ============================================================================
-
-async function updateLight(deviceId: number, data: LightUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/light`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update light');
-  return res.json();
-}
-
-async function updateMotionSensor(deviceId: number, data: MotionSensorUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/motion-sensor`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update motion sensor');
-  return res.json();
-}
-
-async function updateAppliance(deviceId: number, data: ApplianceUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/appliance`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update appliance');
-  return res.json();
-}
-
-async function updateLock(deviceId: number, data: LockUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/lock`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update lock');
-  return res.json();
-}
-
-async function updateSwitch(deviceId: number, data: SwitchUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/switch`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update switch');
-  return res.json();
-}
-
-async function updateVehicle(deviceId: number, data: VehicleUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/vehicle`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update vehicle');
-  return res.json();
-}
-
-async function updateTelevision(deviceId: number, data: TelevisionUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/television`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update television');
-  return res.json();
-}
-
-function updateDeviceCache(queryClient: QueryClient, deviceId: number, data: DeviceApiResponse) {
-  queryClient.setQueryData(['device', deviceId], data);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  queryClient.setQueryData(['devices'], (old: any) => {
-    if (!old) return old;
-    return {
-      ...old,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      devices: old.devices.map((device: any) =>
-        device.id === deviceId ? data.device : device
-      ),
-    };
-  });
-}
-
-// ============================================================================
-// Metric Display Context
-// ============================================================================
-
-const MetricDisplayContext = React.createContext<MetricDisplayVariant>('compact');
-
-export const MetricDisplayProvider = MetricDisplayContext.Provider;
-
-// ============================================================================
-// Interactive Controls
-// ============================================================================
-
-type TelevisionCapability = Extract<CapabilityApiResponse, { type: 'TELEVISION' }>;
-
-function NumberInputControl({ deviceId, initialValue, onSubmit }: {
-  deviceId: number;
-  initialValue: number | null;
-  onSubmit: (value: number) => Promise<DeviceApiResponse>;
-}) {
-  const queryClient = useQueryClient();
-  const variant = React.useContext(MetricDisplayContext);
-  const [value, setValue] = React.useState<number | string>(initialValue ?? '');
-
-  const submit = async () => {
-    if (typeof value !== 'number' || value === initialValue) {
-      return;
-    }
-
-    const result = await onSubmit(value);
-    updateDeviceCache(queryClient, deviceId, result);
-  };
-
-  return (
-    <NumberInput
-      value={value}
-      onChange={setValue}
-      onBlur={submit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.currentTarget.blur();
-        }
-      }}
-      min={0}
-      allowDecimal={false}
-      allowNegative={false}
-      hideControls
-      placeholder="-"
-      size={variant === 'compact' ? 'xs' : 'xl'}
-      w={variant === 'compact' ? 70 : 120}
-      display={variant === 'compact' ? 'inline-block' : 'block'}
-    />
-  );
-}
-
-
-function NumericControl({ deviceId, selectedValue, min, max, increment, formatLabel = String, onClick }: {
-  deviceId: number;
-  selectedValue: number;
-  min: number;
-  max: number;
-  increment: number;
-  formatLabel?: (value: number) => string;
-  onClick: (value: number) => Promise<DeviceApiResponse>;
-}) {
-  const queryClient = useQueryClient();
-  const variant = React.useContext(MetricDisplayContext);
-  const data: { value: string; label: string }[] = [];
-  let selected: string | undefined;
-
-  for (let i = min; i <= max; i += increment) {
-    const shouldSelect = i === selectedValue || (selectedValue < i && selected === undefined);
-    if (shouldSelect) {
-      selected = String(i);
-    }
-    data.push({ value: String(i), label: formatLabel(i) });
-  }
-
-  return (
-    <NativeSelect
-      data={data}
-      defaultValue={selected}
-      onChange={async (e) => {
-        const result = await onClick(Number(e.target.value));
-        updateDeviceCache(queryClient, deviceId, result);
-      }}
-      size={variant === 'compact' ? 'xs' : 'xl'}
-      w="fit-content"
-      display={variant === 'compact' ? 'inline-block' : 'block'}
-    />
-  );
-}
-
-function SourceControl({ device, capability }: { device: RestDeviceResponse; capability: TelevisionCapability }) {
-  const queryClient = useQueryClient();
-  const variant = React.useContext(MetricDisplayContext);
-
-  const guide = capability.availableSources.filter(s => s.kind === 'guide').map(s => s.label);
-  const channels = capability.availableSources.filter(s => s.kind === 'channel').map(s => s.label);
-
-  // CurrentSource is write-only (there's no way to read the TV's actual source
-  // back), so this control always starts on a blank placeholder rather than
-  // whichever source happens to be listed first. Without it, selecting that
-  // first-listed source (e.g. the guide) wouldn't fire onChange at all.
-  const data: ({ value: string; label: string } | { group: string; items: string[] })[] = [{ value: '', label: '-' }];
-  if (guide.length > 0) data.push({ group: 'Guide', items: guide });
-  if (channels.length > 0) data.push({ group: 'Channels', items: channels });
-
-  return (
-    <NativeSelect
-      data={data}
-      defaultValue=""
-      onChange={async (e) => {
-        const result = await updateTelevision(device.id, { source: e.target.value });
-        updateDeviceCache(queryClient, device.id, result);
-      }}
-      size={variant === 'compact' ? 'xs' : 'xl'}
-      w="fit-content"
-      display={variant === 'compact' ? 'inline-block' : 'block'}
-    />
-  );
-}
 
 // ============================================================================
 // createCapability helper
@@ -331,6 +118,7 @@ function createCapability<E extends CapabilityEvent | null>(
     iconColor: config.iconColor === undefined ? undefined : resolve(config.iconColor, observedEvent),
     iconHighlighted: config.iconHighlighted === undefined ? undefined : resolve(config.iconHighlighted, observedEvent),
     isIssue: config.isIssue === undefined ? undefined : resolve(config.isIssue, observedEvent),
+    isPrimaryControl: config.isPrimaryControl,
     onIconClick: config.onIconClick,
   };
 
@@ -366,6 +154,7 @@ export const registry: CapabilityUIRegistry = {
   ELECTRIC_VEHICLE: {
     priority: 15,
     icon: faCar,
+    getFloorPlanButton: (cap, device) => <VehicleButton device={device} vehicle={cap} />,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.odometer, {
         icon: faRoad,
@@ -437,7 +226,7 @@ export const registry: CapabilityUIRegistry = {
         iconHighlighted: (e) => e.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateVehicle(device.id, { isPreheating: !cap.isPreheating.value });
-          updateDeviceCache(queryClient, device.id, data);
+          updateDeviceCache(queryClient, data);
         },
       }),
       createCapability(cap.isPrecooling, {
@@ -448,7 +237,7 @@ export const registry: CapabilityUIRegistry = {
         iconHighlighted: (e) => e.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateVehicle(device.id, { isPrecooling: !cap.isPrecooling.value });
-          updateDeviceCache(queryClient, device.id, data);
+          updateDeviceCache(queryClient, data);
         },
       }),
     ],
@@ -489,7 +278,6 @@ export const registry: CapabilityUIRegistry = {
     priority: 20,
     icon: faThermometerFull,
     group: 'Heating',
-    RoomControl: TargetStepper,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.currentTemperature, {
         icon: faThermometerFull,
@@ -497,16 +285,12 @@ export const registry: CapabilityUIRegistry = {
         value: (e) => `${e.value.toFixed(1)}°C`,
         iconColor: '#ff6f22',
         iconHighlighted: !!cap.isHeating.value,
-        onIconClick: ({ openModal, closeModal }) => {
-          openModal(
-            <ThermostatModal device={device} capability={cap} closeModal={closeModal} />
-          );
-        },
       }),
       createCapability(cap.targetTemperature, {
         icon: faThermometerQuarter,
         title: 'Target Temperature',
-        value: (e) => `${e.value.toFixed(1)}°C`,
+        value: (e) => <ThermostatTargetControl target={e.value} onChange={(targetTemperature) => updateThermostat(device.id, { targetTemperature })} />,
+        isPrimaryControl: true,
       }),
       createCapability(cap.power, {
         icon: faFire,
@@ -543,18 +327,18 @@ export const registry: CapabilityUIRegistry = {
       {
         icon: faTv,
         title: 'Source',
-        value: cap.availableSources.length > 0 ? <SourceControl device={device} capability={cap} /> : '-',
+        value: cap.availableSources.length > 0 ? <TelevisionSourceControl sources={cap.availableSources} onChange={(source) => updateTelevision(device.id, { source })} /> : '-',
         iconColor: '#04A7F4',
       },
       createCapability(cap.volume, {
         icon: cap.isMuted.value ? faVolumeXmark : faVolumeHigh,
         title: 'Volume',
-        value: <NumericControl deviceId={device.id} selectedValue={cap.volume.value ?? 0} min={0} max={20} increment={1} onClick={(value) => updateTelevision(device.id, { volume: value })} />,
+        value: (e) => <NumericControl selectedValue={e.value} min={0} max={20} increment={1} onChange={(volume) => updateTelevision(device.id, { volume })} />,
         iconColor: '#04A7F4',
         iconHighlighted: !cap.isMuted.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateTelevision(device.id, { isMuted: !cap.isMuted.value });
-          updateDeviceCache(queryClient, device.id, data);
+          updateDeviceCache(queryClient, data);
         },
       }),
     ],
@@ -736,23 +520,20 @@ export const registry: CapabilityUIRegistry = {
     priority: 30,
     icon: faLightbulb,
     group: 'Lights',
-    RoomControl: ToggleControl,
+    getFloorPlanButton: (cap, device) => <ToggleButton device={device} isOn={cap.isOn.value === true} brightness={cap.brightness.value} onChange={(isOn) => updateLight(device.id, { isOn })} />,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.isOn, {
         icon: faLightbulb,
         title: 'Status',
-        value: (e) => e.value ? 'On' : 'Off',
+        value: (e) => <ToggleControl isOn={e.value} color="#ffa24d" onChange={(isOn) => updateLight(device.id, { isOn })} />,
+        isPrimaryControl: true,
         iconColor: '#ffa24d',
         iconHighlighted: (e) => e.value,
-        onIconClick: async ({ queryClient }) => {
-          const data = await updateLight(device.id, { isOn: !cap.isOn.value });
-          updateDeviceCache(queryClient, device.id, data);
-        },
       }),
       createCapability(cap.brightness, {
         icon: faCircleHalfStroke,
         title: 'Brightness',
-        value: <NumericControl deviceId={device.id} selectedValue={cap.brightness.value ?? 100} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onClick={(value) => updateLight(device.id, { brightness: value })} />,
+        value: (e) => <NumericControl selectedValue={e.value} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onChange={(brightness) => updateLight(device.id, { brightness })} />,
       }),
     ],
     getGraphSections: () => [
@@ -764,6 +545,7 @@ export const registry: CapabilityUIRegistry = {
     priority: 35,
     icon: faLock,
     group: 'Doors',
+    getFloorPlanButton: (cap, device) => <ToggleButton device={device} isOn={cap.isLocked.value === false} onChange={(isOn) => updateLock(device.id, { isLocked: !isOn })} />,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.isLocked, {
         icon: (e) => e.value === false ? faDoorOpen : faDoorClosed,
@@ -772,7 +554,7 @@ export const registry: CapabilityUIRegistry = {
         isIssue: (e) => !e.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateLock(device.id, { isLocked: !cap.isLocked.value });
-          updateDeviceCache(queryClient, device.id, data);
+          updateDeviceCache(queryClient, data);
         },
       }),
     ],
@@ -782,18 +564,15 @@ export const registry: CapabilityUIRegistry = {
     priority: 40,
     icon: faPlug,
     group: 'Switches',
-    RoomControl: ToggleControl,
+    getFloorPlanButton: (cap, device) => <ToggleButton device={device} isOn={cap.isOn.value === true} onChange={(isOn) => updateSwitch(device.id, { isOn })} />,
     getCapabilityMetrics: (cap, device) => [
       createCapability(cap.isOn, {
         icon: (e) => e.value === true ? faToggleOn : faToggleOff,
         title: 'Switch',
-        value: (e) => e.value ? 'On' : 'Off',
+        value: (e) => <ToggleControl isOn={e.value} color="#04A7F4" onChange={(isOn) => updateSwitch(device.id, { isOn })} />,
+        isPrimaryControl: true,
         iconColor: '#04A7F4',
         iconHighlighted: (e) => e.value,
-        onIconClick: async ({ queryClient }) => {
-          const data = await updateSwitch(device.id, { isOn: !cap.isOn.value });
-          updateDeviceCache(queryClient, device.id, data);
-        },
       }),
     ],
   },
@@ -822,7 +601,7 @@ export const registry: CapabilityUIRegistry = {
           icon: faSoap,
           title: 'Tablets Left',
           // Keyed on the value so the input picks up server-side decrements.
-          value: <NumberInputControl key={cap.tabletsRemaining} deviceId={device.id} initialValue={cap.tabletsRemaining} onSubmit={(value) => updateAppliance(device.id, { tabletsRemaining: value })} />,
+          value: <NumberInputControl key={cap.tabletsRemaining} initialValue={cap.tabletsRemaining} onChange={(tabletsRemaining) => updateAppliance(device.id, { tabletsRemaining })} />,
           footer: tabletsFooter,
           isIssue: cap.tabletsRemaining !== null && cap.tabletsRemaining < cap.runsPerWeek,
         },
@@ -939,7 +718,7 @@ export const registry: CapabilityUIRegistry = {
       {
         icon: faGauge,
         title: 'Sensitivity',
-        value: <NumericControl deviceId={device.id} selectedValue={cap.sensitivity.value ?? 0} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onClick={(value) => updateMotionSensor(device.id, { sensitivity: value })} />,
+        value: <NumericControl selectedValue={cap.sensitivity.value ?? 0} min={0} max={100} increment={5} formatLabel={(i) => `${i}%`} onChange={(sensitivity) => updateMotionSensor(device.id, { sensitivity })} />,
         ...(cap.pendingSensitivity !== null
           ? { footer: `pending ${cap.pendingSensitivity}% on next sync` }
           : { since: cap.sensitivity.start, lastReported: cap.sensitivity.lastReported }),

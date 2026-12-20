@@ -271,6 +271,7 @@ The registry provides:
 - `getDeviceMetrics(device)` - Returns all metrics sorted by priority
 - `getDeviceIcon(device)` - Returns the device's icon: its own `icon` (the `devices.icon` column) if set, else the `icon` of its highest-priority capability
 - `getDeviceGraphSections(device)` - Returns graph section configurations
+- `getFloorPlanButton(device)` - Returns the floor plan's button for the device, from its highest-priority capability that defines `getFloorPlanButton`
 - `MetricDisplayProvider` - Context for compact/full display variants
 
 Interactive controls use `onIconClick` which receives `{ openModal, closeModal, queryClient }`. The `value` field can be a React component for interactive controls (e.g., brightness dropdown).

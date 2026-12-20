@@ -1,4 +1,4 @@
-import { ComponentType, ReactNode } from 'react';
+import { ReactNode } from 'react';
 import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { QueryClient } from '@tanstack/react-query';
 import type {
@@ -45,6 +45,7 @@ type CapabilityMetricBase = {
   iconColor?: string;
   iconHighlighted?: boolean;
   isIssue?: boolean;
+  isPrimaryControl?: boolean;
   onIconClick?: (ctx: IconClickContext) => void | Promise<void>;
 };
 
@@ -104,6 +105,7 @@ export type CreateCapabilityConfig<E extends CapabilityEvent | null> = {
   iconColor?: EventResolved<WithObservedValue<E>, string | undefined>;
   iconHighlighted?: EventResolved<WithObservedValue<E>, boolean | undefined>;
   isIssue?: EventResolved<WithObservedValue<E>, boolean | undefined>;
+  isPrimaryControl?: boolean;
   onIconClick?: (ctx: IconClickContext) => void | Promise<void>;
   since?: string;
   lastReported?: string;
@@ -172,12 +174,12 @@ export interface CapabilityUIConfig<T extends CapabilityType> {
   priority: number;
   icon: IconDefinition;
   group?: RoomGroup;
-  RoomControl?: ComponentType<{ device: RestDeviceResponse }>;
   getCapabilityMetrics: (
     capability: ExtractCapability<T>,
     device: RestDeviceResponse
   ) => CapabilityMetric[];
   getGraphSections?: (capability: ExtractCapability<T>) => GraphSectionConfig[];
+  getFloorPlanButton?: (capability: ExtractCapability<T>, device: RestDeviceResponse) => ReactNode;
 }
 
 /**
