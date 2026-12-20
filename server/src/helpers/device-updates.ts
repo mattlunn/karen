@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { DeviceApiResponse, DevicesApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../api/types';
+import type { DeviceApiResponse, DevicesApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, ThermostatUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../api/types';
 
 async function put(deviceId: number, endpoint: string, data: object): Promise<DeviceApiResponse> {
   const res = await fetch(`/api/device/${deviceId}/${endpoint}`, {
@@ -20,6 +20,7 @@ export const updateMotionSensor = (deviceId: number, data: MotionSensorUpdateReq
 export const updateAppliance = (deviceId: number, data: ApplianceUpdateRequest) => put(deviceId, 'appliance', data);
 export const updateLock = (deviceId: number, data: LockUpdateRequest) => put(deviceId, 'lock', data);
 export const updateSwitch = (deviceId: number, data: SwitchUpdateRequest) => put(deviceId, 'switch', data);
+export const updateThermostat = (deviceId: number, data: ThermostatUpdateRequest) => put(deviceId, 'thermostat', data);
 export const updateVehicle = (deviceId: number, data: VehicleUpdateRequest) => put(deviceId, 'vehicle', data);
 export const updateTelevision = (deviceId: number, data: TelevisionUpdateRequest) => put(deviceId, 'television', data);
 
