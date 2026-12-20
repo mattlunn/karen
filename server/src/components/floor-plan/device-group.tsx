@@ -6,10 +6,10 @@ import { faBatteryQuarter, faBolt, faLock, faLockOpen } from '@fortawesome/free-
 import classNames from 'classnames';
 import type { DeviceIcon, FloorPlanDeviceGroup, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
-import { getDeviceIcon } from '../capabilities';
+import { getDeviceIcon, getDeviceMetrics, getMetricIconColor } from '../capabilities';
 import { useLockMutation } from '../../hooks/mutations/use-device-mutations';
 import { useToggle } from '../capabilities/room-controls';
-import { AMBER, GRAY_9, GREEN, ORANGE } from './colors';
+import { AMBER, GREEN, ORANGE } from './colors';
 import styles from './floor-plan.module.css';
 
 const ON_COLORS: Record<DeviceIcon, string> = { star: AMBER, tree: GREEN, fire: ORANGE };
@@ -20,19 +20,17 @@ function getOnColor(device: RestDeviceResponse) {
     return ON_COLORS[device.icon];
   }
 
-  return findCapability(device, 'TELEVISION') ? GRAY_9 : AMBER;
+  return getMetricIconColor(getDeviceMetrics(device)[0]);
 }
 
 function DeviceButton({ device }: { device: RestDeviceResponse }) {
-  const navigate = useNavigate();
   const { isOn, brightness, toggle } = useToggle(device);
   const showsBrightness = isOn && device.icon === null && brightness !== null && brightness < 100;
-  const onClick = findCapability(device, 'TELEVISION') ? () => navigate(`/device/${device.id}`) : toggle;
 
   return (
     <UnstyledButton
       className={classNames(styles.item, isOn && styles.itemOn)}
-      onClick={onClick}
+      onClick={toggle}
       aria-label={`${device.name}: ${isOn ? 'on' : 'off'}${showsBrightness ? `, ${brightness}%` : ''}`}
     >
       <FontAwesomeIcon icon={getDeviceIcon(device)} color={isOn ? getOnColor(device) : undefined} />
