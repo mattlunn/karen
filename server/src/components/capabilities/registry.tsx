@@ -53,13 +53,14 @@ import {
   faLock,
   faSun,
 } from '@fortawesome/free-solid-svg-icons';
-import { useQueryClient, QueryClient } from '@tanstack/react-query';
-import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse, LightUpdateRequest, LockUpdateRequest, SwitchUpdateRequest, TelevisionUpdateRequest, MotionSensorUpdateRequest, ApplianceUpdateRequest, VehicleUpdateRequest } from '../../api/types';
+import { useQueryClient } from '@tanstack/react-query';
+import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse } from '../../api/types';
 import ThermostatModal from '../modals/thermostat-modal';
 import ChargeScheduleModal from '../modals/charge-schedule-modal';
 import dayjs from '../../dayjs';
 import { humanDate, formatDuration } from '../../helpers/date';
 import { formatValueOrUnknown as v } from '../../helpers/format';
+import { updateDeviceCache, updateLight, updateMotionSensor, updateAppliance, updateLock, updateSwitch, updateVehicle, updateTelevision } from '../../helpers/device-updates';
 import type {
   MetricDisplayVariant,
   CapabilityUIRegistry,
@@ -67,95 +68,6 @@ import type {
   CapabilityEvent,
   CreateCapabilityConfig,
 } from './types';
-
-// ============================================================================
-// Mutation Functions
-// ============================================================================
-
-async function updateLight(deviceId: number, data: LightUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/light`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update light');
-  return res.json();
-}
-
-async function updateMotionSensor(deviceId: number, data: MotionSensorUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/motion-sensor`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update motion sensor');
-  return res.json();
-}
-
-async function updateAppliance(deviceId: number, data: ApplianceUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/appliance`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update appliance');
-  return res.json();
-}
-
-async function updateLock(deviceId: number, data: LockUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/lock`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update lock');
-  return res.json();
-}
-
-async function updateSwitch(deviceId: number, data: SwitchUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/switch`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update switch');
-  return res.json();
-}
-
-async function updateVehicle(deviceId: number, data: VehicleUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/vehicle`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update vehicle');
-  return res.json();
-}
-
-async function updateTelevision(deviceId: number, data: TelevisionUpdateRequest): Promise<DeviceApiResponse> {
-  const res = await fetch(`/api/device/${deviceId}/television`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to update television');
-  return res.json();
-}
-
-function updateDeviceCache(queryClient: QueryClient, deviceId: number, data: DeviceApiResponse) {
-  queryClient.setQueryData(['device', deviceId], data);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  queryClient.setQueryData(['devices'], (old: any) => {
-    if (!old) return old;
-    return {
-      ...old,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      devices: old.devices.map((device: any) =>
-        device.id === deviceId ? data.device : device
-      ),
-    };
-  });
-}
 
 // ============================================================================
 // Metric Display Context
