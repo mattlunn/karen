@@ -488,6 +488,7 @@ export async function mapDeviceToResponse(device: Device): Promise<RestDeviceRes
     provider: device.provider,
     providerId: device.providerId,
     roomId: device.roomId,
+    icon: device.icon,
     lastSeen,
     capabilities: capabilityData
   };

@@ -55,7 +55,6 @@ export interface FloorPlanConfig {
     direction: 'horizontal' | 'vertical';
     devices: {
       device_id: number;
-      icon?: 'bulb' | 'candles' | 'tree' | 'fire' | 'tv';
       tint?: FloorPlanPoint[];
     }[];
   }[];

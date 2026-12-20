@@ -32,11 +32,12 @@ export function getLightTints(plan: FloorPlan, devicesById: Map<number, RestDevi
   const tints: (LightTint & { brightness: number })[] = [];
 
   for (const group of plan.deviceGroups) {
-    for (const { deviceId, icon, tint } of group.devices) {
-      const light = findCapability(devicesById.get(deviceId), 'LIGHT');
+    for (const { deviceId, tint } of group.devices) {
+      const device = devicesById.get(deviceId);
+      const light = findCapability(device, 'LIGHT');
       const area = tint ?? findRoomAt(plan, group.at)?.floor;
 
-      if (!light?.isOn.value || !area || (icon && icon !== 'bulb')) {
+      if (!light?.isOn.value || !area || device?.icon) {
         continue;
       }
 

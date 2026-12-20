@@ -269,7 +269,7 @@ A section with several `graphs` renders a pill toggle between them, labelled by 
 
 The registry provides:
 - `getDeviceMetrics(device)` - Returns all metrics sorted by priority
-- `getDeviceIcon(device)` - Returns the device's icon: the `icon` of its highest-priority capability
+- `getDeviceIcon(device)` - Returns the device's icon: its own `icon` (the `devices.icon` column) if set, else the `icon` of its highest-priority capability
 - `getDeviceGraphSections(device)` - Returns graph section configurations
 - `MetricDisplayProvider` - Context for compact/full display variants
 

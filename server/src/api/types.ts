@@ -376,6 +376,8 @@ export interface HomeRoom {
   displayWeight: number | null;
 }
 
+export type DeviceIcon = 'candles' | 'tree' | 'fire';
+
 export interface RestDeviceResponse {
   id: number;
   name: string;
@@ -384,6 +386,7 @@ export interface RestDeviceResponse {
   provider: string;
   providerId: string;
   roomId: number | null;
+  icon: DeviceIcon | null;
   lastSeen: string;
   capabilities: CapabilityApiResponse[];
 }
@@ -645,14 +648,11 @@ export interface FloorPlanDoor {
   hinge: 'from' | 'to';
 }
 
-export type FloorPlanDeviceIcon = 'bulb' | 'candles' | 'tree' | 'fire' | 'tv';
-
 export interface FloorPlanDeviceGroup {
   at: FloorPlanPoint;
   direction: 'horizontal' | 'vertical';
   devices: {
     deviceId: number;
-    icon?: FloorPlanDeviceIcon;
     tint?: FloorPlanPoint[];
   }[];
 }

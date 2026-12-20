@@ -43,7 +43,6 @@ router.get<Record<string, never>, FloorPlansApiResponse>('/', (req, res) => {
         direction: group.direction,
         devices: group.devices.map((device) => ({
           deviceId: device.device_id,
-          icon: device.icon,
           tint: device.tint?.map(point),
         })),
       })),

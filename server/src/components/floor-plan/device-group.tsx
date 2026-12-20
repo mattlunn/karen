@@ -2,16 +2,16 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Popover, Text, UnstyledButton } from '@mantine/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faBatteryQuarter, faBolt, faFire, faLightbulb, faLock, faLockOpen, faStar, faTree, faTv } from '@fortawesome/free-solid-svg-icons';
+import { faBatteryQuarter, faBolt, faLock, faLockOpen } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
-import type { FloorPlanDeviceGroup, FloorPlanDeviceIcon, RestDeviceResponse } from '../../api/types';
+import type { DeviceIcon, FloorPlanDeviceGroup, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
+import { getDeviceIcon } from '../capabilities';
 import { useLightMutation, useLockMutation, useSwitchMutation } from '../../hooks/mutations/use-device-mutations';
 import { AMBER, GRAY_9, GREEN, ORANGE } from './colors';
 import styles from './floor-plan.module.css';
 
-const ICONS = { bulb: faLightbulb, candles: faStar, tree: faTree, fire: faFire, tv: faTv };
-const ON_COLORS = { bulb: AMBER, candles: AMBER, tree: GREEN, fire: ORANGE, tv: GRAY_9 };
+const ON_COLORS: Record<DeviceIcon, string> = { candles: AMBER, tree: GREEN, fire: ORANGE };
 const LOW_BATTERY_PERCENTAGE = 25;
 
 interface DeviceGroupProps {
@@ -22,11 +22,7 @@ interface DeviceGroupProps {
 }
 
 export default function DeviceGroup({ group, devicesById, left, top }: DeviceGroupProps) {
-  const devices = group.devices.flatMap(({ deviceId, icon }) => {
-    const device = devicesById.get(deviceId);
-
-    return device ? [{ device, icon }] : [];
-  });
+  const devices = group.devices.flatMap(({ deviceId }) => devicesById.get(deviceId) ?? []);
   const [first] = devices;
   const position = { left, top };
 
@@ -34,17 +30,17 @@ export default function DeviceGroup({ group, devicesById, left, top }: DeviceGro
     return null;
   }
 
-  if (findCapability(first.device, 'LOCK')) {
-    return <LockButton device={first.device} style={position} />;
+  if (findCapability(first, 'LOCK')) {
+    return <LockButton device={first} style={position} />;
   }
 
-  if (findCapability(first.device, 'ELECTRIC_VEHICLE')) {
-    return <VehicleButton device={first.device} style={position} />;
+  if (findCapability(first, 'ELECTRIC_VEHICLE')) {
+    return <VehicleButton device={first} style={position} />;
   }
 
   return (
     <div className={classNames(styles.group, group.direction === 'vertical' && styles.groupVertical)} style={position}>
-      {devices.map(({ device, icon }) => <DeviceButton key={device.id} device={device} icon={icon} />)}
+      {devices.map((device) => <DeviceButton key={device.id} device={device} />)}
     </div>
   );
 }
@@ -66,11 +62,19 @@ export function useToggle(device: RestDeviceResponse) {
   return { isOn, brightness: light?.brightness.value ?? null, toggle };
 }
 
-function DeviceButton({ device, icon = 'bulb' }: { device: RestDeviceResponse; icon?: FloorPlanDeviceIcon }) {
+function getOnColor(device: RestDeviceResponse) {
+  if (device.icon) {
+    return ON_COLORS[device.icon];
+  }
+
+  return findCapability(device, 'TELEVISION') ? GRAY_9 : AMBER;
+}
+
+function DeviceButton({ device }: { device: RestDeviceResponse }) {
   const navigate = useNavigate();
   const { isOn, brightness, toggle } = useToggle(device);
-  const showsBrightness = isOn && icon === 'bulb' && brightness !== null && brightness < 100;
-  const onClick = icon === 'tv' ? () => navigate(`/device/${device.id}`) : toggle;
+  const showsBrightness = isOn && device.icon === null && brightness !== null && brightness < 100;
+  const onClick = findCapability(device, 'TELEVISION') ? () => navigate(`/device/${device.id}`) : toggle;
 
   return (
     <UnstyledButton
@@ -78,7 +82,7 @@ function DeviceButton({ device, icon = 'bulb' }: { device: RestDeviceResponse; i
       onClick={onClick}
       aria-label={`${device.name}: ${isOn ? 'on' : 'off'}${showsBrightness ? `, ${brightness}%` : ''}`}
     >
-      <FontAwesomeIcon icon={ICONS[icon]} color={isOn ? ON_COLORS[icon] : undefined} />
+      <FontAwesomeIcon icon={getDeviceIcon(device)} color={isOn ? getOnColor(device) : undefined} />
       {showsBrightness && <span className={styles.itemValue}>{brightness}%</span>}
     </UnstyledButton>
   );

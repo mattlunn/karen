@@ -1,6 +1,6 @@
 import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { faQuestion } from '@fortawesome/free-solid-svg-icons';
-import type { RestDeviceResponse } from '../../api/types';
+import { faFire, faQuestion, faStar, faTree } from '@fortawesome/free-solid-svg-icons';
+import type { DeviceIcon, RestDeviceResponse } from '../../api/types';
 import type { CapabilityType, CapabilityUIConfig, CapabilityMetric, GraphConfig, GraphSectionConfig } from './types';
 import { registry } from './registry';
 
@@ -52,7 +52,13 @@ export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[]
   return result;
 }
 
+const DEVICE_ICONS: Record<DeviceIcon, IconDefinition> = { candles: faStar, tree: faTree, fire: faFire };
+
 export function getDeviceIcon(device: RestDeviceResponse): IconDefinition {
+  if (device.icon) {
+    return DEVICE_ICONS[device.icon];
+  }
+
   const configs = device.capabilities.flatMap((capability) => capability.type ? [registry[capability.type as CapabilityType]] : []);
 
   return configs.sort((a, b) => a.priority - b.priority)[0]?.icon ?? faQuestion;

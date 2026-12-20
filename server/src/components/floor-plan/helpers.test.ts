@@ -1,11 +1,11 @@
-import type { FloorPlan, FloorPlanDoor, RestDeviceResponse } from '../../api/types';
+import type { DeviceIcon, FloorPlan, FloorPlanDoor, RestDeviceResponse } from '../../api/types';
 import { chooseClimateDetail, findRoomAt, getDoorShape, getHeaderSpan, getLightTints, isInside } from './helpers';
 
 function state<T>(value: T) {
   return { start: '', end: null, lastReported: '', value };
 }
 
-function light(id: number, isOn: boolean, brightness: number | null = null): RestDeviceResponse {
+function light(id: number, isOn: boolean, brightness: number | null = null, icon: DeviceIcon | null = null): RestDeviceResponse {
   return {
     id,
     name: `Light ${id}`,
@@ -14,6 +14,7 @@ function light(id: number, isOn: boolean, brightness: number | null = null): Res
     provider: '',
     providerId: '',
     roomId: null,
+    icon,
     lastSeen: '',
     capabilities: [{ type: 'LIGHT', isOn: state(isOn), brightness: state(brightness) }],
   } as unknown as RestDeviceResponse;
@@ -28,7 +29,7 @@ const plan = {
   ],
   deviceGroups: [
     { at: [50, 50], direction: 'horizontal', devices: [{ deviceId: 1 }] },
-    { at: [150, 50], direction: 'horizontal', devices: [{ deviceId: 2 }, { deviceId: 3, icon: 'candles' }] },
+    { at: [150, 50], direction: 'horizontal', devices: [{ deviceId: 2 }, { deviceId: 3 }] },
     { at: [150, 80], direction: 'horizontal', devices: [{ deviceId: 4, tint: square(100, 50, 50) }] },
   ],
 } as unknown as FloorPlan;
@@ -52,7 +53,7 @@ describe('findRoomAt', () => {
 
 describe('getLightTints', () => {
   it('tints the room of each light that is on, dimmest first', () => {
-    const devices = new Map([light(1, true, 40), light(2, true, 90), light(3, true), light(4, false)].map((d) => [d.id, d]));
+    const devices = new Map([light(1, true, 40), light(2, true, 90), light(3, true, null, 'candles'), light(4, false)].map((d) => [d.id, d]));
 
     expect(getLightTints(plan, devices)).toEqual([
       { area: square(0, 0, 100), isBright: false },
