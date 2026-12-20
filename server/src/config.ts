@@ -27,8 +27,8 @@ export interface FloorPlanConfig {
   name: string;
   view_box: [number, number, number, number];
   walls: {
-    outer: FloorPlanPoint[];
-    inner: FloorPlanPoint[];
+    exterior_outside: FloorPlanPoint[];
+    exterior_inside: FloorPlanPoint[];
     interior: FloorPlanLine[];
   };
   windows: FloorPlanLine[];

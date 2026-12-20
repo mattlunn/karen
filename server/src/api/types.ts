@@ -653,8 +653,8 @@ export interface FloorPlan {
   name: string;
   viewBox: [number, number, number, number];
   walls: {
-    outer: FloorPlanPoint[];
-    inner: FloorPlanPoint[];
+    exteriorOutside: FloorPlanPoint[];
+    exteriorInside: FloorPlanPoint[];
     interior: FloorPlanLine[];
   };
   windows: FloorPlanLine[];

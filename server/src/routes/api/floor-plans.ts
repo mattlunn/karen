@@ -15,8 +15,8 @@ router.get<Record<string, never>, FloorPlansApiResponse>('/', (req, res) => {
       name: plan.name,
       viewBox: [x, y, width, height],
       walls: {
-        outer: plan.walls.outer.map(point),
-        inner: plan.walls.inner.map(point),
+        exteriorOutside: plan.walls.exterior_outside.map(point),
+        exteriorInside: plan.walls.exterior_inside.map(point),
         interior: plan.walls.interior.map(line),
       },
       windows: plan.windows.map(line),

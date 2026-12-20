@@ -38,8 +38,8 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
 
       {fixtures(['carBody', 'carRoof', 'carGlass'])}
 
-      <polygon points={points(plan.walls.outer)} fill={WALL} />
-      <polygon points={points(plan.walls.inner)} fill="#fff" />
+      <polygon points={points(plan.walls.exteriorOutside)} fill={WALL} />
+      <polygon points={points(plan.walls.exteriorInside)} fill="#fff" />
       {plan.rooms.map((room) => (
         <React.Fragment key={room.name}>
           <polygon points={points(room.floor)} fill={SURFACE_FILL[room.surface]} />
