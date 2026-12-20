@@ -1,9 +1,8 @@
 import express from 'express';
-import { Device, Room } from '../../models';
+import { Device } from '../../models';
 import {
   RestDeviceResponse,
   BrokenDeviceResponse,
-  HomeRoom,
   DevicesApiResponse
 } from '../../api/types';
 import { mapDeviceToResponse } from './device-helpers';
@@ -12,21 +11,9 @@ import logger from '../../logger';
 const router = express.Router();
 
 router.get<Record<string, never>, DevicesApiResponse>('/', async (req, res) => {
-  const [allDevices, allRooms] = await Promise.all([
-    Device.findAll(),
-    Room.findAll()
-  ]);
-
+  const allDevices = await Device.findAll();
   const devices: RestDeviceResponse[] = [];
   const brokenDevices: BrokenDeviceResponse[] = [];
-  const rooms: HomeRoom[] = allRooms
-    .sort((a, b) => (a.displayWeight ?? 0) - (b.displayWeight ?? 0))
-    .map(room => ({
-      id: room.id as number,
-      name: room.name,
-      displayIconName: room.displayIconName,
-      displayWeight: room.displayWeight
-    }));
 
   await Promise.all(
     allDevices.map((device) => {
@@ -46,7 +33,6 @@ router.get<Record<string, never>, DevicesApiResponse>('/', async (req, res) => {
   );
 
   res.json({
-    rooms,
     devices,
     brokenDevices
   });

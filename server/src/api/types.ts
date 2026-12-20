@@ -369,13 +369,6 @@ export interface DHWStatus {
 }
 
 // /api/devices endpoint
-export interface HomeRoom {
-  id: number;
-  name: string;
-  displayIconName: string | null;
-  displayWeight: number | null;
-}
-
 export type DeviceIcon = 'candles' | 'tree' | 'fire';
 
 export interface RestDeviceResponse {
@@ -399,7 +392,6 @@ export interface BrokenDeviceResponse {
 }
 
 export interface DevicesApiResponse {
-  rooms: HomeRoom[];
   devices: RestDeviceResponse[];
   brokenDevices: BrokenDeviceResponse[];
 }
