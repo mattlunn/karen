@@ -763,8 +763,7 @@ export const registry: CapabilityUIRegistry = {
         icon: (e) => e.value === false ? faDoorOpen : faDoorClosed,
         title: 'Lock',
         value: (e) => e.value ? 'Locked' : 'Unlocked',
-        iconColor: '#04A7F4',
-        iconHighlighted: (e) => !e.value,
+        isIssue: (e) => !e.value,
         onIconClick: async ({ queryClient }) => {
           const data = await updateLock(device.id, { isLocked: !cap.isLocked.value });
           updateDeviceCache(queryClient, device.id, data);

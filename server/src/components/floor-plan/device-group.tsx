@@ -2,18 +2,17 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Popover, Text, UnstyledButton } from '@mantine/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faBatteryQuarter, faBolt, faLock, faLockOpen } from '@fortawesome/free-solid-svg-icons';
+import { faBolt, faLock, faLockOpen } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
 import type { DeviceIcon, FloorPlanDeviceGroup, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
-import { getDeviceIcon, getDeviceMetrics, getMetricIconColor } from '../capabilities';
+import { getCapabilityConfig, getDeviceIcon, getDeviceMetrics, getMetricIconColor } from '../capabilities';
 import { useLockMutation } from '../../hooks/mutations/use-device-mutations';
 import { useToggle } from '../capabilities/room-controls';
 import { AMBER, GREEN, ORANGE } from './colors';
 import styles from './floor-plan.module.css';
 
 const ON_COLORS: Record<DeviceIcon, string> = { star: AMBER, tree: GREEN, fire: ORANGE };
-const LOW_BATTERY_PERCENTAGE = 25;
 
 function getOnColor(device: RestDeviceResponse) {
   if (device.icon) {
@@ -42,9 +41,11 @@ function DeviceButton({ device }: { device: RestDeviceResponse }) {
 function LockButton({ device }: { device: RestDeviceResponse }) {
   const { mutate } = useLockMutation(device.id);
   const [isConfirming, setIsConfirming] = useState(false);
-  const isLocked = findCapability(device, 'LOCK')?.isLocked.value === true;
-  const battery = findCapability(device, 'BATTERY_LEVEL_INDICATOR')?.batteryPercentage.value ?? null;
-  const isBatteryLow = battery !== null && battery <= LOW_BATTERY_PERCENTAGE;
+  const lock = findCapability(device, 'LOCK');
+  const battery = findCapability(device, 'BATTERY_LEVEL_INDICATOR');
+  const lockMetric = lock && getCapabilityConfig('LOCK').getCapabilityMetrics(lock, device)[0];
+  const lowBatteryMetric = battery && getCapabilityConfig('BATTERY_LEVEL_INDICATOR').getCapabilityMetrics(battery, device).find((metric) => metric.isIssue);
+  const isLocked = lock?.isLocked.value === true;
 
   const setLocked = (locked: boolean) => {
     setIsConfirming(false);
@@ -55,13 +56,14 @@ function LockButton({ device }: { device: RestDeviceResponse }) {
     <Popover opened={isConfirming} onChange={setIsConfirming} position="bottom" withArrow shadow="md">
       <Popover.Target>
         <UnstyledButton
-          className={classNames(styles.pill, isLocked ? styles.locked : styles.unlocked)}
+          className={styles.pill}
+          style={{ color: getMetricIconColor(lockMetric) }}
           onClick={() => isLocked ? setIsConfirming(true) : setLocked(true)}
-          aria-label={`${device.name}: ${isLocked ? 'locked' : 'unlocked'}${isBatteryLow ? `, battery ${battery}%` : ''}`}
+          aria-label={`${device.name}: ${isLocked ? 'locked' : 'unlocked'}${lowBatteryMetric ? `, battery ${battery?.batteryPercentage.value}%` : ''}`}
         >
           <FontAwesomeIcon icon={isLocked ? faLock : faLockOpen} />
-          {!isLocked && <span>Unlocked</span>}
-          {isBatteryLow && <span className={styles.lowBattery}><FontAwesomeIcon icon={faBatteryQuarter} /> {battery}%</span>}
+          {!isLocked && <strong>Unlocked</strong>}
+          {lowBatteryMetric && <strong style={{ color: getMetricIconColor(lowBatteryMetric) }}><FontAwesomeIcon icon={lowBatteryMetric.icon} /> {lowBatteryMetric.value}</strong>}
         </UnstyledButton>
       </Popover.Target>
       <Popover.Dropdown>

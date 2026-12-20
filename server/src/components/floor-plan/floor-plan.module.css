@@ -112,20 +112,6 @@
   white-space: nowrap;
 }
 
-.locked {
-  color: var(--mantine-color-green-7);
-}
-
-.unlocked {
-  color: var(--mantine-color-yellow-7);
-  font-weight: 700;
-}
-
-.lowBattery {
-  color: var(--mantine-color-orange-6);
-  font-weight: 700;
-}
-
 .vehicle {
   flex-direction: column;
   align-items: stretch;
