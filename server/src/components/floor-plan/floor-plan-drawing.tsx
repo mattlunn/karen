@@ -1,7 +1,8 @@
 import React from 'react';
-import type { FloorPlan, FloorPlanLine, FloorPlanPoint, RestDeviceResponse } from '../../api/types';
+import type { FloorPlan, FloorPlanLine, FloorPlanPoint, FloorPlanRoom, RestDeviceResponse } from '../../api/types';
 import { findCapability } from '../../helpers/device';
 import { getDoorShape, getLightTints, WALL_THICKNESS } from './helpers';
+import styles from './floor-plan.module.css';
 import { AMBER, GRAY_0, GRAY_1, GRAY_3, GRAY_6, LIGHT_TINT_BRIGHT, LIGHT_TINT_DIM, RED, RED_TINT, STRIP_BLUE, WALL } from './colors';
 
 const SURFACE_FILL = { floor: '#fff', tile: GRAY_0, garage: GRAY_1 };
@@ -19,9 +20,10 @@ const lineProps = ([x1, y1, x2, y2]: FloorPlanLine) => ({ x1, y1, x2, y2 });
 interface FloorPlanDrawingProps {
   plan: FloorPlan;
   devicesById: Map<number, RestDeviceResponse>;
+  onRoomClick: (room: FloorPlanRoom) => void;
 }
 
-export default function FloorPlanDrawing({ plan, devicesById }: FloorPlanDrawingProps) {
+export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: FloorPlanDrawingProps) {
   const isOn = (deviceId: number) => findCapability(devicesById.get(deviceId), 'LIGHT')?.isOn.value === true;
   const isOpen = (deviceId: number) => findCapability(devicesById.get(deviceId), 'CONTACT_SENSOR')?.isOpen.value === true;
   const fixtures = (kinds: string[]) => plan.fixtures.filter((fixture) => kinds.includes(fixture.kind)).map((fixture, i) => (
@@ -92,6 +94,10 @@ export default function FloorPlanDrawing({ plan, devicesById }: FloorPlanDrawing
           </g>
         );
       })}
+
+      {plan.rooms.filter((room) => room.roomId !== null).map((room) => (
+        <polygon key={room.name} points={points(room.floor)} className={styles.roomTarget} onClick={() => onRoomClick(room)} />
+      ))}
     </svg>
   );
 }

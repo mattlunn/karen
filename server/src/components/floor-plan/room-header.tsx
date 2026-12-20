@@ -1,4 +1,5 @@
 import React from 'react';
+import { UnstyledButton } from '@mantine/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faDroplet, faFire } from '@fortawesome/free-solid-svg-icons';
 import type { FloorPlanRoom } from '../../api/types';
@@ -31,9 +32,10 @@ interface RoomHeaderProps {
   scale: number;
   left: number;
   top: number;
+  onClick?: () => void;
 }
 
-export default function RoomHeader({ room, climate, scale, left, top }: RoomHeaderProps) {
+export default function RoomHeader({ room, climate, scale, left, top, onClick }: RoomHeaderProps) {
   const temperature = climate && `${climate.temperature.toFixed(1)}°`;
   const target = climate && (climate.target === null ? 'off' : `→ ${climate.target}°`);
   const humidity = climate?.humidity !== null && climate?.humidity !== undefined ? `${Math.round(climate.humidity)}%` : null;
@@ -46,18 +48,18 @@ export default function RoomHeader({ room, climate, scale, left, top }: RoomHead
     : null;
 
   return (
-    <div className={styles.roomHeader} style={{ left: left + INSET, top: top + INSET }}>
-      <div className={styles.roomName}>{room.name}</div>
+    <UnstyledButton className={styles.roomHeader} style={{ left: left + INSET, top: top + INSET }} onClick={onClick} disabled={!onClick}>
+      <span className={styles.roomName}>{room.name}</span>
       {climate && (
-        <div className={styles.climate}>
+        <span className={styles.climate}>
           {climate.isHeating && <FontAwesomeIcon icon={faFire} className={styles.flame} />}
           <strong>{temperature}</strong>
           {detail !== 'temperatureOnly' && <span>{target}</span>}
           {detail === 'all' && humidity && (
             <span><FontAwesomeIcon icon={faDroplet} className={styles.drop} /> {humidity}</span>
           )}
-        </div>
+        </span>
       )}
-    </div>
+    </UnstyledButton>
   );
 }
