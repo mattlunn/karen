@@ -14,23 +14,15 @@ const router = express.Router();
 function getUnplacedCapabilityInstances(devices: Device[], providerDevices: ProviderDevice[]): UnplacedCapabilityInstanceApiResponse[] {
   const placedCapabilityInstanceIds = new Set(devices.flatMap((device) => (device.capabilityInstances ?? []).map(({ id }) => id)));
 
-  return providerDevices.filter(({ provider }) => ProviderDevice.isProviderRegistered(provider)).flatMap((providerDevice) => {
-    try {
-      return (providerDevice.capabilityInstances ?? [])
-        .filter(({ id, type, providerInstanceId }) => !placedCapabilityInstanceIds.has(id) && providerDevice.declaresCapabilityInstance(type, providerInstanceId))
-        .map(({ id, type, providerInstanceId }) => ({
-          capabilityInstanceId: id,
-          type,
-          providerInstanceId,
-          providerInstanceName: providerDevice.getCapabilityInstance(type, providerInstanceId).providerInstanceName,
-          providerDevice: mapProviderDeviceToResponse(providerDevice)
-        }));
-    } catch (e) {
-      logger.error(e, `Failed to list the capabilities of ${providerDevice.provider} ${providerDevice.providerId}`);
-
-      return [];
-    }
-  });
+  return providerDevices.flatMap((providerDevice) => providerDevice.capabilityInstances!
+    .filter(({ id }) => !placedCapabilityInstanceIds.has(id))
+    .map(({ id, type, providerInstanceId }) => ({
+      capabilityInstanceId: id,
+      type,
+      providerInstanceId,
+      providerInstanceName: providerDevice.getCapabilityInstance(type, providerInstanceId).providerInstanceName,
+      providerDevice: mapProviderDeviceToResponse(providerDevice)
+    })));
 }
 
 router.get<Record<string, never>, DevicesApiResponse>('/', async (req, res) => {

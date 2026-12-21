@@ -71,10 +71,6 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     return this.getProvider().getProviderInstances?.(this, type) ?? [{ providerInstanceId: null, providerInstanceName: null }];
   }
 
-  declaresCapabilityInstance(type: CapabilityType, providerInstanceId: string | null): boolean {
-    return this.hasCapabilityType(type) && this.getProviderInstances(type).some((instance) => instance.providerInstanceId === providerInstanceId);
-  }
-
   getCapabilityInstance<T extends CapabilityType>(type: T, providerInstanceId: string | null = null): CapabilityInstanceOfType<T> {
     const record = this.capabilityInstances?.find((instance) => instance.type === type && instance.providerInstanceId === providerInstanceId) ?? null;
 
@@ -86,10 +82,12 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
   }
 
   async findOrCreateCapabilityInstanceRecord(type: CapabilityType, providerInstanceId: string | null): Promise<CapabilityInstance> {
-    const [record, created] = await CapabilityInstance.findOrCreate({ where: { providerDeviceId: this.id, type, providerInstanceId } });
+    const [record, created] = await CapabilityInstance.findOrCreate({ where: { providerDeviceId: this.id, type, providerInstanceId }, paranoid: false });
 
     if (created) {
       await this.#place(record);
+    } else if (record.deletedAt !== null) {
+      await record.restore();
     }
 
     return record;
@@ -139,10 +137,19 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     }
   }
 
-  async createDeclaredCapabilities(): Promise<void> {
-    for (const type of this.getCapabilityTypes()) {
-      for (const { providerInstanceId } of this.getProviderInstances(type)) {
-        await this.findOrCreateCapabilityInstanceRecord(type, providerInstanceId);
+  async syncCapabilityInstances(): Promise<void> {
+    const declared = this.getCapabilityTypes().flatMap((type) => this.getProviderInstances(type).map(({ providerInstanceId }) => ({ type, providerInstanceId })));
+
+    // A new instance is placed wherever this provider device's existing ones are shown, so add before removing.
+    for (const { type, providerInstanceId } of declared) {
+      await this.findOrCreateCapabilityInstanceRecord(type, providerInstanceId);
+    }
+
+    const records = await CapabilityInstance.findAll({ where: { providerDeviceId: this.id } });
+
+    for (const record of records) {
+      if (!declared.some(({ type, providerInstanceId }) => type === record.type && providerInstanceId === record.providerInstanceId)) {
+        await record.destroy();
       }
     }
   }
@@ -174,7 +181,7 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
   static async findByCapabilityType(type: CapabilityType): Promise<ProviderDevice[]> {
     const providerDevices = await this.findAll({ include: [{ model: CapabilityInstance, as: 'capabilityInstances' }] });
 
-    return providerDevices.filter((providerDevice) => this.isProviderRegistered(providerDevice.provider) && providerDevice.hasCapabilityType(type));
+    return providerDevices.filter((providerDevice) => providerDevice.capabilityInstances!.some((instance) => instance.type === type));
   }
 
   static _providers = new Map<string, ProviderHandler>();
@@ -202,15 +209,11 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
 
     for (const providerDevice of await this.findByProvider(name)) {
       try {
-        await providerDevice.createDeclaredCapabilities();
+        await providerDevice.syncCapabilityInstances();
       } catch (e) {
-        logger.error(e, `Unable to create capabilities for ${name} device ${providerDevice.providerId}`);
+        logger.error(e, `Unable to sync capability instances for ${name} device ${providerDevice.providerId}`);
       }
     }
-  }
-
-  static isProviderRegistered(provider: string): boolean {
-    return this._providers.has(provider);
   }
 
   static getProvider(provider: string): ProviderHandler {

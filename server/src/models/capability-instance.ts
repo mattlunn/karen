@@ -9,6 +9,7 @@ export class CapabilityInstance extends Model<InferAttributes<CapabilityInstance
   declare providerInstanceId: string | null;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
+  declare deletedAt: CreationOptional<Date | null>;
 
   declare providerDevice?: NonAttribute<ProviderDevice | null>;
 }
@@ -52,9 +53,16 @@ export default function (sequelize: Sequelize) {
     updatedAt: {
       type: DataTypes.DATE(3),
       allowNull: false
+    },
+
+    deletedAt: {
+      type: DataTypes.DATE(3),
+      allowNull: true,
+      defaultValue: null
     }
   }, {
     sequelize,
+    paranoid: true,
     modelName: 'capabilityInstance',
     tableName: 'capability_instances'
   });

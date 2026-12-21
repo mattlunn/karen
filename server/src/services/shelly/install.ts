@@ -86,7 +86,7 @@ export async function installCapabilityType(device: ProviderDevice, capabilityTy
   device.meta.capabilityType = capabilityType;
 
   await device.save();
-  await device.createDeclaredCapabilities();
+  await device.syncCapabilityInstances();
 
   return device;
 }
@@ -124,7 +124,7 @@ export async function installEnergyMeterChannels(ip: string): Promise<ProviderDe
   device.meta.channels = channels;
 
   await device.save();
-  await device.createDeclaredCapabilities();
+  await device.syncCapabilityInstances();
 
   return device;
 }
@@ -157,7 +157,7 @@ export async function installPresenceZones(ip: string): Promise<ProviderDevice> 
   device.meta.zones = zones;
 
   await device.save();
-  await device.createDeclaredCapabilities();
+  await device.syncCapabilityInstances();
 
   return device;
 }

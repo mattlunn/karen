@@ -15,34 +15,25 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
 
   declare capabilityInstances?: NonAttribute<CapabilityInstance[]>;
 
-  // Placed capabilities whose provider device still exists and still declares them.
-  #getLiveCapabilityInstances(): CapabilityInstance[] {
-    if (this.capabilityInstances === undefined) {
-      throw new Error(`Capability instances of device ${this.id} were not loaded`);
-    }
-
-    return this.capabilityInstances.filter(({ providerDevice, type, providerInstanceId }) => (
-      providerDevice
-      && ProviderDevice.isProviderRegistered(providerDevice.provider)
-      && providerDevice.declaresCapabilityInstance(type, providerInstanceId)
-    ));
-  }
-
   hasCapabilityType(...types: CapabilityType[]): boolean {
-    return this.#getLiveCapabilityInstances().some(({ type }) => types.includes(type));
+    return this.getCapabilityInstances().some(({ type }) => types.includes(type));
   }
 
   getCapabilityInstances(): AnyCapabilityInstance[];
   getCapabilityInstances<T extends CapabilityType>(type: T): CapabilityInstanceOfType<T>[];
   getCapabilityInstances(type?: CapabilityType): AnyCapabilityInstance[] {
-    return this.#getLiveCapabilityInstances()
+    if (this.capabilityInstances === undefined) {
+      throw new Error(`Capability instances of device ${this.id} were not loaded`);
+    }
+
+    return this.capabilityInstances
       .filter((record) => type === undefined || record.type === type)
       .sort((a, b) => a.id - b.id)
       .map((record) => createCapabilityInstance(record.type, record.providerDevice!, record.providerInstanceId, record));
   }
 
   getProviderDevices(): ProviderDevice[] {
-    return [...new Map(this.#getLiveCapabilityInstances().map(({ providerDevice }) => [providerDevice!.id, providerDevice!])).values()];
+    return [...new Map(this.getCapabilityInstances().map(({ providerDevice }) => [providerDevice.id, providerDevice])).values()];
   }
 
   getCapabilityInstance<T extends CapabilityType>(type: T, providerInstanceName?: string): CapabilityInstanceOfType<T> {

@@ -28,7 +28,8 @@ module.exports = {
       type: { type: Sequelize.STRING(64), allowNull: false },
       providerInstanceId: { type: Sequelize.STRING(64), allowNull: true },
       createdAt: { type: Sequelize.DATE(3), allowNull: false },
-      updatedAt: { type: Sequelize.DATE(3), allowNull: false }
+      updatedAt: { type: Sequelize.DATE(3), allowNull: false },
+      deletedAt: { type: Sequelize.DATE(3), allowNull: true }
     });
 
     // A unique key treats NULLs as distinct, so a NULL providerInstanceId is compared as ''.
