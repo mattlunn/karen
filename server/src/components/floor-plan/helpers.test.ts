@@ -36,11 +36,11 @@ const plan = {
 } as unknown as FloorPlan;
 
 describe('getLightTints', () => {
-  it('tints the room of each light that is on, or its own tint, dimmest first', () => {
+  it('tints the room of each light that is on, or its own tint', () => {
     expect(getLightTints(plan, devices(light(1, true, 90, null, 1), light(2, true, 40, null, 2), light(4, true, 20, null, 2)))).toEqual([
-      { area: square(150, 50, 20), isBright: false },
-      { area: square(100, 0, 100), isBright: false },
       { area: square(0, 0, 100), isBright: true },
+      { area: square(100, 0, 100), isBright: false },
+      { area: square(150, 50, 20), isBright: false },
     ]);
   });
 
