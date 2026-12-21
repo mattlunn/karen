@@ -29,7 +29,7 @@ export default function ({ audience }: z.infer<typeof parameters>) {
     await Log.notify({
       severity: 'notice',
       audience,
-      devices: [await event.getCapabilityInstance().getDevice()],
+      capabilityInstances: [event.getCapabilityInstance()],
       message: `The power is back. The UPS was on battery for ${formatDuration(secondsOnBattery)}.`
     });
   }));
@@ -38,7 +38,7 @@ export default function ({ audience }: z.infer<typeof parameters>) {
     await Log.notify({
       severity: 'warning',
       audience,
-      devices: [await event.getCapabilityInstance().getDevice()],
+      capabilityInstances: [event.getCapabilityInstance()],
       message: 'The UPS says its battery needs replacing.'
     });
   }));

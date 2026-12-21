@@ -9,13 +9,17 @@ import { LogAudience, LogSeverity } from '../api/types';
 type NotifyOptions = {
   severity: LogSeverity;
   message: string;
-  devices?: Device[];
-  // Attaches the log to every device showing each one.
-  capabilityInstances?: BaseCapabilityInstance[];
   audience?: Exclude<LogAudience, 'user'> | { user: string };
   image?: Buffer;
   sound?: string;
-};
+} & ({
+  devices?: Device[];
+  capabilityInstances?: never;
+} | {
+  // Attaches the log to every device showing each one.
+  capabilityInstances: BaseCapabilityInstance[];
+  devices?: never;
+});
 
 export class Log extends Model<InferAttributes<Log>, InferCreationAttributes<Log>> {
   declare id: CreationOptional<number>;

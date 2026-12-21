@@ -18,6 +18,7 @@ const ups = {
   name: 'UPS',
   getCapabilityInstance: () => ({ getRuntimeRemainingMinutesEvent: async () => mockRuntimeEvent })
 };
+const upsInstance = { type: 'UNINTERRUPTIBLE_POWER_SUPPLY' };
 
 describe('ups', () => {
   beforeEach(() => {
@@ -50,20 +51,22 @@ describe('ups', () => {
     await mockHandlers.onMains({
       start: new Date(2026, 11, 13, 17, 5),
       end: new Date(2026, 11, 13, 17, 17),
-      getCapabilityInstance: () => ({ getDevice: async () => ups })
+      getCapabilityInstance: () => upsInstance
     });
 
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
       severity: 'notice',
+      capabilityInstances: [upsInstance],
       message: 'The power is back. The UPS was on battery for 12 minutes.'
     }));
   });
 
   it('notifies when the battery needs replacing', async () => {
-    await mockHandlers.replaceBattery({ start: new Date(), getCapabilityInstance: () => ({ getDevice: async () => ups }) });
+    await mockHandlers.replaceBattery({ start: new Date(), getCapabilityInstance: () => upsInstance });
 
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
       severity: 'warning',
+      capabilityInstances: [upsInstance],
       message: 'The UPS says its battery needs replacing.'
     }));
   });

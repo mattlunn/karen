@@ -20,8 +20,8 @@ jest.mock('../models/capabilities', () => ({
   }
 }));
 
-const heatPump = { name: 'Heat Pump' };
-const reportFault = (value: string | null) => mockHandler({ value, getCapabilityInstance: () => ({ getDevice: async () => heatPump }) });
+const heatPump = { type: 'HEAT_PUMP' };
+const reportFault = (value: string | null) => mockHandler({ value, getCapabilityInstance: () => heatPump });
 
 describe('heat-pump-fault', () => {
   beforeEach(() => {
@@ -36,7 +36,7 @@ describe('heat-pump-fault', () => {
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
       severity: 'warning',
       audience: 'all',
-      devices: [heatPump],
+      capabilityInstances: [heatPump],
       message: 'The heat pump has reported fault F.824.'
     }));
   });
