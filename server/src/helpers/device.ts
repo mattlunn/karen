@@ -1,21 +1,21 @@
-import type { CapabilityInstanceApiResponse, RestDeviceResponse } from '../api/types';
+import type { CapabilityInstanceApiResponse, CapabilityInstanceResponse, RestDeviceResponse } from '../api/types';
 
-export function forDeviceCapability<T extends CapabilityInstanceApiResponse['type'], R>(
+export function forDeviceCapabilityInstance<T extends CapabilityInstanceApiResponse['type'], R>(
   devices: RestDeviceResponse[],
   type: T,
-  mapper: (device: RestDeviceResponse, capability: Extract<CapabilityInstanceApiResponse, { type: T }>) => R
+  mapper: (device: RestDeviceResponse, capability: CapabilityInstanceResponse<T>) => R
 ): R[] {
   return devices.flatMap(device => {
-    const cap = device.capabilityInstances.find((c): c is Extract<CapabilityInstanceApiResponse, { type: T }> => c.type === type);
+    const cap = device.capabilityInstances.find((c): c is CapabilityInstanceResponse<T> => c.type === type);
     return cap ? [mapper(device, cap)] : [];
   });
 }
 
-export function findCapability<T extends CapabilityInstanceApiResponse['type']>(
+export function findCapabilityInstance<T extends CapabilityInstanceApiResponse['type']>(
   device: RestDeviceResponse | undefined,
   type: T
-): Extract<CapabilityInstanceApiResponse, { type: T }> | undefined {
-  return device?.capabilityInstances.find((c): c is Extract<CapabilityInstanceApiResponse, { type: T }> => c.type === type);
+): CapabilityInstanceResponse<T> | undefined {
+  return device?.capabilityInstances.find((c): c is CapabilityInstanceResponse<T> => c.type === type);
 }
 
 export function getCapabilityInstanceQualifier(device: RestDeviceResponse | undefined, capabilityInstanceId: number): string | null {

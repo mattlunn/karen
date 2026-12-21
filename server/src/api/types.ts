@@ -163,6 +163,8 @@ export type CapabilityInstanceMeta = {
 // Intersecting distributes over the union, so narrowing on `type` still works.
 export type CapabilityInstanceApiResponse = CapabilityInstanceApiResponseBase & CapabilityInstanceMeta;
 
+export type CapabilityInstanceResponse<T extends CapabilityInstanceApiResponse['type']> = Extract<CapabilityInstanceApiResponse, { type: T }>;
+
 // Current-state envelopes (live device data). `value` is null until the
 // integration reports an observation; envelope timestamps are still present
 // (anchored to device.createdAt when no observation exists).

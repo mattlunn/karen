@@ -6,7 +6,6 @@ export type {
   GraphConfig,
   GraphSectionConfig,
   CapabilityType,
-  ExtractCapability,
   CapabilityUIConfig,
   CapabilityUIRegistry,
   RoomGroup,

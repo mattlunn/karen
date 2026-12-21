@@ -1,13 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { YearView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
-import type { CapabilityInstanceApiResponse } from '../api/types';
+import type { CapabilityInstanceResponse } from '../api/types';
 import dayjs from '../dayjs';
 
-type BinCollectionInstance = Extract<CapabilityInstanceApiResponse, { type: 'BIN_COLLECTION' }>;
-
 interface BinScheduleCalendarProps {
-  bins: Array<{ name: string; capability: BinCollectionInstance }>;
+  bins: Array<{ name: string; capability: CapabilityInstanceResponse<'BIN_COLLECTION'> }>;
 }
 
 export default function BinScheduleCalendar({ bins }: BinScheduleCalendarProps) {

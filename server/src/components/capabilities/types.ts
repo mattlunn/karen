@@ -3,6 +3,7 @@ import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { QueryClient } from '@tanstack/react-query';
 import type {
   CapabilityInstanceApiResponse,
+  CapabilityInstanceResponse,
   RestDeviceResponse,
   NumericStateApiResponse,
   BooleanStateApiResponse,
@@ -159,12 +160,6 @@ export type GraphSectionConfig = GraphSectionChrome & (
  */
 export type CapabilityType = CapabilityInstanceApiResponse['type'];
 
-/**
- * Extract a specific capability type from the CapabilityInstanceApiResponse union.
- */
-export type ExtractCapability<T extends CapabilityType> =
-  CapabilityInstanceApiResponse & { type: T };
-
 export type RoomGroup = 'Doors' | 'Heating' | 'Lights' | 'Switches' | 'Media' | 'Sensors' | 'Appliances' | 'Other';
 
 /**
@@ -175,11 +170,11 @@ export interface CapabilityUIConfig<T extends CapabilityType> {
   icon: IconDefinition;
   group?: RoomGroup;
   getCapabilityMetrics: (
-    capability: ExtractCapability<T>,
+    capability: CapabilityInstanceResponse<T>,
     device: RestDeviceResponse
   ) => CapabilityMetric[];
-  getGraphSections?: (capability: ExtractCapability<T>) => GraphSectionConfig[];
-  getFloorPlanButton?: (capability: ExtractCapability<T>, device: RestDeviceResponse) => ReactNode;
+  getGraphSections?: (capability: CapabilityInstanceResponse<T>) => GraphSectionConfig[];
+  getFloorPlanButton?: (capability: CapabilityInstanceResponse<T>, device: RestDeviceResponse) => ReactNode;
 }
 
 /**

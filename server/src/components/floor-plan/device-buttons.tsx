@@ -4,10 +4,9 @@ import { UnstyledButton } from '@mantine/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBolt } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
-import type { DeviceApiResponse, DeviceIcon, RestDeviceResponse } from '../../api/types';
+import type { CapabilityInstanceResponse, DeviceApiResponse, DeviceIcon, RestDeviceResponse } from '../../api/types';
 import { useDeviceUpdate } from '../../hooks/mutations/use-device-mutations';
 import { getDeviceIcon, getDeviceMetrics, getMetricIconColor } from '../capabilities';
-import type { ExtractCapability } from '../capabilities';
 import { AMBER, GREEN, ORANGE } from './colors';
 import styles from './floor-plan.module.css';
 
@@ -48,7 +47,7 @@ export function ToggleButton({ device, isOn, brightness = null, onChange }: {
   );
 }
 
-export function VehicleButton({ device, vehicle }: { device: RestDeviceResponse; vehicle: ExtractCapability<'ELECTRIC_VEHICLE'> }) {
+export function VehicleButton({ device, vehicle }: { device: RestDeviceResponse; vehicle: CapabilityInstanceResponse<'ELECTRIC_VEHICLE'> }) {
   const navigate = useNavigate();
   const charge = vehicle.chargePercentage.value === null ? null : Math.round(vehicle.chargePercentage.value);
   const target = vehicle.chargeSchedule?.targetPercentage ?? null;
