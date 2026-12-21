@@ -51,7 +51,7 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
   }
 
   getProvider(): ProviderHandler {
-    return ProviderDevice.getProviderCapabilities(this.provider);
+    return ProviderDevice.getProvider(this.provider);
   }
 
   getCapabilityTypes(): CapabilityType[] {
@@ -213,7 +213,7 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     return this._providers.has(provider);
   }
 
-  static getProviderCapabilities(provider: string): ProviderHandler {
+  static getProvider(provider: string): ProviderHandler {
     const providerHandler = this._providers.get(provider);
 
     if (providerHandler === undefined) {
