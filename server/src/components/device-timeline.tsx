@@ -5,12 +5,14 @@ import { useDateRange, DateRangeSelector } from './date-range';
 import { DateRange, DateRangePreset } from './date-range/types';
 import Timeline from './timeline/timeline';
 import { mapEventToTimelineItem } from './timeline/entries';
+import { getCapabilityInstanceQualifier } from '../helpers/device';
+import type { RestDeviceResponse } from '../api/types';
 
 type DeviceTimelineProps = {
-  deviceId: number;
+  device: RestDeviceResponse;
 };
 
-export function DeviceTimeline({ deviceId }: DeviceTimelineProps) {
+export function DeviceTimeline({ device }: DeviceTimelineProps) {
   const { globalRange } = useDateRange();
   const [usePageRange, setUsePageRange] = useState(true);
   const [localPreset, setLocalPreset] = useState<DateRangePreset>('last6hours');
@@ -23,7 +25,7 @@ export function DeviceTimeline({ deviceId }: DeviceTimelineProps) {
     until: effectiveRange.until.toISOString()
   }), [effectiveRange.since, effectiveRange.until]);
 
-  const { data, isPending, isError } = useDeviceTimeline(deviceId, params);
+  const { data, isPending, isError } = useDeviceTimeline(device.id, params);
 
   const handleUsePageRangeChange = (checked: boolean) => {
     if (!checked && !localRange) {
@@ -44,7 +46,10 @@ export function DeviceTimeline({ deviceId }: DeviceTimelineProps) {
     return null;
   }
 
-  const timelineItems = data.events.map(mapEventToTimelineItem);
+  const timelineItems = data.events.map((event) => mapEventToTimelineItem(
+    event,
+    event.type === 'log' ? null : getCapabilityInstanceQualifier(device, event.capabilityInstanceId)
+  ));
 
   return (
     <div className="timeline-section">

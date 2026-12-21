@@ -4,6 +4,7 @@ import { faFire, faQuestion, faStar, faTree } from '@fortawesome/free-solid-svg-
 import type { DeviceIcon, RestDeviceResponse } from '../../api/types';
 import type { CapabilityType, CapabilityUIConfig, CapabilityMetric, GraphConfig, GraphSectionConfig } from './types';
 import { registry } from './registry';
+import { getCapabilityInstanceQualifier } from '../../helpers/device';
 
 /**
  * Get the UI config for a specific capability type.
@@ -26,11 +27,12 @@ export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[]
     const metrics = (config.getCapabilityMetrics as any)(capability, device) as CapabilityMetric[];
 
     if (metrics.length > 0) {
-      const labelled = capability.label
-        ? metrics.map((metric) => ({ ...metric, title: `${metric.title} · ${capability.label}` }))
+      const qualifier = getCapabilityInstanceQualifier(device, capability.capabilityInstanceId);
+      const qualified = qualifier
+        ? metrics.map((metric) => ({ ...metric, title: `${metric.title} · ${qualifier}` }))
         : metrics;
 
-      capabilitiesWithMetrics.push({ priority: config.priority, metrics: labelled });
+      capabilitiesWithMetrics.push({ priority: config.priority, metrics: qualified });
     }
   }
 
@@ -78,11 +80,12 @@ export function getDeviceGraphSections(device: RestDeviceResponse): GraphSection
     if (config.getGraphSections) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const capabilitySections = (config.getGraphSections as any)(capability) as GraphSectionConfig[];
+      const qualifier = getCapabilityInstanceQualifier(device, capability.capabilityInstanceId);
 
       sections.push(...capabilitySections.map((section) => ({
         ...section,
         capabilityInstanceId: capability.capabilityInstanceId,
-        title: capability.label ? `${section.title} · ${capability.label}` : section.title
+        title: qualifier ? `${section.title} · ${qualifier}` : section.title
       })));
     }
   }

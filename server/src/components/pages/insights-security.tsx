@@ -32,14 +32,14 @@ import { useSecurityInsights } from '../../hooks/queries/use-security-insights';
 import { useTimeline } from '../../hooks/queries/use-timeline';
 import { useSilencingWindows } from '../../hooks/queries/use-silencing-windows';
 import { DateRangeProvider, DateRangeSelector, useDateRange } from '../date-range';
-import { forDeviceCapability } from '../../helpers/device';
+import { forDeviceCapability, getCapabilityInstanceQualifier } from '../../helpers/device';
 import { humanDate } from '../../helpers/date';
 import dayjs from '../../dayjs';
 import PageLoader from '../page-loader';
 import Security from '../security';
 import FilterableTimeline from '../timeline/filterable-timeline';
 import { mapTimelineEventToEntry, TimelineKind } from '../timeline/entries';
-import type { AlarmMode, SecurityInsightsApiResponse, SilencingWindowOccurrenceApiResponse, TimelineApiResponse } from '../../api/types';
+import type { AlarmMode, RestDeviceResponse, SecurityInsightsApiResponse, SilencingWindowOccurrenceApiResponse, TimelineApiResponse } from '../../api/types';
 import styles from './insights-security.module.css';
 
 const MODE_LABELS: Record<AlarmMode, string> = { OFF: 'Home', NIGHT: 'Night', AWAY: 'Away' };
@@ -290,10 +290,13 @@ function SilencingWindowTile() {
   );
 }
 
-function MotionHeatmapCard({ data }: { data: SecurityInsightsApiResponse['motionByDeviceHour'] }) {
-  const rows = useMemo(() => (
-    [...data].sort((a, b) => a.label.localeCompare(b.label))
-  ), [data]);
+function MotionHeatmapCard({ data, devices }: { data: SecurityInsightsApiResponse['motionByDeviceHour']; devices: RestDeviceResponse[] }) {
+  const rows = useMemo(() => data.map((row) => {
+    const device = devices.find(({ id }) => id === row.deviceId);
+    const label = [device?.name, getCapabilityInstanceQualifier(device, row.capabilityInstanceId)].filter(Boolean).join(' · ');
+
+    return { ...row, label };
+  }).sort((a, b) => a.label.localeCompare(b.label)), [data, devices]);
 
   const maxCount = Math.max(1, ...rows.flatMap((row) => row.countByHour));
 
@@ -353,8 +356,8 @@ function MotionHeatmapCard({ data }: { data: SecurityInsightsApiResponse['motion
   );
 }
 
-function TimelineCard({ data }: { data: TimelineApiResponse }) {
-  const entries = useMemo(() => data.events.map(mapTimelineEventToEntry), [data]);
+function TimelineCard({ data, devices }: { data: TimelineApiResponse; devices: RestDeviceResponse[] }) {
+  const entries = useMemo(() => data.events.map((event) => mapTimelineEventToEntry(event, devices)), [data, devices]);
 
   return (
     <Card withBorder mt="lg" padding="lg">
@@ -378,19 +381,20 @@ function RangeDependentSection() {
 
   const insights = useSecurityInsights(params);
   const timeline = useTimeline({ ...params, deviceCapabilities: SECURITY_DEVICE_CAPABILITIES.join(',') });
+  const devices = useDevices();
 
-  if (insights.isPending || timeline.isPending) {
+  if (insights.isPending || timeline.isPending || devices.isPending) {
     return <PageLoader />;
   }
 
-  if (insights.isError || timeline.isError) {
+  if (insights.isError || timeline.isError || devices.isError) {
     return <Box style={{ height: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Error loading data</Box>;
   }
 
   return (
     <>
-      <MotionHeatmapCard data={insights.data.motionByDeviceHour} />
-      <TimelineCard data={timeline.data} />
+      <MotionHeatmapCard data={insights.data.motionByDeviceHour} devices={devices.data.devices} />
+      <TimelineCard data={timeline.data} devices={devices.data.devices} />
     </>
   );
 }

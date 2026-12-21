@@ -480,14 +480,6 @@ export function mapProviderDeviceToResponse(providerDevice: ProviderDevice): Pro
   };
 }
 
-export function getCapabilityLabel(device: Device, capability: AnyCapabilityInstance): string | null {
-  if (device.getCapabilityInstances(capability.type).length < 2) {
-    return null;
-  }
-
-  return capability.providerInstanceName ?? capability.providerDevice.provider;
-}
-
 export async function mapDeviceToResponse(device: Device): Promise<RestDeviceResponse> {
   const capabilityData = (await Promise.all(device.getCapabilityInstances().map(async (capability) => {
     const data = await getCapabilityData(device, capability);
@@ -496,7 +488,8 @@ export async function mapDeviceToResponse(device: Device): Promise<RestDeviceRes
       ...data,
       capabilityInstanceId: capability.id!,
       providerDeviceId: capability.providerDevice.id,
-      label: getCapabilityLabel(device, capability)
+      provider: capability.providerDevice.provider,
+      providerInstanceName: capability.providerInstanceName
     };
   }))).filter((capability) => capability !== null);
 

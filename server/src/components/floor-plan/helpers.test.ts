@@ -13,7 +13,7 @@ function light(id: number, isOn: boolean, brightness: number | null, icon: Devic
     icon,
     lastSeen: '',
     providerDevices: [],
-    capabilityInstances: [{ type: 'LIGHT', isOn: state(isOn), brightness: state(brightness), capabilityInstanceId: id, providerDeviceId: id, label: null }],
+    capabilityInstances: [{ type: 'LIGHT', isOn: state(isOn), brightness: state(brightness), capabilityInstanceId: id, providerDeviceId: id, provider: 'zwave', providerInstanceName: null }],
   } as unknown as RestDeviceResponse;
 }
 

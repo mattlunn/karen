@@ -94,7 +94,7 @@ export default function Device() {
         )}
 
         <div>
-          <DeviceTimeline deviceId={device.id} />
+          <DeviceTimeline device={device} />
         </div>
       </DateRangeProvider>
     </>

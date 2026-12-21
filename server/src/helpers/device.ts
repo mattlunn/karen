@@ -17,3 +17,13 @@ export function findCapability<T extends CapabilityInstanceApiResponse['type']>(
 ): Extract<CapabilityInstanceApiResponse, { type: T }> | undefined {
   return device?.capabilityInstances.find((c): c is Extract<CapabilityInstanceApiResponse, { type: T }> => c.type === type);
 }
+
+export function getCapabilityInstanceQualifier(device: RestDeviceResponse | undefined, capabilityInstanceId: number): string | null {
+  const instance = device?.capabilityInstances.find((c) => c.capabilityInstanceId === capabilityInstanceId);
+
+  if (!device || !instance || device.capabilityInstances.filter((c) => c.type === instance.type).length < 2) {
+    return null;
+  }
+
+  return instance.providerInstanceName ?? instance.provider;
+}

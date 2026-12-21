@@ -15,11 +15,11 @@ function reading(lastReported: string, isComputed: boolean): NumericStateApiResp
 }
 
 function motionSensor(lastReported: string): CapabilityInstanceApiResponse {
-  return { type: 'MOTION_SENSOR', hasMotion: state(false, lastReported), capabilityInstanceId: 1, providerDeviceId: 1, label: null };
+  return { type: 'MOTION_SENSOR', hasMotion: state(false, lastReported), capabilityInstanceId: 1, providerDeviceId: 1, provider: 'zwave', providerInstanceName: null };
 }
 
 function connectivity(isConnected: boolean, lastReported: string): CapabilityInstanceApiResponse {
-  return { type: 'CONNECTIVITY', isConnected: state(isConnected, lastReported), capabilityInstanceId: 1, providerDeviceId: 1, label: null };
+  return { type: 'CONNECTIVITY', isConnected: state(isConnected, lastReported), capabilityInstanceId: 1, providerDeviceId: 1, provider: 'zwave', providerInstanceName: null };
 }
 
 function energyMonitor(currentPowerLastReported: string, dayTotalsLastReported: string): CapabilityInstanceApiResponse {
@@ -32,7 +32,8 @@ function energyMonitor(currentPowerLastReported: string, dayTotalsLastReported: 
     avgUnitPriceSince: dayTotalsLastReported,
     capabilityInstanceId: 1,
     providerDeviceId: 1,
-    label: null
+    provider: 'zwave',
+    providerInstanceName: null
   };
 }
 

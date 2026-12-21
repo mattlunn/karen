@@ -153,11 +153,11 @@ export type CapabilityInstanceApiResponseBase = {
   currentTemperature: NumericStateApiResponse;
 };
 
-// `label` is null unless the device shows several capabilities of the same type.
 export type CapabilityInstanceMeta = {
   capabilityInstanceId: number;
   providerDeviceId: number;
-  label: string | null;
+  provider: string;
+  providerInstanceName: string | null;
 };
 
 // Intersecting distributes over the union, so narrowing on `type` still works.
@@ -306,7 +306,6 @@ export type CapabilityTimelineEventPayload = {
 export type CapabilityTimelineEventApiResponse = CapabilityTimelineEventPayload & {
   capability: TimelineCapability;
   capabilityInstanceId: number;
-  label: string | null;
 };
 
 export type LogTimelineEventApiResponse = {
@@ -593,7 +592,6 @@ export interface SecurityInsightsApiResponse {
   motionByDeviceHour: Array<{
     deviceId: number;
     capabilityInstanceId: number;
-    label: string;
     // Always 24 entries, one motion count per hour of day (0-23).
     countByHour: number[];
     // Independent of the selected range - the device's last motion detection full-stop.
