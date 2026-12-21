@@ -128,11 +128,11 @@ export class NumericEvent extends CapabilityEvent<number> {
   }
 }
 
-export class StringEvent extends CapabilityEvent<string> {
-  public value: string;
+export class StringEvent<T extends string | null = string> extends CapabilityEvent<T> {
+  public value: T;
 
   constructor(e: Event, capability: BaseCapabilityInstance) {
     super(e, capability);
-    this.value = e.stringValue ?? '';
+    this.value = e.stringValue as T;
   }
 }

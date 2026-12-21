@@ -4,7 +4,7 @@ import { findCapability } from '../../helpers/device';
 export const WALL_THICKNESS = 24;
 
 export function getLightTints(plan: FloorPlan, devicesById: Map<number, RestDeviceResponse>): { area: FloorPlanPoint[]; isBright: boolean }[] {
-  const tints = plan.deviceGroups.flatMap((group) => group.devices).flatMap(({ deviceId, tint }) => {
+  return plan.deviceGroups.flatMap((group) => group.devices).flatMap(({ deviceId, tint }) => {
     const device = devicesById.get(deviceId);
     const light = findCapability(device, 'LIGHT');
 
@@ -12,13 +12,11 @@ export function getLightTints(plan: FloorPlan, devicesById: Map<number, RestDevi
       return [];
     }
 
-    const brightness = light.brightness.value ?? 100;
+    const isBright = (light.brightness.value ?? 100) >= 60;
     const areas = tint ? [tint] : plan.rooms.filter((room) => room.roomId !== null && room.roomId === device.roomId).map((room) => room.floor);
 
-    return areas.map((area) => ({ area, brightness }));
+    return areas.map((area) => ({ area, isBright }));
   });
-
-  return tints.sort((a, b) => a.brightness - b.brightness).map(({ area, brightness }) => ({ area, isBright: brightness >= 60 }));
 }
 
 export interface DoorShape {

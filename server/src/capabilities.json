@@ -195,6 +195,7 @@
       "name": "CurrentError",
       "isWriteable": false,
       "type": "string",
+      "isNullable": true,
       "eventName": "current_error"
     }
   ]

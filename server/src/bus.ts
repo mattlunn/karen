@@ -25,13 +25,13 @@ type LogCreatedPayload = {
 interface KarenEventBus extends EventEmitter {
   emit(event: LogCreatedEvents, payload: LogCreatedPayload): boolean;
   emit(event: StayEvents, payload: Stay): boolean;
-  emit(event: DeviceCapabilityEvent, payload: NumericEvent | BooleanEvent | StringEvent): void;
+  emit(event: DeviceCapabilityEvent, payload: NumericEvent | BooleanEvent | StringEvent<string | null>): void;
 
   on(event: LogCreatedEvents, cb: (payload: LogCreatedPayload) => void): this;
   on(event: StayEvents, cb: (payload: Stay) => void): this;
   on(event: DeviceCapabilityEvent, cb: (payload: NumericEvent) => unknown): this;
   on(event: DeviceCapabilityEvent, cb: (payload: BooleanEvent) => unknown): this;
-  on(event: DeviceCapabilityEvent, cb: (payload: StringEvent) => unknown): this;
+  on(event: DeviceCapabilityEvent, cb: (payload: StringEvent<string | null>) => unknown): this;
 }
 
 export default emitter;

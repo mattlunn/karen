@@ -3,7 +3,7 @@ import type { FloorPlan, FloorPlanLine, FloorPlanPoint, FloorPlanRoom, RestDevic
 import { findCapability } from '../../helpers/device';
 import { getDoorShape, getLightTints, WALL_THICKNESS } from './helpers';
 import styles from './floor-plan.module.css';
-import { GRAY_0, GRAY_1, GRAY_3, GRAY_6, LIGHT_TINT_BRIGHT, LIGHT_TINT_DIM, RED, RED_TINT, STRIP_BLUE, WALL } from './colors';
+import { GRAY_0, GRAY_1, GRAY_3, GRAY_6, LIGHT_TINT, RED, RED_TINT, STRIP_BLUE, WALL } from './colors';
 
 const SURFACE_FILL = { standard: '#fff', shaded: GRAY_0, hatched: GRAY_1 };
 const FIXTURE_STYLE = {
@@ -46,7 +46,7 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
         </React.Fragment>
       ))}
       {getLightTints(plan, devicesById).map((tint, i) => (
-        <polygon key={i} points={points(tint.area)} fill={tint.isBright ? LIGHT_TINT_BRIGHT : LIGHT_TINT_DIM} />
+        <polygon key={i} points={points(tint.area)} fill={LIGHT_TINT} fillOpacity={tint.isBright ? 0.15 : 0.1} />
       ))}
       {fixtures(['unit'])}
 
