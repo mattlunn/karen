@@ -136,108 +136,97 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
     }
 
     case 'LIGHT_SENSOR': {
-      const sensor = capability;
       return awaitPromises({
         type: 'LIGHT_SENSOR' as const,
-        illuminance: mapNumericState(sensor.getIlluminanceEvent(), device)
+        illuminance: mapNumericState(capability.getIlluminanceEvent(), device)
       });
     }
 
     case 'HUMIDITY_SENSOR': {
-      const sensor = capability;
       return awaitPromises({
         type: 'HUMIDITY_SENSOR' as const,
-        humidity: mapNumericState(sensor.getHumidityEvent(), device)
+        humidity: mapNumericState(capability.getHumidityEvent(), device)
       });
     }
 
     case 'LIGHT': {
-      const light = capability;
       return awaitPromises({
         type: 'LIGHT' as const,
-        isOn: mapBooleanState(light.getIsOnEvent(), device),
-        brightness: mapNumericState(light.getBrightnessEvent(), device)
+        isOn: mapBooleanState(capability.getIsOnEvent(), device),
+        brightness: mapNumericState(capability.getBrightnessEvent(), device)
       });
     }
 
     case 'HEAT_PUMP': {
-      const heatPump = capability;
-
-      const [lastLegionellaCycle] = await heatPump.getLegionellaCycles(device.createdAt, new Date(), 1);
-      const boostSchedule = heatPump.getDHWBoostSchedule();
+      const [lastLegionellaCycle] = await capability.getLegionellaCycles(device.createdAt, new Date(), 1);
+      const boostSchedule = capability.getDHWBoostSchedule();
 
       return awaitPromises({
         type: 'HEAT_PUMP' as const,
-        mode: mapStringState(heatPump.getModeEvent(), device),
-        compressorModulation: mapNumericState(heatPump.getCompressorModulationEvent(), device),
-        dhwTemperature: mapNumericState(heatPump.getDHWTemperatureEvent(), device),
-        dhwBoost: mapBooleanState(heatPump.getDHWBoostEvent(), device),
+        mode: mapStringState(capability.getModeEvent(), device),
+        compressorModulation: mapNumericState(capability.getCompressorModulationEvent(), device),
+        dhwTemperature: mapNumericState(capability.getDHWTemperatureEvent(), device),
+        dhwBoost: mapBooleanState(capability.getDHWBoostEvent(), device),
         dhwBoostSchedule: boostSchedule && { minutes: boostSchedule.minutes, endsAt: boostSchedule.endsAt.toISOString() },
-        dhwMaxChargeTime: mapNumericState(heatPump.getDHWMaxChargeTimeEvent(), device),
+        dhwMaxChargeTime: mapNumericState(capability.getDHWMaxChargeTimeEvent(), device),
         lastLegionellaCycle: lastLegionellaCycle?.toISOString() ?? null,
-        plannedDhwRun: heatPump.getPlannedDHWWindow(),
-        outsideTemperature: mapNumericState(heatPump.getOutsideTemperatureEvent(), device),
-        actualFlowTemperature: mapNumericState(heatPump.getActualFlowTemperatureEvent(), device),
-        returnTemperature: mapNumericState(heatPump.getReturnTemperatureEvent(), device),
-        systemPressure: mapNumericState(heatPump.getSystemPressureEvent(), device),
-        dayPower: mapNumericState(heatPump.getDayPowerEvent(), device),
-        dayYield: mapNumericState(heatPump.getDayYieldEvent(), device),
-        dayCoP: mapNumericState(heatPump.getDayCoPEvent(), device)
+        plannedDhwRun: capability.getPlannedDHWWindow(),
+        outsideTemperature: mapNumericState(capability.getOutsideTemperatureEvent(), device),
+        actualFlowTemperature: mapNumericState(capability.getActualFlowTemperatureEvent(), device),
+        returnTemperature: mapNumericState(capability.getReturnTemperatureEvent(), device),
+        systemPressure: mapNumericState(capability.getSystemPressureEvent(), device),
+        dayPower: mapNumericState(capability.getDayPowerEvent(), device),
+        dayYield: mapNumericState(capability.getDayYieldEvent(), device),
+        dayCoP: mapNumericState(capability.getDayCoPEvent(), device)
       });
     }
 
     case 'LOCK': {
-      const lock = capability;
       return awaitPromises({
         type: 'LOCK' as const,
-        isLocked: mapBooleanState(lock.getIsLockedEvent(), device)
+        isLocked: mapBooleanState(capability.getIsLockedEvent(), device)
       });
     }
 
     case 'MOTION_SENSOR': {
-      const sensor = capability;
       return awaitPromises({
         type: 'MOTION_SENSOR' as const,
-        hasMotion: mapBooleanState(sensor.getHasMotionEvent(), device)
+        hasMotion: mapBooleanState(capability.getHasMotionEvent(), device)
       });
     }
 
     case 'MOTION_SENSOR_SENSITIVITY': {
-      const sensor = capability;
       return awaitPromises({
         type: 'MOTION_SENSOR_SENSITIVITY' as const,
-        sensitivity: mapNumericState(sensor.getSensitivityEvent(), device),
-        pendingSensitivity: sensor.getPendingSensitivity()
+        sensitivity: mapNumericState(capability.getSensitivityEvent(), device),
+        pendingSensitivity: capability.getPendingSensitivity()
       });
     }
 
     case 'TEMPERATURE_SENSOR': {
-      const sensor = capability;
       return awaitPromises({
         type: 'TEMPERATURE_SENSOR' as const,
-        currentTemperature: mapNumericState(sensor.getCurrentTemperatureEvent(), device)
+        currentTemperature: mapNumericState(capability.getCurrentTemperatureEvent(), device)
       });
     }
 
     case 'THERMOSTAT': {
-      const thermostat = capability;
       return awaitPromises({
         type: 'THERMOSTAT' as const,
-        targetTemperature: mapNumericState(thermostat.getTargetTemperatureEvent(), device),
-        isHeating: mapBooleanState(thermostat.getIsOnEvent(), device),
-        power: mapNumericState(thermostat.getPowerEvent(), device),
-        isPassive: mapBooleanState(thermostat.getIsPassiveEvent(), device)
+        targetTemperature: mapNumericState(capability.getTargetTemperatureEvent(), device),
+        isHeating: mapBooleanState(capability.getIsOnEvent(), device),
+        power: mapNumericState(capability.getPowerEvent(), device),
+        isPassive: mapBooleanState(capability.getIsPassiveEvent(), device)
       });
     }
 
     case 'BUTTON': {
-      const button = capability;
       const now = new Date();
       const startOfToday = dayjs().startOf('day').toDate();
 
       const [pressedEvent, pressedHistory] = await Promise.all([
-        button.getPressedEvent(),
-        button.getPressedHistory({ since: device.createdAt, until: now }),
+        capability.getPressedEvent(),
+        capability.getPressedHistory({ since: device.createdAt, until: now }),
       ]);
 
       const totalPresses = pressedHistory.length;
@@ -260,51 +249,45 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
       return { type: 'SPEAKER' };
 
     case 'SWITCH': {
-      const switchCapability = capability;
       return awaitPromises({
         type: 'SWITCH' as const,
-        isOn: mapBooleanState(switchCapability.getIsOnEvent(), device)
+        isOn: mapBooleanState(capability.getIsOnEvent(), device)
       });
     }
 
     case 'TELEVISION': {
-      const tv = capability;
       return awaitPromises({
         type: 'TELEVISION' as const,
-        volume: mapNumericState(tv.getVolumeEvent(), device),
-        isMuted: mapBooleanState(tv.getIsMutedEvent(), device),
-        availableSources: tv.getAvailableSources(),
+        volume: mapNumericState(capability.getVolumeEvent(), device),
+        isMuted: mapBooleanState(capability.getIsMutedEvent(), device),
+        availableSources: capability.getAvailableSources(),
       });
     }
 
     case 'MEDIA_PLAYER': {
-      const mediaPlayer = capability;
       return awaitPromises({
         type: 'MEDIA_PLAYER' as const,
-        volume: mapNumericState(mediaPlayer.getVolumeEvent(), device),
-        isPlaying: mapBooleanState(mediaPlayer.getIsPlayingEvent(), device),
+        volume: mapNumericState(capability.getVolumeEvent(), device),
+        isPlaying: mapBooleanState(capability.getIsPlayingEvent(), device),
       });
     }
 
     case 'BATTERY_LEVEL_INDICATOR': {
-      const battery = capability;
       return awaitPromises({
         type: 'BATTERY_LEVEL_INDICATOR' as const,
-        batteryPercentage: mapNumericState(battery.getBatteryPercentageEvent(), device)
+        batteryPercentage: mapNumericState(capability.getBatteryPercentageEvent(), device)
       });
     }
 
     case 'BATTERY_LOW_INDICATOR': {
-      const battery = capability;
       return awaitPromises({
         type: 'BATTERY_LOW_INDICATOR' as const,
-        isLow: mapBooleanState(battery.getIsBatteryLowEvent(), device)
+        isLow: mapBooleanState(capability.getIsBatteryLowEvent(), device)
       });
     }
 
     case 'ALARM_SENSOR': {
-      const sensor = capability;
-      const event = await sensor.getIsTriggeredEvent();
+      const event = await capability.getIsTriggeredEvent();
 
       return {
         type: 'ALARM_SENSOR' as const,
@@ -320,28 +303,25 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
     }
 
     case 'CONTACT_SENSOR': {
-      const sensor = capability;
       return awaitPromises({
         type: 'CONTACT_SENSOR' as const,
-        isOpen: mapBooleanState(sensor.getIsOpenEvent(), device)
+        isOpen: mapBooleanState(capability.getIsOpenEvent(), device)
       });
     }
 
     case 'BIN_COLLECTION': {
-      const cap = capability;
-      const schedule = cap.getScheduleData();
-      const next = cap.getNextCollectionDate();
+      const schedule = capability.getScheduleData();
+      const next = capability.getNextCollectionDate();
 
       return {
         type: 'BIN_COLLECTION' as const,
-        color: cap.getColor(),
+        color: capability.getColor(),
         ...schedule,
         nextCollection: next && { date: dayjs(next.date).format('YYYY-MM-DD'), isOverride: next.isOverride },
       };
     }
 
     case 'ELECTRIC_VEHICLE': {
-      const ev = capability;
       const pencePerMileSince = new Date(Math.max(
         dayjs().subtract(28, 'day').startOf('day').valueOf(),
         CURRENT_TARIFF_START.getTime(),
@@ -350,65 +330,60 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
 
       return awaitPromises({
         type: 'ELECTRIC_VEHICLE' as const,
-        chargePercentage: mapNumericState(ev.getChargePercentageEvent(), device),
-        isCharging: mapBooleanState(ev.getIsChargingEvent(), device),
-        isCableConnected: mapBooleanState(ev.getIsCableConnectedEvent(), device),
-        isAtHome: mapBooleanState(ev.getIsAtHomeEvent(), device),
-        isPreheating: mapBooleanState(ev.getIsPreheatingEvent(), device),
-        isPrecooling: mapBooleanState(ev.getIsPrecoolingEvent(), device),
-        odometer: mapNumericState(ev.getOdometerEvent(), device),
-        chargeSchedule: ev.getNextChargeSchedule(),
-        pencePerMile: calculatePencePerMile(ev, capability.providerDevice.getCapabilityInstance('ENERGY_MONITOR'), pencePerMileSince),
+        chargePercentage: mapNumericState(capability.getChargePercentageEvent(), device),
+        isCharging: mapBooleanState(capability.getIsChargingEvent(), device),
+        isCableConnected: mapBooleanState(capability.getIsCableConnectedEvent(), device),
+        isAtHome: mapBooleanState(capability.getIsAtHomeEvent(), device),
+        isPreheating: mapBooleanState(capability.getIsPreheatingEvent(), device),
+        isPrecooling: mapBooleanState(capability.getIsPrecoolingEvent(), device),
+        odometer: mapNumericState(capability.getOdometerEvent(), device),
+        chargeSchedule: capability.getNextChargeSchedule(),
+        pencePerMile: calculatePencePerMile(capability, capability.providerDevice.getCapabilityInstance('ENERGY_MONITOR'), pencePerMileSince),
         pencePerMileSince: pencePerMileSince.toISOString(),
       });
     }
 
     case 'CONNECTIVITY': {
-      const conn = capability;
       return awaitPromises({
         type: 'CONNECTIVITY' as const,
-        isConnected: mapBooleanState(conn.getIsConnectedEvent(), device)
+        isConnected: mapBooleanState(capability.getIsConnectedEvent(), device)
       });
     }
 
     case 'UNINTERRUPTIBLE_POWER_SUPPLY': {
-      const ups = capability;
       return awaitPromises({
         type: 'UNINTERRUPTIBLE_POWER_SUPPLY' as const,
-        isOnBattery: mapBooleanState(ups.getIsOnBatteryEvent(), device),
-        runtimeRemainingMinutes: mapNumericState(ups.getRuntimeRemainingMinutesEvent(), device),
-        needsBatteryReplacement: mapBooleanState(ups.getNeedsBatteryReplacementEvent(), device),
+        isOnBattery: mapBooleanState(capability.getIsOnBatteryEvent(), device),
+        runtimeRemainingMinutes: mapNumericState(capability.getRuntimeRemainingMinutesEvent(), device),
+        needsBatteryReplacement: mapBooleanState(capability.getNeedsBatteryReplacementEvent(), device),
       });
     }
 
     case 'ENERGY_MONITOR': {
-      const energyMonitor = capability;
       const avgUnitPriceSince = device.createdAt > CURRENT_TARIFF_START ? device.createdAt : CURRENT_TARIFF_START;
 
       return awaitPromises({
         type: 'ENERGY_MONITOR' as const,
-        currentPower: mapNumericState(energyMonitor.getCurrentPowerEvent(), device),
-        dayEnergy: mapNumericState(energyMonitor.getDayEnergyEvent(), device),
-        dayCost: mapNumericState(energyMonitor.getDayCostEvent(), device),
-        avgUnitPrice: calculateAvgUnitPrice(energyMonitor, avgUnitPriceSince),
+        currentPower: mapNumericState(capability.getCurrentPowerEvent(), device),
+        dayEnergy: mapNumericState(capability.getDayEnergyEvent(), device),
+        dayCost: mapNumericState(capability.getDayCostEvent(), device),
+        avgUnitPrice: calculateAvgUnitPrice(capability, avgUnitPriceSince),
         avgUnitPriceSince: avgUnitPriceSince.toISOString()
       });
     }
 
     case 'ENERGY_COST': {
-      const energyCost = capability;
       return awaitPromises({
         type: 'ENERGY_COST' as const,
-        standingCharge: mapNumericState(energyCost.getStandingChargeEvent(), device)
+        standingCharge: mapNumericState(capability.getStandingChargeEvent(), device)
       });
     }
 
     case 'APPLIANCE': {
-      const appliance = capability;
       const [isRunning, runsPerWeek, tabletsRemaining] = await Promise.all([
-        mapBooleanState(appliance.getIsRunningEvent(), device),
-        appliance.getRunsPerWeek(),
-        appliance.getTabletsRemaining()
+        mapBooleanState(capability.getIsRunningEvent(), device),
+        capability.getRunsPerWeek(),
+        capability.getTabletsRemaining()
       ]);
 
       return {
@@ -420,8 +395,7 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
     }
 
     case 'DISHWASHER': {
-      const dishwasher = capability;
-      const run = dishwasher.getScheduledRun();
+      const run = capability.getScheduledRun();
 
       return awaitPromises({
         type: 'DISHWASHER' as const,
@@ -430,19 +404,17 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
           end: run.end.toISOString(),
           finishBy: run.finishBy.toISOString(),
         },
-        isRinseAidLow: mapBooleanState(dishwasher.getIsRinseAidLowEvent(), device),
-        isSaltLow: mapBooleanState(dishwasher.getIsSaltLowEvent(), device)
+        isRinseAidLow: mapBooleanState(capability.getIsRinseAidLowEvent(), device),
+        isSaltLow: mapBooleanState(capability.getIsSaltLowEvent(), device)
       });
     }
 
     case 'OVEN': {
-      const oven = capability;
-
       return awaitPromises({
         type: 'OVEN' as const,
-        isOn: mapBooleanState(oven.getIsOnEvent(), device),
-        targetTemperature: mapNumericState(oven.getTargetTemperatureEvent(), device),
-        currentTemperature: mapNumericState(oven.getCurrentTemperatureEvent(), device)
+        isOn: mapBooleanState(capability.getIsOnEvent(), device),
+        targetTemperature: mapNumericState(capability.getTargetTemperatureEvent(), device),
+        currentTemperature: mapNumericState(capability.getCurrentTemperatureEvent(), device)
       });
     }
 
