@@ -89,7 +89,7 @@ export type CapabilityInstanceOfType<T extends CapabilityType> = InstanceType<(t
 
 export type AnyCapabilityInstance = CapabilityInstanceOfType<CapabilityType>;
 
-export function createCapabilityInstance<T extends CapabilityType>(type: T, providerDevice: ProviderDevice | null, providerInstanceId: string | null, id: number | null): CapabilityInstanceOfType<T> {
+export function createCapabilityInstance<T extends CapabilityType>(type: T, providerDevice: ProviderDevice, providerInstanceId: string | null, id: number | null): CapabilityInstanceOfType<T> {
   return new capabilityInstanceClasses[type](providerDevice, providerInstanceId, id) as CapabilityInstanceOfType<T>;
 }
 

@@ -78,10 +78,6 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     return createCapabilityInstance(type, this, providerInstanceId, capabilityInstance?.id ?? null);
   }
 
-  async findCapabilityInstanceId(type: CapabilityType, providerInstanceId: string | null): Promise<number | null> {
-    return (await CapabilityInstance.findOne({ where: { providerDeviceId: this.id, type, providerInstanceId } }))?.id ?? null;
-  }
-
   getDevice(): Promise<Device> {
     return Device.findByIdOrError(this.deviceId);
   }
@@ -108,12 +104,13 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     }
 
     const capabilityInstances = await CapabilityInstance.findAll({ where: { providerDeviceId: this.id } });
+    const isDeclared = (capabilityInstance: CapabilityInstance) => declared.some(({ type, providerInstanceId }) => type === capabilityInstance.type && providerInstanceId === capabilityInstance.providerInstanceId);
 
-    for (const capabilityInstance of capabilityInstances) {
-      if (!declared.some(({ type, providerInstanceId }) => type === capabilityInstance.type && providerInstanceId === capabilityInstance.providerInstanceId)) {
-        await capabilityInstance.destroy();
-      }
+    for (const capabilityInstance of capabilityInstances.filter((capabilityInstance) => !isDeclared(capabilityInstance))) {
+      await capabilityInstance.destroy();
     }
+
+    this.capabilityInstances = capabilityInstances.filter(isDeclared);
   }
 
   static findByProviderId(provider: string, providerId: string): Promise<ProviderDevice | null> {

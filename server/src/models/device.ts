@@ -44,11 +44,11 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
       throw new Error(`Device ${this.id} (${this.name}) has ${instances.length} ${description} capability instances`);
     }
 
-    if (instances.length === 0 && providerInstanceName !== undefined) {
+    if (instances.length === 0) {
       throw new Error(`Device ${this.id} (${this.name}) has no ${description} capability instance`);
     }
 
-    return instances[0] ?? createCapabilityInstance(type, null, null, null);
+    return instances[0];
   }
 
   static findByName(name: string): Promise<Device | null> {

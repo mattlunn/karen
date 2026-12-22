@@ -6,13 +6,12 @@ import type { BaseCapabilityInstance } from '../base';
 
 type MockCapability = ReturnType<typeof createMockCapability>;
 
-function createMockCapability(capabilityInstanceId = 1) {
+function createMockCapability(capabilityInstanceId: number | null = 1) {
   return {
-    providerDevice: { id: 1 },
+    providerDevice: { id: 1, provider: 'zwave', providerId: '12' },
     type: 'TEMPERATURE_SENSOR',
     providerInstanceId: null,
-    findId: jest.fn().mockResolvedValue(capabilityInstanceId),
-    findIdOrError: jest.fn().mockResolvedValue(capabilityInstanceId),
+    id: capabilityInstanceId,
   };
 }
 
@@ -586,14 +585,15 @@ describe('capabilities', () => {
     expect(Event.create).toHaveBeenCalledWith(expect.objectContaining({ capabilityInstanceId: 5 }));
   });
 
-  it('looks up the capability instance on write', async () => {
-    await setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'temperature', 21, false, new Date('2024-01-15T00:00:00Z'));
+  it('refuses a write to a capability instance with no row', async () => {
+    mockCapability = createMockCapability(null);
 
-    expect(mockCapability.findIdOrError).toHaveBeenCalled();
+    await expect(setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'temperature', 21, false, new Date('2024-01-15T00:00:00Z'))).rejects.toThrow('has no TEMPERATURE_SENSOR capability instance');
+    expect(Event.create).not.toHaveBeenCalled();
   });
 
-  it('reads nothing for a capability that has never been written', async () => {
-    mockCapability.findId.mockResolvedValue(null);
+  it('reads nothing for a capability instance with no row', async () => {
+    mockCapability = createMockCapability(null);
 
     expect(await getNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'temperature')).toBe(0);
     expect(Event.findOne).not.toHaveBeenCalled();
