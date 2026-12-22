@@ -19,6 +19,7 @@ const SALT_NEARLY_EMPTY = 'Dishcare.Dishwasher.Event.SaltNearlyEmpty';
 const RINSE_AID_NEARLY_EMPTY = 'Dishcare.Dishwasher.Event.RinseAidNearlyEmpty';
 const OPERATION_STATE = 'BSH.Common.Status.OperationState';
 const OVEN_ON_OPERATION_STATES = ['Run', 'Pause', 'ActionRequired', 'DelayedStart'].map((state) => `BSH.Common.EnumType.OperationState.${state}`);
+const DISHWASHER_RUNNING_OPERATION_STATES = ['Run', 'Pause', 'ActionRequired'].map((state) => `BSH.Common.EnumType.OperationState.${state}`);
 const CURRENT_CAVITY_TEMPERATURE = 'Cooking.Oven.Status.CurrentCavityTemperature';
 const SETPOINT_TEMPERATURE = 'Cooking.Oven.Option.SetpointTemperature';
 const POWER_STATE = 'BSH.Common.Setting.PowerState';
@@ -96,6 +97,10 @@ async function applyDishwasherEvent(providerDevice: ProviderDevice, event: Appli
     case RINSE_AID_NEARLY_EMPTY:
       await providerDevice.getCapabilityInstance('DISHWASHER').setIsRinseAidLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
       break;
+
+    case OPERATION_STATE:
+      await providerDevice.getCapabilityInstance('APPLIANCE').setIsRunningState(DISHWASHER_RUNNING_OPERATION_STATES.includes(event.value as string));
+      break;
   }
 }
 
@@ -143,6 +148,7 @@ async function refreshDishwasher(providerDevice: ProviderDevice): Promise<void> 
 
   await dishwasher.setIsSaltLowState(presentEventKeys.includes(SALT_NEARLY_EMPTY));
   await dishwasher.setIsRinseAidLowState(presentEventKeys.includes(RINSE_AID_NEARLY_EMPTY));
+  await providerDevice.getCapabilityInstance('APPLIANCE').setIsRunningState(DISHWASHER_RUNNING_OPERATION_STATES.includes(await client.getOperationState(providerDevice.providerId)));
 }
 
 // Events raised while the stream was down are never replayed, so every connect starts from the appliances' current state.
@@ -236,7 +242,7 @@ ProviderDevice.registerProvider('homeconnect', {
   getCapabilityTypes(providerDevice) {
     switch (providerDevice.model) {
       case 'Dishwasher':
-        return ['DISHWASHER', 'CONNECTIVITY'];
+        return ['DISHWASHER', 'APPLIANCE', 'CONNECTIVITY'];
       case 'Oven':
         return ['OVEN', 'CONNECTIVITY'];
       default:

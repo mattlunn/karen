@@ -31,9 +31,7 @@ ProviderDevice.registerProvider('shelly', {
         }
 
         if (capabilityType === 'switch') {
-          return providerDevice.meta.isAppliance === true
-            ? ['SWITCH', 'ENERGY_MONITOR', 'CONNECTIVITY', 'APPLIANCE']
-            : ['SWITCH', 'ENERGY_MONITOR', 'CONNECTIVITY'];
+          return ['SWITCH', 'ENERGY_MONITOR', 'CONNECTIVITY'];
         }
 
         // Installed, but not yet told what it's wired to.
