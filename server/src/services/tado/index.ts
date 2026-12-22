@@ -75,8 +75,8 @@ async function getZonesFetchedWithinTheLastHour(client: TadoClient): Promise<Zon
   return zonesCache.zones;
 }
 
-async function updateTargetTemperatureFromOverlay(device: ProviderDevice, overlay: ZoneOverlayResponse): Promise<void> {
-  const thermostat = device.getCapabilityInstance('THERMOSTAT');
+async function updateTargetTemperatureFromOverlay(providerDevice: ProviderDevice, overlay: ZoneOverlayResponse): Promise<void> {
+  const thermostat = providerDevice.getCapabilityInstance('THERMOSTAT');
   const targetTemp = overlay.setting.power === 'ON' ? overlay.setting.temperature.celsius : 0;
 
   await thermostat.setTargetTemperatureState(targetTemp, new Date());
@@ -95,56 +95,56 @@ ProviderDevice.registerProvider('tado', {
 
   provideThermostatCapability() {
     return {
-      async setTargetTemperature(device: ProviderDevice, value: number) {
+      async setTargetTemperature(providerDevice: ProviderDevice, value: number) {
         const client = new TadoClient(await getAccessToken(), config.tado.home_id);
-        const response = await client.setHeatingPowerForZone(device.providerId, value, 'MANUAL');
+        const response = await client.setHeatingPowerForZone(providerDevice.providerId, value, 'MANUAL');
 
-        await updateTargetTemperatureFromOverlay(device, response);
+        await updateTargetTemperatureFromOverlay(providerDevice, response);
       },
 
-      async setTargetTemperatureUntilNextScheduledChange(device: ProviderDevice, value: number) {
+      async setTargetTemperatureUntilNextScheduledChange(providerDevice: ProviderDevice, value: number) {
         const client = new TadoClient(await getAccessToken(), config.tado.home_id);
-        const response = await client.setHeatingPowerForZone(device.providerId, value, 'NEXT_TIME_BLOCK');
+        const response = await client.setHeatingPowerForZone(providerDevice.providerId, value, 'NEXT_TIME_BLOCK');
 
-        await updateTargetTemperatureFromOverlay(device, response);
+        await updateTargetTemperatureFromOverlay(providerDevice, response);
       },
 
-      async setTargetTemperatureUntil(device: ProviderDevice, value: number, until: Date) {
+      async setTargetTemperatureUntil(providerDevice: ProviderDevice, value: number, until: Date) {
         const client = new TadoClient(await getAccessToken(), config.tado.home_id);
         const durationInSeconds = Math.round(dayjs(until).diff(dayjs(), 'second', true));
-        const response = await client.setHeatingPowerForZone(device.providerId, value, { durationInSeconds });
+        const response = await client.setHeatingPowerForZone(providerDevice.providerId, value, { durationInSeconds });
 
-        await updateTargetTemperatureFromOverlay(device, response);
+        await updateTargetTemperatureFromOverlay(providerDevice, response);
       },
 
-      async setIsOn(device: ProviderDevice, isOn: boolean) {
+      async setIsOn(providerDevice: ProviderDevice, isOn: boolean) {
         const client = new TadoClient(await getAccessToken(), config.tado.home_id);
 
         if (isOn === true) {
           // Expected end state is for heating to be on; so we just end any manual overlays.
           // Tado API throws a 404 if there is no manual overlay to end, so ignore those errors.
           try {
-            await client.endManualHeatingForZone(device.providerId);
+            await client.endManualHeatingForZone(providerDevice.providerId);
           } catch (e) {
             if (!(e instanceof TadoClientError) || e.code !== 'notFound') {
               throw e;
             }
           }
         } else /* value === false */ {
-          await client.setHeatingPowerForZone(device.providerId, false, 'MANUAL');
+          await client.setHeatingPowerForZone(providerDevice.providerId, false, 'MANUAL');
         }
       },
 
-      async getNextScheduledChange(device: ProviderDevice): Promise<ScheduledChange | null> {
-        let nextScheduleChange = nextScheduledChangeCache.get(device.providerId);
+      async getNextScheduledChange(providerDevice: ProviderDevice): Promise<ScheduledChange | null> {
+        let nextScheduleChange = nextScheduledChangeCache.get(providerDevice.providerId);
 
         if (nextScheduleChange === undefined || (nextScheduleChange && nextScheduleChange.start < new Date().toISOString())) {
           const client = new TadoClient(await getAccessToken(), config.tado.home_id);
           const zonesState = await client.getZonesState();
-          const zoneState = zonesState[Number(device.providerId)];
+          const zoneState = zonesState[Number(providerDevice.providerId)];
 
           nextScheduleChange = zoneState.nextScheduleChange;
-          nextScheduledChangeCache.set(device.providerId, nextScheduleChange);
+          nextScheduledChangeCache.set(providerDevice.providerId, nextScheduleChange);
         }
 
         if (nextScheduleChange?.setting.power === 'ON') {
@@ -157,22 +157,22 @@ ProviderDevice.registerProvider('tado', {
         return null;
       },
 
-      async getScheduledTemperatureAtTime(device: ProviderDevice, timestamp: Date): Promise<number | null> {
-        let timetableBlocks = deviceTimetableCache.get(device.providerId);
+      async getScheduledTemperatureAtTime(providerDevice: ProviderDevice, timestamp: Date): Promise<number | null> {
+        let timetableBlocks = deviceTimetableCache.get(providerDevice.providerId);
 
         if (timetableBlocks === undefined) {
           const client = new TadoClient(await getAccessToken(), config.tado.home_id);
-          const activeTimetableId = await client.getActiveTimetableId(device.providerId);
+          const activeTimetableId = await client.getActiveTimetableId(providerDevice.providerId);
 
-          timetableBlocks = await client.getTimetableBlocks(device.providerId, activeTimetableId);
-          deviceTimetableCache.set(device.providerId, timetableBlocks);
+          timetableBlocks = await client.getTimetableBlocks(providerDevice.providerId, activeTimetableId);
+          deviceTimetableCache.set(providerDevice.providerId, timetableBlocks);
         }
 
         return getTimetabledTemperature(timetableBlocks, dayjs(timestamp));
       },
 
-      async getWarmupRate(device: ProviderDevice): Promise<number> {
-        const thermostat = device.getCapabilityInstance('THERMOSTAT');
+      async getWarmupRate(providerDevice: ProviderDevice): Promise<number> {
+        const thermostat = providerDevice.getCapabilityInstance('THERMOSTAT');
         const until = new Date();
         const since = dayjs(until).subtract(90, 'days').toDate();
 
@@ -185,7 +185,7 @@ ProviderDevice.registerProvider('tado', {
 
         const warmupRates = (
           await Promise.all(fullPowerPeriods.map(async ({ start, end }) => {
-            const tempHistory = await device.getCapabilityInstance('TEMPERATURE_SENSOR').getCurrentTemperatureHistory({ since: start, until: end! });
+            const tempHistory = await providerDevice.getCapabilityInstance('TEMPERATURE_SENSOR').getCurrentTemperatureHistory({ since: start, until: end! });
             const tempAtStart = tempHistory.at(-1)?.value;
             const tempAtEnd = tempHistory[0]?.value;
 
@@ -219,13 +219,13 @@ ProviderDevice.registerProvider('tado', {
     for (const zone of zones) {
       if (zone.type === 'HEATING') {
         const zoneId = String(zone.id);
-        const knownDevice = await ProviderDevice.findOrBuildByProviderId('tado', zoneId);
+        const providerDevice = await ProviderDevice.findOrBuildByProviderId('tado', zoneId);
 
-        knownDevice.manufacturer = 'tado';
-        knownDevice.model = zone.devices[0]?.deviceType ?? 'Unknown';
+        providerDevice.manufacturer = 'tado';
+        providerDevice.model = zone.devices[0]?.deviceType ?? 'Unknown';
 
-        await knownDevice.saveWithDevice(`${zone.name} Thermostat`);
-        await knownDevice.getCapabilityInstance('THERMOSTAT').setSetbackTemperatureState(await client.getMinimumAwayTemperatureForZone(zoneId));
+        await providerDevice.saveWithDevice(`${zone.name} Thermostat`);
+        await providerDevice.getCapabilityInstance('THERMOSTAT').setSetbackTemperatureState(await client.getMinimumAwayTemperatureForZone(zoneId));
       }
     }
   }
@@ -233,34 +233,34 @@ ProviderDevice.registerProvider('tado', {
 
 nowAndSetCron(createBackgroundTransaction('tado:sync', async () => {
   const client = new TadoClient(await getAccessToken(), config.tado.home_id);
-  const devices = await ProviderDevice.findByProvider('tado');
+  const providerDevices = await ProviderDevice.findByProvider('tado');
   const zonesState = await client.getZonesState();
   const zones = await getZonesFetchedWithinTheLastHour(client);
 
-  for (const device of devices) {
-    const thermostatCapability = device.getCapabilityInstance('THERMOSTAT');
-    const zoneState = zonesState[Number(device.providerId)];
+  for (const providerDevice of providerDevices) {
+    const thermostatCapability = providerDevice.getCapabilityInstance('THERMOSTAT');
+    const zoneState = zonesState[Number(providerDevice.providerId)];
 
     if (zoneState === undefined) {
-      logger.warn(`Tado: No zone state found for zone ${device.providerId}`);
+      logger.warn(`Tado: No zone state found for zone ${providerDevice.providerId}`);
       continue;
     }
 
-    const zoneDevices = zones.find(z => String(z.id) === device.providerId)?.devices ?? [];
+    const zoneDevices = zones.find(z => String(z.id) === providerDevice.providerId)?.devices ?? [];
     // A valve whose battery is too flat to drive its motor stays stuck calibrating, while still reporting temperature and staying ONLINE.
     const hasUncalibratedValve = zoneDevices.some(d => d.mountingState && d.mountingState.value !== 'CALIBRATED');
     const isPassive = config.tado.passive_zone_names.includes((await thermostatCapability.getDevice()).name);
 
     await Promise.all([
-      device.getCapabilityInstance('BATTERY_LOW_INDICATOR').setIsBatteryLowState(zoneDevices.some(d => d.batteryState === 'LOW')),
-      device.getCapabilityInstance('HUMIDITY_SENSOR').setHumidityState(zoneState.sensorDataPoints.humidity.percentage, new Date(zoneState.sensorDataPoints.humidity.timestamp)),
+      providerDevice.getCapabilityInstance('BATTERY_LOW_INDICATOR').setIsBatteryLowState(zoneDevices.some(d => d.batteryState === 'LOW')),
+      providerDevice.getCapabilityInstance('HUMIDITY_SENSOR').setHumidityState(zoneState.sensorDataPoints.humidity.percentage, new Date(zoneState.sensorDataPoints.humidity.timestamp)),
 
       thermostatCapability.setPowerState(zoneState.activityDataPoints.heatingPower.percentage, new Date(zoneState.activityDataPoints.heatingPower.timestamp)),
       thermostatCapability.setIsOnState(zoneState.activityDataPoints.heatingPower.percentage > 0, new Date(zoneState.activityDataPoints.heatingPower.timestamp)),
-      device.getCapabilityInstance('TEMPERATURE_SENSOR').setCurrentTemperatureState(zoneState.sensorDataPoints.insideTemperature.celsius, new Date(zoneState.sensorDataPoints.insideTemperature.timestamp)),
+      providerDevice.getCapabilityInstance('TEMPERATURE_SENSOR').setCurrentTemperatureState(zoneState.sensorDataPoints.insideTemperature.celsius, new Date(zoneState.sensorDataPoints.insideTemperature.timestamp)),
       thermostatCapability.setTargetTemperatureState(zoneState.setting.power === 'ON' ? zoneState.setting.temperature.celsius : 0, new Date()),
       thermostatCapability.setIsPassiveState(isPassive),
-      device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(zoneState.link.state === 'ONLINE' && !hasUncalibratedValve)
+      providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(zoneState.link.state === 'ONLINE' && !hasUncalibratedValve)
     ]);
   }
 }), config.tado.sync_cron);

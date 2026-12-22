@@ -108,10 +108,10 @@ export interface DHWBoostSchedule {
 }
 
 export interface ProviderHeatPumpCapability extends ProviderHeatPumpCapabilityBase {
-  getPlannedDHWWindow(device: ProviderDevice): DHWPlannedWindow | null;
-  getDHWBoostSchedule(device: ProviderDevice): DHWBoostSchedule | null;
-  setDHWBoostMinutes(device: ProviderDevice, minutes: DHWBoostMinutes): Promise<void>;
-  getLegionellaCycles(device: ProviderDevice, since: Date, until: Date, limit?: number): Promise<Date[]>;
+  getPlannedDHWWindow(providerDevice: ProviderDevice): DHWPlannedWindow | null;
+  getDHWBoostSchedule(providerDevice: ProviderDevice): DHWBoostSchedule | null;
+  setDHWBoostMinutes(providerDevice: ProviderDevice, minutes: DHWBoostMinutes): Promise<void>;
+  getLegionellaCycles(providerDevice: ProviderDevice, since: Date, until: Date, limit?: number): Promise<Date[]>;
 }
 
 export type ScheduledChange = {
@@ -120,11 +120,11 @@ export type ScheduledChange = {
 };
 
 export interface ProviderThermostatCapability extends ProviderThermostatCapabilityBase {
-  getNextScheduledChange(device: ProviderDevice): Promise<ScheduledChange | null>;
-  getScheduledTemperatureAtTime(device: ProviderDevice, timestamp: Date): Promise<number | null>;
-  setTargetTemperatureUntilNextScheduledChange(device: ProviderDevice, value: number): Promise<void>;
-  setTargetTemperatureUntil(device: ProviderDevice, value: number, until: Date): Promise<void>;
-  getWarmupRate(device: ProviderDevice): Promise<number>;
+  getNextScheduledChange(providerDevice: ProviderDevice): Promise<ScheduledChange | null>;
+  getScheduledTemperatureAtTime(providerDevice: ProviderDevice, timestamp: Date): Promise<number | null>;
+  setTargetTemperatureUntilNextScheduledChange(providerDevice: ProviderDevice, value: number): Promise<void>;
+  setTargetTemperatureUntil(providerDevice: ProviderDevice, value: number, until: Date): Promise<void>;
+  getWarmupRate(providerDevice: ProviderDevice): Promise<number>;
 }
 
 export interface ScheduleChargeRequest {
@@ -148,9 +148,9 @@ export interface PlannedChargeBlock {
 }
 
 export interface ProviderElectricVehicleCapability extends ProviderElectricVehicleCapabilityBase {
-  getNextChargeSchedule(device: ProviderDevice): ScheduledCharge | null;
-  setManualChargeSchedule(device: ProviderDevice, schedule: ScheduleChargeRequest | null): Promise<void>;
-  getPlannedChargeBlocks(device: ProviderDevice): PlannedChargeBlock[];
+  getNextChargeSchedule(providerDevice: ProviderDevice): ScheduledCharge | null;
+  setManualChargeSchedule(providerDevice: ProviderDevice, schedule: ScheduleChargeRequest | null): Promise<void>;
+  getPlannedChargeBlocks(providerDevice: ProviderDevice): PlannedChargeBlock[];
 }
 
 export interface ProviderMotionSensorSensitivityCapability extends ProviderMotionSensorSensitivityCapabilityBase {
@@ -159,7 +159,7 @@ export interface ProviderMotionSensorSensitivityCapability extends ProviderMotio
   // all) is the provider's own business - e.g. Z-Wave nodes sleep, so a write sits
   // unconfirmed until the device next checks in, whereas mains-powered devices
   // confirm synchronously and never report one.
-  getPendingSensitivity(device: ProviderDevice): number | null;
+  getPendingSensitivity(providerDevice: ProviderDevice): number | null;
 }
 
 export interface TelevisionSource {
@@ -168,7 +168,7 @@ export interface TelevisionSource {
 }
 
 export interface ProviderTelevisionCapability extends ProviderTelevisionCapabilityBase {
-  getAvailableSources(device: ProviderDevice): TelevisionSource[];
+  getAvailableSources(providerDevice: ProviderDevice): TelevisionSource[];
 }
 
 export type PlaybackAction = 'pause' | 'resume' | 'stop' | 'next';
@@ -182,11 +182,11 @@ export interface MediaSearchResult {
 }
 
 export interface ProviderMediaPlayerCapability extends ProviderMediaPlayerCapabilityBase {
-  playMedia(device: ProviderDevice, uri: string): Promise<void>;
-  controlPlayback(device: ProviderDevice, action: PlaybackAction): Promise<void>;
+  playMedia(providerDevice: ProviderDevice, uri: string): Promise<void>;
+  controlPlayback(providerDevice: ProviderDevice, action: PlaybackAction): Promise<void>;
   // The first is used when no account is asked for.
-  getAccounts(device: ProviderDevice): string[];
-  searchMedia(device: ProviderDevice, query: string, type: MediaType, account: string | null, signal?: AbortSignal): Promise<MediaSearchResult | null>;
+  getAccounts(providerDevice: ProviderDevice): string[];
+  searchMedia(providerDevice: ProviderDevice, query: string, type: MediaType, account: string | null, signal?: AbortSignal): Promise<MediaSearchResult | null>;
 }
 
 export type SpeakerSound = 'beeps' | 'siren' | 'doorbell';
@@ -195,11 +195,11 @@ export type SpeakerSound = 'beeps' | 'siren' | 'doorbell';
 export type Announcement = { text: string; voice?: string } | { sound: SpeakerSound };
 
 export type ProviderSpeakerCapability = {
-  emitSound(device: ProviderDevice, announcements: Announcement[]): Promise<void>;
+  emitSound(providerDevice: ProviderDevice, announcements: Announcement[]): Promise<void>;
 }
 
 export type ProviderEnergyCostCapability = {
-  getForecastSlots(device: ProviderDevice, since: Date, until: Date): Promise<PriceSlot[]>;
+  getForecastSlots(providerDevice: ProviderDevice, since: Date, until: Date): Promise<PriceSlot[]>;
 }
 
 export interface DishwasherScheduledRun {
@@ -209,6 +209,6 @@ export interface DishwasherScheduledRun {
 }
 
 export type ProviderDishwasherCapability = {
-  getScheduledRun(device: ProviderDevice): DishwasherScheduledRun | null;
-  scheduleToFinishBy(device: ProviderDevice, finishBy: Date): Promise<DishwasherScheduledRun>;
+  getScheduledRun(providerDevice: ProviderDevice): DishwasherScheduledRun | null;
+  scheduleToFinishBy(providerDevice: ProviderDevice, finishBy: Date): Promise<DishwasherScheduledRun>;
 }

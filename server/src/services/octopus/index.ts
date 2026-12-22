@@ -28,11 +28,11 @@ ProviderDevice.registerProvider('octopus', {
   // contaminate the trailing median built from - a settled price.
   provideEnergyCostCapability() {
     return {
-      async getForecastSlots(device: ProviderDevice, since: Date, until: Date): Promise<PriceSlot[]> {
+      async getForecastSlots(providerDevice: ProviderDevice, since: Date, until: Date): Promise<PriceSlot[]> {
         // Two days, since the 24h before a clock change spans 23 or 25 local
         // hours and so misses one time of day.
         const recentStart = dayjs(since).subtract(2, 'day').toDate();
-        const events = await device.getCapabilityInstance('ENERGY_COST').getUnitRateHistory({ since: recentStart, until: since });
+        const events = await providerDevice.getCapabilityInstance('ENERGY_COST').getUnitRateHistory({ since: recentStart, until: since });
 
         return repeatLatestDay(toPriceSlots(events, recentStart, since), since, until);
       },
@@ -40,28 +40,28 @@ ProviderDevice.registerProvider('octopus', {
   },
 
   async synchronize() {
-    const device = await ProviderDevice.findOrBuildByProviderId('octopus', PROVIDER_ID);
+    const providerDevice = await ProviderDevice.findOrBuildByProviderId('octopus', PROVIDER_ID);
 
-    device.manufacturer = 'Octopus Energy';
-    device.model = 'Smart Meter';
+    providerDevice.manufacturer = 'Octopus Energy';
+    providerDevice.model = 'Smart Meter';
 
-    device.meta.telemetryDeviceId = await getSmartMeterDeviceId(config.octopus.account_number);
+    providerDevice.meta.telemetryDeviceId = await getSmartMeterDeviceId(config.octopus.account_number);
 
-    await device.saveWithDevice('Electricity Meter');
+    await providerDevice.saveWithDevice('Electricity Meter');
   },
 });
 
 // Fetches a time-series forward from the latest stored event (or the
 // device's creation when there is none) and applies each item.
 async function sync<T>(
-  device: ProviderDevice,
+  providerDevice: ProviderDevice,
   until: Date,
   getLatest: () => Promise<{ start: Date } | null>,
   fetchItems: (since: Date, until: Date) => Promise<T[]>,
   apply: (item: T) => Promise<unknown>
 ) {
   const latest = await getLatest();
-  const since = latest?.start ?? device.createdAt;
+  const since = latest?.start ?? providerDevice.createdAt;
 
   for (const item of await fetchItems(since, until)) {
     await apply(item);
@@ -71,23 +71,23 @@ async function sync<T>(
 // Unit rates / standing charges only - current power comes from the live
 // smart-meter telemetry poll below, since Octopus's half-hourly consumption
 // endpoint runs ~24h (or more) behind and shouldn't be presented as "current".
-async function pollRates(device: ProviderDevice) {
+async function pollRates(providerDevice: ProviderDevice) {
   const until = dayjs().add(FORWARD_WINDOW_HOURS, 'hour').toDate();
   const agreements = await getAgreements();
-  const energyCost = device.getCapabilityInstance('ENERGY_COST');
+  const energyCost = providerDevice.getCapabilityInstance('ENERGY_COST');
 
   // Unit rates / standing charges: on Agile, Octopus publishes the next day's
   // rates around 16:00, so fetching ahead of `now` records them as ordinary
   // forward-dated events for the DHW / EV schedulers to plan against.
   await sync(
-    device, until,
+    providerDevice, until,
     () => energyCost.getUnitRateEvent(),
     (since, to) => getUnitRates(agreements, since, to),
     (rate) => energyCost.setUnitRateState(rate.value, rate.start)
   );
 
   await sync(
-    device, until,
+    providerDevice, until,
     () => energyCost.getStandingChargeEvent(),
     (since, to) => getStandingCharges(agreements, since, to),
     (standingCharge) => energyCost.setStandingChargeState(standingCharge.value, standingCharge.start)
@@ -98,10 +98,10 @@ async function pollRates(device: ProviderDevice) {
 // (on Agile, tomorrow's publish ~16:00-19:00), the DHW / EV schedulers can't
 // plan and just sit off - so tell admins.
 async function checkForwardPricesAvailable() {
-  const device = await ProviderDevice.findByProviderIdOrError('octopus', PROVIDER_ID);
+  const providerDevice = await ProviderDevice.findByProviderIdOrError('octopus', PROVIDER_ID);
   const now = new Date();
   const until = dayjs(now).add(24, 'hour').toDate();
-  const events = await device.getCapabilityInstance('ENERGY_COST').getUnitRateHistory({ since: now, until });
+  const events = await providerDevice.getCapabilityInstance('ENERGY_COST').getUnitRateHistory({ since: now, until });
 
   if (haveForecastThrough(events, until)) {
     return;
@@ -111,15 +111,15 @@ async function checkForwardPricesAvailable() {
 
   await Log.notify({
     severity: 'notice',
-    devices: [await device.getDevice()],
+    devices: [await providerDevice.getDevice()],
     message: 'No Octopus prices available for the next 24 hours yet. Devices relying on forecasting (e.g. DHW and EV) are impacted.',
   });
 }
 
 // Home Mini telemetry: near-real-time (sub-minute) wattage readings, polled
 // far more frequently than the half-hourly consumption/rates data above.
-async function pollCurrentPower(device: ProviderDevice) {
-  const telemetryDeviceId = device.meta.telemetryDeviceId as string | undefined;
+async function pollCurrentPower(providerDevice: ProviderDevice) {
+  const telemetryDeviceId = providerDevice.meta.telemetryDeviceId as string | undefined;
 
   // synchronize() persists this and runs fire-and-forget at provider
   // registration, so it may not have completed yet on a fresh start - skip
@@ -130,10 +130,10 @@ async function pollCurrentPower(device: ProviderDevice) {
   }
 
   const now = new Date();
-  const energyMonitor = device.getCapabilityInstance('ENERGY_MONITOR');
+  const energyMonitor = providerDevice.getCapabilityInstance('ENERGY_MONITOR');
 
   await sync(
-    device, now,
+    providerDevice, now,
     () => energyMonitor.getCurrentPowerEvent(),
     (since, until) => getTelemetry(telemetryDeviceId, since, until),
     (reading) => energyMonitor.setCurrentPowerState(reading.demandWatts, reading.readAt, now)
@@ -141,15 +141,15 @@ async function pollCurrentPower(device: ProviderDevice) {
 }
 
 nowAndSetCron(createBackgroundTransaction('octopus:poll-rates', async () => {
-  const device = await ProviderDevice.findByProviderIdOrError('octopus', PROVIDER_ID);
+  const providerDevice = await ProviderDevice.findByProviderIdOrError('octopus', PROVIDER_ID);
 
-  await pollRates(device);
+  await pollRates(providerDevice);
 }), config.octopus.poll_rates_cron);
 
 nowAndSetCron(createBackgroundTransaction('octopus:poll-current-power', async () => {
-  const device = await ProviderDevice.findByProviderIdOrError('octopus', PROVIDER_ID);
+  const providerDevice = await ProviderDevice.findByProviderIdOrError('octopus', PROVIDER_ID);
 
-  await pollCurrentPower(device);
+  await pollCurrentPower(providerDevice);
 }), config.octopus.poll_current_power_cron);
 
 setCron(

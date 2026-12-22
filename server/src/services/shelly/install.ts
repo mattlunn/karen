@@ -5,16 +5,16 @@ import Gen2PlusDeviceClient from './client/gen2plus-device';
 
 export async function installWifiDevice(ip: string, name: string, roomId: number): Promise<ProviderDevice> {
   const { model, mqttId } = await setUpWifiDevice(ip);
-  const device = await ProviderDevice.findOrBuildByProviderId('shelly', mqttId);
+  const providerDevice = await ProviderDevice.findOrBuildByProviderId('shelly', mqttId);
 
-  device.manufacturer = 'Shelly';
-  device.model = model;
+  providerDevice.manufacturer = 'Shelly';
+  providerDevice.model = model;
 
-  delete device.meta.endpoint;
+  delete providerDevice.meta.endpoint;
 
-  await device.saveWithDevice(name, roomId);
+  await providerDevice.saveWithDevice(name, roomId);
 
-  return device;
+  return providerDevice;
 }
 
 // Puts the device on our MQTT broker, then reboots it.
@@ -73,29 +73,29 @@ export async function installBluSensor(ip: string, mac: string, name: string, ro
     await client.enableMqttRpcNotifications();
   }
 
-  const device = await ProviderDevice.findOrBuildByProviderId('shelly', mac);
+  const providerDevice = await ProviderDevice.findOrBuildByProviderId('shelly', mac);
 
-  device.manufacturer = 'Shelly';
-  device.model = model;
-  device.meta.gatewayProviderId = gatewayProviderId;
-  device.meta.bthomeDeviceId = bthomeDevice.id;
-  device.meta.sensors = bthomeDevice.sensors;
+  providerDevice.manufacturer = 'Shelly';
+  providerDevice.model = model;
+  providerDevice.meta.gatewayProviderId = gatewayProviderId;
+  providerDevice.meta.bthomeDeviceId = bthomeDevice.id;
+  providerDevice.meta.sensors = bthomeDevice.sensors;
 
-  await device.saveWithDevice(name, roomId);
+  await providerDevice.saveWithDevice(name, roomId);
 
-  return device;
+  return providerDevice;
 }
 
 // Shelly Plus Plug UK is a generic relay with no way to tell from the hardware alone
 // whether it's wired to a light or something else, so this is asked of a human at
 // install time and stored rather than inferred.
-export async function installCapabilityType(device: ProviderDevice, capabilityType: 'light' | 'switch'): Promise<ProviderDevice> {
-  device.meta.capabilityType = capabilityType;
+export async function installCapabilityType(providerDevice: ProviderDevice, capabilityType: 'light' | 'switch'): Promise<ProviderDevice> {
+  providerDevice.meta.capabilityType = capabilityType;
 
-  await device.save();
-  await device.syncCapabilityInstances();
+  await providerDevice.save();
+  await providerDevice.syncCapabilityInstances();
 
-  return device;
+  return providerDevice;
 }
 
 // Installs each CT clamp channel of an energy meter that's already been set up via setUpWifiDevice.
@@ -121,21 +121,21 @@ export async function installEnergyMeterChannels(ip: string, roomId: number): Pr
     throw new Error(`${unnamed.length} channel(s) on ${ip} have no name. Name each one after the appliance its clamp is around, in the Shelly app.`);
   }
 
-  const devices: ProviderDevice[] = [];
+  const providerDevices: ProviderDevice[] = [];
 
   for (const channel of channels) {
     const providerId = `${mqttId}:${channel.id}`;
-    const device = await ProviderDevice.findOrBuildByProviderId('shelly', providerId);
+    const providerDevice = await ProviderDevice.findOrBuildByProviderId('shelly', providerId);
 
-    device.manufacturer = 'Shelly';
-    device.model = model;
+    providerDevice.manufacturer = 'Shelly';
+    providerDevice.model = model;
 
-    await device.saveWithDevice(`${channel.name} Energy Monitor`, roomId);
+    await providerDevice.saveWithDevice(`${channel.name} Energy Monitor`, roomId);
 
-    devices.push(device);
+    providerDevices.push(providerDevice);
   }
 
-  return devices;
+  return providerDevices;
 }
 
 // Records the zone layout for a Presence sensor that's already been installed via
@@ -151,9 +151,9 @@ export async function installPresenceZones(ip: string): Promise<ProviderDevice> 
   }
 
   const mqttId = await client.getMqttId();
-  const device = await ProviderDevice.findByProviderId('shelly', mqttId);
+  const providerDevice = await ProviderDevice.findByProviderId('shelly', mqttId);
 
-  if (!device) {
+  if (!providerDevice) {
     throw new Error(`No device found for ${mqttId}. Install it via the WiFi/MQTT flow first.`);
   }
 
@@ -163,10 +163,10 @@ export async function installPresenceZones(ip: string): Promise<ProviderDevice> 
     throw new Error(`No presence zones are configured on ${ip}. Set them up in the Shelly app first.`);
   }
 
-  device.meta.zones = zones;
+  providerDevice.meta.zones = zones;
 
-  await device.save();
-  await device.syncCapabilityInstances();
+  await providerDevice.save();
+  await providerDevice.syncCapabilityInstances();
 
-  return device;
+  return providerDevice;
 }

@@ -17,19 +17,19 @@ export async function isAtHome(ev: ElectricVehicleInstance): Promise<boolean> {
 }
 
 // Charging elsewhere is on someone else's meter, so it isn't this house's load.
-async function updateCurrentPower(device: ProviderDevice, now: Date, reportedAt: Date): Promise<void> {
-  const ev = device.getCapabilityInstance('ELECTRIC_VEHICLE');
+async function updateCurrentPower(providerDevice: ProviderDevice, now: Date, reportedAt: Date): Promise<void> {
+  const ev = providerDevice.getCapabilityInstance('ELECTRIC_VEHICLE');
   const [isCharging, atHome] = await Promise.all([ev.getIsCharging(), isAtHome(ev)]);
 
-  await device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(
+  await providerDevice.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(
     isCharging && atHome ? config.vehicle.charge_power_watts : 0,
     now,
     reportedAt
   );
 }
 
-export async function processVehicle(device: ProviderDevice, vehicle: BridgeVehicle): Promise<void> {
-  const ev = device.getCapabilityInstance('ELECTRIC_VEHICLE');
+export async function processVehicle(providerDevice: ProviderDevice, vehicle: BridgeVehicle): Promise<void> {
+  const ev = providerDevice.getCapabilityInstance('ELECTRIC_VEHICLE');
   const now = new Date();
   const reportedAt = vehicle.last_updated_at === null ? now : dayjs(vehicle.last_updated_at).toDate();
 
@@ -71,5 +71,5 @@ export async function processVehicle(device: ProviderDevice, vehicle: BridgeVehi
     await ev.setIsPrecoolingState(mode === 'COOL', now, reportedAt);
   }
 
-  await updateCurrentPower(device, now, reportedAt);
+  await updateCurrentPower(providerDevice, now, reportedAt);
 }

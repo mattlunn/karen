@@ -162,7 +162,7 @@ export async function calculateDailyHeatPumpMetrics(
   }
 }
 
-export async function storeRunningMetrics(device: ProviderDevice, capability: HeatPumpInstance): Promise<void> {
+export async function storeRunningMetrics(providerDevice: ProviderDevice, capability: HeatPumpInstance): Promise<void> {
   const latestEvents = await Promise.all([
     capability.getDayCoPEvent(),
     capability.getDayPowerEvent(),
@@ -188,7 +188,7 @@ export async function storeRunningMetrics(device: ProviderDevice, capability: He
   const now = new Date();
   const today = dayjs(now).startOf('day');
   const dayMetricsStart = latestTimestamp === null
-    ? dayjs(device.createdAt).startOf('day')
+    ? dayjs(providerDevice.createdAt).startOf('day')
     : dayjs(latestTimestamp).startOf('day');
 
   for (let day = dayMetricsStart; day.isSameOrBefore(today); day = day.add(1, 'day').startOf('day')) {

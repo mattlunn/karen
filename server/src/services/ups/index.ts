@@ -12,8 +12,8 @@ function fetchVariables() {
   return listVariables(config.ups.host, config.ups.port, config.ups.ups_name, config.ups.connect_timeout_milliseconds);
 }
 
-async function storeVariables(device: ProviderDevice, variables: Record<string, string>): Promise<void> {
-  const ups = device.getCapabilityInstance('UNINTERRUPTIBLE_POWER_SUPPLY');
+async function storeVariables(providerDevice: ProviderDevice, variables: Record<string, string>): Promise<void> {
+  const ups = providerDevice.getCapabilityInstance('UNINTERRUPTIBLE_POWER_SUPPLY');
   const flags = (variables['ups.status'] ?? '').split(' ');
   const batteryPercentage = toNumberOrNull(variables['battery.charge']);
   const runtimeSeconds = toNumberOrNull(variables['battery.runtime']);
@@ -21,7 +21,7 @@ async function storeVariables(device: ProviderDevice, variables: Record<string, 
   await ups.setNeedsBatteryReplacementState(flags.includes('RB'));
 
   if (batteryPercentage !== null) {
-    await device.getCapabilityInstance('BATTERY_LEVEL_INDICATOR').setBatteryPercentageState(batteryPercentage);
+    await providerDevice.getCapabilityInstance('BATTERY_LEVEL_INDICATOR').setBatteryPercentageState(batteryPercentage);
   }
 
   if (runtimeSeconds !== null) {
@@ -40,25 +40,25 @@ ProviderDevice.registerProvider('ups', {
   },
 
   async synchronize() {
-    const device = await ProviderDevice.findOrBuildByProviderId('ups', PROVIDER_ID);
+    const providerDevice = await ProviderDevice.findOrBuildByProviderId('ups', PROVIDER_ID);
 
     // Saved before reading the UPS, so the poll has a device to mark offline when the NAS can't be reached.
-    await device.saveWithDevice('UPS');
+    await providerDevice.saveWithDevice('UPS');
 
     const variables = await fetchVariables();
 
-    device.manufacturer = variables['device.mfr'] ?? variables['ups.mfr'] ?? device.manufacturer;
-    device.model = variables['device.model'] ?? variables['ups.model'] ?? device.model;
+    providerDevice.manufacturer = variables['device.mfr'] ?? variables['ups.mfr'] ?? providerDevice.manufacturer;
+    providerDevice.model = variables['device.model'] ?? variables['ups.model'] ?? providerDevice.model;
 
-    await device.save();
+    await providerDevice.save();
   }
 });
 
 nowAndSetCron(createBackgroundTransaction('ups:poll', async () => {
-  const device = await ProviderDevice.findByProviderId('ups', PROVIDER_ID);
+  const providerDevice = await ProviderDevice.findByProviderId('ups', PROVIDER_ID);
 
   // synchronize() creates it, and may not have finished on the first run after startup.
-  if (device === null) {
+  if (providerDevice === null) {
     return;
   }
 
@@ -68,10 +68,10 @@ nowAndSetCron(createBackgroundTransaction('ups:poll', async () => {
     variables = await fetchVariables();
   } catch (e) {
     logger.warn({ err: e }, 'Unable to read the UPS from its NUT server');
-    await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false);
+    await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false);
     return;
   }
 
-  await storeVariables(device, variables);
-  await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(true);
+  await storeVariables(providerDevice, variables);
+  await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(true);
 }), config.ups.poll_cron);

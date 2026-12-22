@@ -33,7 +33,7 @@ const WAKE_UP_COMMAND_CLASS = 132;
 
 type DeviceHandler<T extends boolean | number | string = boolean | number | string> = {
   propertyKey: string,
-  propertyMapper(device: ProviderDevice, value: T): Promise<unknown>,
+  propertyMapper(providerDevice: ProviderDevice, value: T): Promise<unknown>,
 };
 
 const deviceHandlers = new Map<string, DeviceHandler<any>[]>();
@@ -44,10 +44,10 @@ const BATTERY_COMMAND_CLASS = 128;
 // so any level report means the battery is no longer low.
 const batteryLevelHandler: DeviceHandler<number> = {
   propertyKey: 'Battery.level',
-  propertyMapper(device: ProviderDevice, value: number) {
+  propertyMapper(providerDevice: ProviderDevice, value: number) {
     return Promise.all([
-      device.getCapabilityInstance('BATTERY_LEVEL_INDICATOR').setBatteryPercentageState(value),
-      device.getCapabilityInstance('BATTERY_LOW_INDICATOR').setIsBatteryLowState(false)
+      providerDevice.getCapabilityInstance('BATTERY_LEVEL_INDICATOR').setBatteryPercentageState(value),
+      providerDevice.getCapabilityInstance('BATTERY_LOW_INDICATOR').setIsBatteryLowState(false)
     ]);
   }
 };
@@ -56,42 +56,42 @@ deviceHandlers.set('Fibargroup FGMS001', [
   // One motion change arrives as several frames (which ones depends on firmware), and any of them can be lost.
   {
     propertyKey: 'Notification.Home Security.Motion sensor status',
-    propertyMapper(device: ProviderDevice, value: number) {
-      return device.getCapabilityInstance('MOTION_SENSOR').setHasMotionState(value !== 0);
+    propertyMapper(providerDevice: ProviderDevice, value: number) {
+      return providerDevice.getCapabilityInstance('MOTION_SENSOR').setHasMotionState(value !== 0);
     }
   },
   {
     propertyKey: 'Binary Sensor.Any',
-    propertyMapper(device: ProviderDevice, value: boolean) {
-      return device.getCapabilityInstance('MOTION_SENSOR').setHasMotionState(value);
+    propertyMapper(providerDevice: ProviderDevice, value: boolean) {
+      return providerDevice.getCapabilityInstance('MOTION_SENSOR').setHasMotionState(value);
     }
   },
   {
     propertyKey: 'Basic.currentValue',
-    propertyMapper(device: ProviderDevice, value: number) {
-      return device.getCapabilityInstance('MOTION_SENSOR').setHasMotionState(value !== 0);
+    propertyMapper(providerDevice: ProviderDevice, value: number) {
+      return providerDevice.getCapabilityInstance('MOTION_SENSOR').setHasMotionState(value !== 0);
     }
   },
   {
     propertyKey: 'Multilevel Sensor.Air temperature',
-    propertyMapper(device: ProviderDevice, value: number) {
-      return device.getCapabilityInstance('TEMPERATURE_SENSOR').setCurrentTemperatureState(value);
+    propertyMapper(providerDevice: ProviderDevice, value: number) {
+      return providerDevice.getCapabilityInstance('TEMPERATURE_SENSOR').setCurrentTemperatureState(value);
     }
   },
   {
     propertyKey: 'Multilevel Sensor.Illuminance',
-    propertyMapper(device: ProviderDevice, value: number) {
-      return device.getCapabilityInstance('LIGHT_SENSOR').setIlluminanceState(value);
+    propertyMapper(providerDevice: ProviderDevice, value: number) {
+      return providerDevice.getCapabilityInstance('LIGHT_SENSOR').setIlluminanceState(value);
     }
   },
   batteryLevelHandler,
   {
     propertyKey: 'Configuration.1',
-    async propertyMapper(device: ProviderDevice, value: number) {
-      device.meta.pendingSensitivity = undefined;
-      await device.save();
+    async propertyMapper(providerDevice: ProviderDevice, value: number) {
+      providerDevice.meta.pendingSensitivity = undefined;
+      await providerDevice.save();
 
-      return device.getCapabilityInstance('MOTION_SENSOR_SENSITIVITY').setSensitivityState(zwaveToSensitivity(value));
+      return providerDevice.getCapabilityInstance('MOTION_SENSOR_SENSITIVITY').setSensitivityState(zwaveToSensitivity(value));
     }
   }
 ]);
@@ -99,26 +99,26 @@ deviceHandlers.set('Fibargroup FGMS001', [
 deviceHandlers.set('AEON Labs ZW100', [
   {
     propertyKey: 'Binary Sensor.Any',
-    propertyMapper(device: ProviderDevice, value: boolean) {
-      return device.getCapabilityInstance('MOTION_SENSOR').setHasMotionState(value);
+    propertyMapper(providerDevice: ProviderDevice, value: boolean) {
+      return providerDevice.getCapabilityInstance('MOTION_SENSOR').setHasMotionState(value);
     }
   },
   {
     propertyKey: 'Multilevel Sensor.Air temperature',
-    propertyMapper(device: ProviderDevice, value: number) {
-      return device.getCapabilityInstance('TEMPERATURE_SENSOR').setCurrentTemperatureState(value);
+    propertyMapper(providerDevice: ProviderDevice, value: number) {
+      return providerDevice.getCapabilityInstance('TEMPERATURE_SENSOR').setCurrentTemperatureState(value);
     }
   },
   {
     propertyKey: 'Multilevel Sensor.Humidity',
-    propertyMapper(device: ProviderDevice, value: number) {
-      return device.getCapabilityInstance('HUMIDITY_SENSOR').setHumidityState(value);
+    propertyMapper(providerDevice: ProviderDevice, value: number) {
+      return providerDevice.getCapabilityInstance('HUMIDITY_SENSOR').setHumidityState(value);
     }
   },
   {
     propertyKey: 'Multilevel Sensor.Illuminance',
-    propertyMapper(device: ProviderDevice, value: number) {
-      return device.getCapabilityInstance('LIGHT_SENSOR').setIlluminanceState(value);
+    propertyMapper(providerDevice: ProviderDevice, value: number) {
+      return providerDevice.getCapabilityInstance('LIGHT_SENSOR').setIlluminanceState(value);
     }
   }
 ]);
@@ -126,10 +126,10 @@ deviceHandlers.set('AEON Labs ZW100', [
 deviceHandlers.set('Fibargroup FGD212', [
   {
     propertyKey: 'Multilevel Switch.currentValue',
-    propertyMapper(device: ProviderDevice, value: number) {
+    propertyMapper(providerDevice: ProviderDevice, value: number) {
       return Promise.all([
-        device.getCapabilityInstance('LIGHT').setBrightnessState(value),
-        device.getCapabilityInstance('LIGHT').setIsOnState(value !== 0)
+        providerDevice.getCapabilityInstance('LIGHT').setBrightnessState(value),
+        providerDevice.getCapabilityInstance('LIGHT').setIsOnState(value !== 0)
       ]);
     }
   },
@@ -137,8 +137,8 @@ deviceHandlers.set('Fibargroup FGD212', [
     // The Fibaro Dimmer 2 reports live power (W) via Multilevel Sensor CC,
     // not via the Meter CC (which carries the cumulative kWh reading).
     propertyKey: 'Multilevel Sensor.Power',
-    propertyMapper(device: ProviderDevice, value: number) {
-      return device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(value);
+    propertyMapper(providerDevice: ProviderDevice, value: number) {
+      return providerDevice.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(value);
     }
   }
 ]);
@@ -146,14 +146,14 @@ deviceHandlers.set('Fibargroup FGD212', [
 deviceHandlers.set('Zooz ZSE44', [
   {
     propertyKey: 'Multilevel Sensor.Humidity',
-    propertyMapper(device: ProviderDevice, value: number) {
-      return device.getCapabilityInstance('HUMIDITY_SENSOR').setHumidityState(value);
+    propertyMapper(providerDevice: ProviderDevice, value: number) {
+      return providerDevice.getCapabilityInstance('HUMIDITY_SENSOR').setHumidityState(value);
     }
   },
   {
     propertyKey: 'Multilevel Sensor.Air temperature',
-    propertyMapper(device: ProviderDevice, value: number) {
-      return device.getCapabilityInstance('TEMPERATURE_SENSOR').setCurrentTemperatureState(value);
+    propertyMapper(providerDevice: ProviderDevice, value: number) {
+      return providerDevice.getCapabilityInstance('TEMPERATURE_SENSOR').setCurrentTemperatureState(value);
     }
   },
   batteryLevelHandler
@@ -166,17 +166,17 @@ deviceHandlers.set('Fibargroup FGPB-101', [
 deviceHandlers.set('Yale SD-L1000-CH', [
   {
     propertyKey: 'Door Lock.boltStatus',
-    propertyMapper(device: ProviderDevice, value: string) {
-      return device.getCapabilityInstance('LOCK').setIsLockedState(value === 'locked');
+    propertyMapper(providerDevice: ProviderDevice, value: string) {
+      return providerDevice.getCapabilityInstance('LOCK').setIsLockedState(value === 'locked');
     }
   },
   {
     propertyKey: 'Notification.Access Control',
-    propertyMapper(device: ProviderDevice, value: number) {
+    propertyMapper(providerDevice: ProviderDevice, value: number) {
       // is_jammed is a momentary event, so only record an occurrence when the
       // lock reports a jam (value 11); other notifications are not "un-jams".
       if (value === 11) {
-        return device.getCapabilityInstance('LOCK').setIsJammedState(true);
+        return providerDevice.getCapabilityInstance('LOCK').setIsJammedState(true);
       }
 
       return Promise.resolve();
@@ -207,17 +207,17 @@ const getClient = (function () {
 
           client.on('event', async (data: any) => {
             if (data.source === 'node' && (data.event === 'alive' || data.event === 'dead')) {
-              const device = await ProviderDevice.findByProviderId('zwave', data.nodeId);
+              const providerDevice = await ProviderDevice.findByProviderId('zwave', data.nodeId);
 
-              if (device !== null && device.hasCapabilityType('CONNECTIVITY')) {
-                await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(data.event === 'alive');
+              if (providerDevice !== null && providerDevice.hasCapabilityType('CONNECTIVITY')) {
+                await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(data.event === 'alive');
               }
             }
 
             if (data.source === 'node' && data.event === 'value updated') {
               const deviceId = data.nodeId;
-              const device = await ProviderDevice.findByProviderIdOrError('zwave', deviceId);
-              const nodeType = `${device.manufacturer} ${device.model}`;
+              const providerDevice = await ProviderDevice.findByProviderIdOrError('zwave', deviceId);
+              const nodeType = `${providerDevice.manufacturer} ${providerDevice.model}`;
               const handlers = deviceHandlers.get(nodeType);
 
               if (handlers === undefined) {
@@ -227,24 +227,24 @@ const getClient = (function () {
                 const eventHandler = handlers.find(x => x.propertyKey === `${commandClassName}.${property}` || x.propertyKey === `${commandClassName}.${property}.${propertyKey}`);
 
                 if (eventHandler) {
-                  eventHandler.propertyMapper(device, data.args.newValue);
+                  eventHandler.propertyMapper(providerDevice, data.args.newValue);
                 }
               }
             }
 
             if (data.source === 'node' && data.event === 'notification' && data.ccId === BATTERY_COMMAND_CLASS && data.args.eventType === 'battery low') {
-              const device = await ProviderDevice.findByProviderIdOrError('zwave', data.nodeId);
+              const providerDevice = await ProviderDevice.findByProviderIdOrError('zwave', data.nodeId);
 
-              await device.getCapabilityInstance('BATTERY_LOW_INDICATOR').setIsBatteryLowState(true);
+              await providerDevice.getCapabilityInstance('BATTERY_LOW_INDICATOR').setIsBatteryLowState(true);
             }
 
             if (data.source === 'node' && data.event === 'value notification') {
               // Central Scene key attribute values: 0=single press, 1=released, 2=held, 3+=multi-press
               if (data.args.commandClassName === 'Central Scene' && data.args.value !== 1) {
-                const device = await ProviderDevice.findByProviderIdOrError('zwave', data.nodeId);
+                const providerDevice = await ProviderDevice.findByProviderIdOrError('zwave', data.nodeId);
                 const pressedAt = new Date();
 
-                await device.getCapabilityInstance('BUTTON').setPressedState(true, pressedAt);
+                await providerDevice.getCapabilityInstance('BUTTON').setPressedState(true, pressedAt);
               }
             }
           });
@@ -275,11 +275,11 @@ const getClient = (function () {
 ProviderDevice.registerProvider('zwave', {
   provideLightCapability() {
     return {
-      async setIsOn(device: ProviderDevice, isOn: boolean) {
+      async setIsOn(providerDevice: ProviderDevice, isOn: boolean) {
         const { makeRequest } = await getClient();
 
         await makeRequest('node.set_value', {
-          nodeId: Number(device.providerId),
+          nodeId: Number(providerDevice.providerId),
           valueId: {
             commandClass: 38,
             endpoint: 1,
@@ -289,11 +289,11 @@ ProviderDevice.registerProvider('zwave', {
         });
       },
 
-      async setBrightness(device: ProviderDevice, brightness: number) {
+      async setBrightness(providerDevice: ProviderDevice, brightness: number) {
         const { makeRequest } = await getClient();
 
         await makeRequest('node.set_value', {
-          nodeId: Number(device.providerId),
+          nodeId: Number(providerDevice.providerId),
           valueId: {
             commandClass: 38,
             endpoint: 1,
@@ -307,13 +307,13 @@ ProviderDevice.registerProvider('zwave', {
 
   provideMotionSensorSensitivityCapability() {
     return {
-      getPendingSensitivity(device: ProviderDevice) {
-        return (device.meta.pendingSensitivity as number | undefined) ?? null;
+      getPendingSensitivity(providerDevice: ProviderDevice) {
+        return (providerDevice.meta.pendingSensitivity as number | undefined) ?? null;
       },
 
-      async setSensitivity(device: ProviderDevice, sensitivity: number) {
-        device.meta.pendingSensitivity = sensitivity;
-        await device.save();
+      async setSensitivity(providerDevice: ProviderDevice, sensitivity: number) {
+        providerDevice.meta.pendingSensitivity = sensitivity;
+        await providerDevice.save();
 
         const { makeRequest } = await getClient();
 
@@ -324,7 +324,7 @@ ProviderDevice.registerProvider('zwave', {
         // once zwave-js's cache actually reflects the change, whenever that is.
         const result = await Promise.race([
           makeRequest('node.set_value', {
-            nodeId: Number(device.providerId),
+            nodeId: Number(providerDevice.providerId),
             valueId: {
               commandClass: 112,
               endpoint: 0,
@@ -336,7 +336,7 @@ ProviderDevice.registerProvider('zwave', {
         ]);
 
         if (result === 'timeout') {
-          logger.warn(`Timed out waiting for Z-Wave to confirm the sensitivity change was sent to device ${device.id}; it may still be queued for delivery`);
+          logger.warn(`Timed out waiting for Z-Wave to confirm the sensitivity change was sent to device ${providerDevice.id}; it may still be queued for delivery`);
         }
       }
     };
@@ -344,11 +344,11 @@ ProviderDevice.registerProvider('zwave', {
 
   provideLockCapability() {
     return {
-      async setIsLocked(device: ProviderDevice, isLocked: boolean): Promise<void> {
+      async setIsLocked(providerDevice: ProviderDevice, isLocked: boolean): Promise<void> {
         const client = await getClient();
 
         await client.makeRequest('node.set_value', {
-          nodeId: Number(device.providerId),
+          nodeId: Number(providerDevice.providerId),
           valueId: {
             commandClass: 98,
             endpoint: 0,
@@ -360,12 +360,12 @@ ProviderDevice.registerProvider('zwave', {
     };
   },
 
-  getCapabilityTypes(device) {
-    const deviceKey = `${device.manufacturer} ${device.model}`;
+  getCapabilityTypes(providerDevice) {
+    const deviceKey = `${providerDevice.manufacturer} ${providerDevice.model}`;
     const capabilities = deviceCapabilitiesMap.get(deviceKey);
 
     if (!capabilities) {
-      throw new Error(`Z-Wave device ${device.id} has unknown manufacturer/model: ${deviceKey}`);
+      throw new Error(`Z-Wave device ${providerDevice.id} has unknown manufacturer/model: ${deviceKey}`);
     }
 
     return capabilities;
@@ -445,14 +445,14 @@ ProviderDevice.registerProvider('zwave', {
           logger.warn(`ZWave does not know how to handle a device of type "${deviceKey}" (Device Id ${deviceId})`);
         } else {
           try {
-            const knownDevice = await ProviderDevice.findOrBuildByProviderId('zwave', deviceId);
+            const providerDevice = await ProviderDevice.findOrBuildByProviderId('zwave', deviceId);
 
-            knownDevice.manufacturer = manufacturer;
-            knownDevice.model = model;
+            providerDevice.manufacturer = manufacturer;
+            providerDevice.model = model;
 
-            await knownDevice.saveWithDevice(node.name || `${deviceKey} (${deviceId})`);
+            await providerDevice.saveWithDevice(node.name || `${deviceKey} (${deviceId})`);
 
-            if (knownDevice.hasCapabilityType('MOTION_SENSOR_SENSITIVITY')) {
+            if (providerDevice.hasCapabilityType('MOTION_SENSOR_SENSITIVITY')) {
               // Read every sync rather than only when unset: nothing pushes a
               // Configuration.1 report to us outside of our own writes (the
               // device doesn't send one unprompted), so re-checking the cached
@@ -461,10 +461,10 @@ ProviderDevice.registerProvider('zwave', {
               const sensitivityValue = node.values?.find((v: any) => v.commandClass === 112 && v.property === 1);
 
               if (typeof sensitivityValue?.value === 'number') {
-                const event = await knownDevice.getCapabilityInstance('MOTION_SENSOR_SENSITIVITY').setSensitivityState(zwaveToSensitivity(sensitivityValue.value));
+                const event = await providerDevice.getCapabilityInstance('MOTION_SENSOR_SENSITIVITY').setSensitivityState(zwaveToSensitivity(sensitivityValue.value));
 
                 if (event !== null) {
-                  logger.info(`Sensitivity for zwave motion sensor device ${knownDevice.id} is now ${event.value}%`);
+                  logger.info(`Sensitivity for zwave motion sensor device ${providerDevice.id} is now ${event.value}%`);
                 }
               }
             }
@@ -484,9 +484,9 @@ nowAndSetCron(createBackgroundTransaction('zwave:connectivity', async () => {
   const { getNodes, makeRequest } = await getClient();
 
   for (const node of await getNodes()) {
-    const device = await ProviderDevice.findByProviderId('zwave', node.nodeId);
+    const providerDevice = await ProviderDevice.findByProviderId('zwave', node.nodeId);
 
-    if (device === null || !device.hasCapabilityType('CONNECTIVITY')) {
+    if (providerDevice === null || !providerDevice.hasCapabilityType('CONNECTIVITY')) {
       continue;
     }
 
@@ -505,6 +505,6 @@ nowAndSetCron(createBackgroundTransaction('zwave:connectivity', async () => {
       isConnected = lastSeen?.isAfter(dayjs().subtract(wakeUpIntervalSeconds, 'second')) ?? false;
     }
 
-    await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(isConnected);
+    await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(isConnected);
   }
 }), '0 * * * *');

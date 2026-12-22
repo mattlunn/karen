@@ -81,12 +81,12 @@ export async function storeMonthlyAggregates(
   logger.info(`Monthly mileage for ${dayjs(startOfMonth).format('YYYY-MM')}: ${miles.toFixed(1)} mi, ${efficiency.toFixed(2)} mi/kWh`);
 }
 
-export async function ensureHistoricalMonthly(device: ProviderDevice, capability: ElectricVehicleInstance): Promise<void> {
+export async function ensureHistoricalMonthly(providerDevice: ProviderDevice, capability: ElectricVehicleInstance): Promise<void> {
   const latestEvent = await capability.getMonthlyMileageEvent();
   const now = new Date();
   const endDate = dayjs().startOf('month');
   const startDate = latestEvent === null
-    ? dayjs(device.createdAt).startOf('month')
+    ? dayjs(providerDevice.createdAt).startOf('month')
     : dayjs(latestEvent.lastReported).startOf('month');
 
   for (let month = startDate; month.isBefore(endDate); month = month.add(1, 'month')) {

@@ -38,16 +38,16 @@ type StoredRun = {
 const client = new ApiClient(getAccessToken);
 
 // A run is only scheduled until it starts; after that the appliance is just running it.
-function getPendingRun(device: ProviderDevice): StoredRun | null {
-  const run = device.meta.scheduledRun as StoredRun | undefined;
+function getPendingRun(providerDevice: ProviderDevice): StoredRun | null {
+  const run = providerDevice.meta.scheduledRun as StoredRun | undefined;
 
   return run !== undefined && dayjs(run.start).isAfter(new Date()) ? run : null;
 }
 
-async function setPendingRun(device: ProviderDevice, run: StoredRun | undefined): Promise<void> {
-  device.meta.scheduledRun = run;
+async function setPendingRun(providerDevice: ProviderDevice, run: StoredRun | undefined): Promise<void> {
+  providerDevice.meta.scheduledRun = run;
 
-  await device.save();
+  await providerDevice.save();
 }
 
 function toScheduledRun(run: StoredRun): DishwasherScheduledRun {
@@ -87,59 +87,59 @@ function startInRelative(start: string, now: Date): ProgramOption {
   return { key: START_IN_RELATIVE, value: Math.max(0, dayjs(start).diff(now, 'second')), unit: 'seconds' };
 }
 
-async function applyDishwasherEvent(device: ProviderDevice, event: ApplianceEvent): Promise<void> {
+async function applyDishwasherEvent(providerDevice: ProviderDevice, event: ApplianceEvent): Promise<void> {
   switch (event.key) {
     case SALT_NEARLY_EMPTY:
-      await device.getCapabilityInstance('DISHWASHER').setIsSaltLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
+      await providerDevice.getCapabilityInstance('DISHWASHER').setIsSaltLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
       break;
 
     case RINSE_AID_NEARLY_EMPTY:
-      await device.getCapabilityInstance('DISHWASHER').setIsRinseAidLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
+      await providerDevice.getCapabilityInstance('DISHWASHER').setIsRinseAidLowState(event.value === EVENT_PRESENT_STATE_PRESENT);
       break;
   }
 }
 
-async function applyOvenEvent(device: ProviderDevice, event: ApplianceEvent): Promise<void> {
+async function applyOvenEvent(providerDevice: ProviderDevice, event: ApplianceEvent): Promise<void> {
   switch (event.key) {
     case OPERATION_STATE:
-      await device.getCapabilityInstance('OVEN').setIsOnState(OVEN_ON_OPERATION_STATES.includes(event.value as string));
+      await providerDevice.getCapabilityInstance('OVEN').setIsOnState(OVEN_ON_OPERATION_STATES.includes(event.value as string));
       break;
 
     case CURRENT_CAVITY_TEMPERATURE:
-      await device.getCapabilityInstance('OVEN').setCurrentTemperatureState(event.value as number);
+      await providerDevice.getCapabilityInstance('OVEN').setCurrentTemperatureState(event.value as number);
       break;
 
     case SETPOINT_TEMPERATURE:
-      await device.getCapabilityInstance('OVEN').setTargetTemperatureState(event.value as number);
+      await providerDevice.getCapabilityInstance('OVEN').setTargetTemperatureState(event.value as number);
       break;
   }
 }
 
-async function applyEvent(device: ProviderDevice, event: ApplianceEvent): Promise<void> {
-  if (device.model === 'Dishwasher') {
-    await applyDishwasherEvent(device, event);
-  } else if (device.model === 'Oven') {
-    await applyOvenEvent(device, event);
+async function applyEvent(providerDevice: ProviderDevice, event: ApplianceEvent): Promise<void> {
+  if (providerDevice.model === 'Dishwasher') {
+    await applyDishwasherEvent(providerDevice, event);
+  } else if (providerDevice.model === 'Oven') {
+    await applyOvenEvent(providerDevice, event);
   }
 }
 
-async function refreshOven(device: ProviderDevice): Promise<void> {
-  const status = await client.getStatus(device.providerId);
+async function refreshOven(providerDevice: ProviderDevice): Promise<void> {
+  const status = await client.getStatus(providerDevice.providerId);
 
   for (const event of status) {
-    await applyOvenEvent(device, event);
+    await applyOvenEvent(providerDevice, event);
   }
 
-  if (await device.getCapabilityInstance('OVEN').getIsOn()) {
-    for (const option of (await client.getActiveProgram(device.providerId)).options) {
-      await applyOvenEvent(device, option);
+  if (await providerDevice.getCapabilityInstance('OVEN').getIsOn()) {
+    for (const option of (await client.getActiveProgram(providerDevice.providerId)).options) {
+      await applyOvenEvent(providerDevice, option);
     }
   }
 }
 
-async function refreshDishwasher(device: ProviderDevice): Promise<void> {
-  const presentEventKeys = (await client.getCurrentEvents(device.providerId)).filter(event => event.value === EVENT_PRESENT_STATE_PRESENT).map(event => event.key);
-  const dishwasher = device.getCapabilityInstance('DISHWASHER');
+async function refreshDishwasher(providerDevice: ProviderDevice): Promise<void> {
+  const presentEventKeys = (await client.getCurrentEvents(providerDevice.providerId)).filter(event => event.value === EVENT_PRESENT_STATE_PRESENT).map(event => event.key);
+  const dishwasher = providerDevice.getCapabilityInstance('DISHWASHER');
 
   await dishwasher.setIsSaltLowState(presentEventKeys.includes(SALT_NEARLY_EMPTY));
   await dishwasher.setIsRinseAidLowState(presentEventKeys.includes(RINSE_AID_NEARLY_EMPTY));
@@ -148,16 +148,16 @@ async function refreshDishwasher(device: ProviderDevice): Promise<void> {
 // Events raised while the stream was down are never replayed, so every connect starts from the appliances' current state.
 const refreshAppliances = createBackgroundTransaction('homeconnect:refresh-appliances', async () => {
   for (const appliance of await client.getAppliances()) {
-    const device = await ProviderDevice.findByProviderId('homeconnect', appliance.haId);
+    const providerDevice = await ProviderDevice.findByProviderId('homeconnect', appliance.haId);
 
-    if (device === null || !appliance.connected) {
+    if (providerDevice === null || !appliance.connected) {
       continue;
     }
 
-    if (device.model === 'Dishwasher') {
-      await refreshDishwasher(device);
-    } else if (device.model === 'Oven') {
-      await refreshOven(device);
+    if (providerDevice.model === 'Dishwasher') {
+      await refreshDishwasher(providerDevice);
+    } else if (providerDevice.model === 'Oven') {
+      await refreshOven(providerDevice);
     }
   }
 });
@@ -167,14 +167,14 @@ async function handleEventStreamMessage(message: EventStreamMessage): Promise<vo
     return;
   }
 
-  const device = await ProviderDevice.findByProviderId('homeconnect', message.haId);
+  const providerDevice = await ProviderDevice.findByProviderId('homeconnect', message.haId);
 
-  if (device === null) {
+  if (providerDevice === null) {
     return;
   }
 
   for (const event of message.items) {
-    await applyEvent(device, event);
+    await applyEvent(providerDevice, event);
   }
 }
 
@@ -212,8 +212,8 @@ async function monitorEventStream(): Promise<void> {
 monitorEventStream();
 
 ProviderDevice.registerProvider('homeconnect', {
-  getCapabilityTypes(device) {
-    switch (device.model) {
+  getCapabilityTypes(providerDevice) {
+    switch (providerDevice.model) {
       case 'Dishwasher':
         return ['DISHWASHER'];
       case 'Oven':
@@ -225,22 +225,22 @@ ProviderDevice.registerProvider('homeconnect', {
 
   provideOvenCapability() {
     return {
-      async setIsOn(device: ProviderDevice, isOn: boolean) {
+      async setIsOn(providerDevice: ProviderDevice, isOn: boolean) {
         if (!isOn) {
-          await client.stopProgram(device.providerId);
+          await client.stopProgram(providerDevice.providerId);
 
           return;
         }
 
-        if (OVEN_ON_OPERATION_STATES.includes(await client.getOperationState(device.providerId))) {
+        if (OVEN_ON_OPERATION_STATES.includes(await client.getOperationState(providerDevice.providerId))) {
           return;
         }
 
-        if (await client.getSetting(device.providerId, POWER_STATE) !== POWER_STATE_ON) {
-          await powerOn(device.providerId);
+        if (await client.getSetting(providerDevice.providerId, POWER_STATE) !== POWER_STATE_ON) {
+          await powerOn(providerDevice.providerId);
         }
 
-        await client.startProgram(device.providerId, {
+        await client.startProgram(providerDevice.providerId, {
           key: HOT_AIR,
           options: [{ key: SETPOINT_TEMPERATURE, value: PREHEAT_TEMPERATURE, unit: '°C' }],
         });
@@ -250,14 +250,14 @@ ProviderDevice.registerProvider('homeconnect', {
 
   provideDishwasherCapability() {
     return {
-      getScheduledRun(device: ProviderDevice) {
-        const run = getPendingRun(device);
+      getScheduledRun(providerDevice: ProviderDevice) {
+        const run = getPendingRun(providerDevice);
 
         return run === null ? null : toScheduledRun(run);
       },
 
-      async scheduleToFinishBy(device: ProviderDevice, finishBy: Date) {
-        const state = await client.getOperationState(device.providerId);
+      async scheduleToFinishBy(providerDevice: ProviderDevice, finishBy: Date) {
+        const state = await client.getOperationState(providerDevice.providerId);
 
         if (state !== OPERATION_STATE_READY && state !== OPERATION_STATE_DELAYED_START) {
           throw new Error('The dishwasher is already running');
@@ -280,12 +280,12 @@ ProviderDevice.registerProvider('homeconnect', {
 
         // A queued program can't be replaced, but its start can be moved.
         if (state === OPERATION_STATE_DELAYED_START) {
-          await client.setActiveProgramOption(device.providerId, startInRelative(run.start, now));
+          await client.setActiveProgramOption(providerDevice.providerId, startInRelative(run.start, now));
         } else {
-          await client.startProgram(device.providerId, { key: ECO_50, options: [startInRelative(run.start, now)] });
+          await client.startProgram(providerDevice.providerId, { key: ECO_50, options: [startInRelative(run.start, now)] });
         }
 
-        await setPendingRun(device, run);
+        await setPendingRun(providerDevice, run);
 
         logger.info(`Dishwasher: scheduled Eco 50 for ${run.start} - ${run.end}, to finish by ${run.finishBy}`);
 
@@ -300,12 +300,12 @@ ProviderDevice.registerProvider('homeconnect', {
         continue;
       }
 
-      const device = await ProviderDevice.findOrBuildByProviderId('homeconnect', appliance.haId);
+      const providerDevice = await ProviderDevice.findOrBuildByProviderId('homeconnect', appliance.haId);
 
-      device.manufacturer = 'Home Connect';
-      device.model = appliance.type;
+      providerDevice.manufacturer = 'Home Connect';
+      providerDevice.model = appliance.type;
 
-      await device.saveWithDevice(appliance.name);
+      await providerDevice.saveWithDevice(appliance.name);
     }
   }
 });

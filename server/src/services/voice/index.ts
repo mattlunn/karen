@@ -7,12 +7,12 @@ import type { VoiceCommandResponse, VoiceWebhookRequest } from '../../api/types'
 import { announce, listSatellites } from './client';
 import { respondTo } from './commands';
 
-async function play(device: ProviderDevice, announcements: Announcement[]): Promise<void> {
+async function play(providerDevice: ProviderDevice, announcements: Announcement[]): Promise<void> {
   for (const announcement of announcements) {
     if ('text' in announcement) {
-      await announce(device.providerId, announcement);
+      await announce(providerDevice.providerId, announcement);
     } else {
-      await announce(device.providerId, { media_url: `${config.voice.sounds_url}/${announcement.sound}.wav` });
+      await announce(providerDevice.providerId, { media_url: `${config.voice.sounds_url}/${announcement.sound}.wav` });
     }
   }
 }
@@ -24,26 +24,26 @@ ProviderDevice.registerProvider('voice', {
 
   provideSpeakerCapability() {
     return {
-      emitSound(device: ProviderDevice, announcements: Announcement[]) {
-        return play(device, announcements);
+      emitSound(providerDevice: ProviderDevice, announcements: Announcement[]) {
+        return play(providerDevice, announcements);
       }
     };
   },
 
   async synchronize() {
     for (const { id, name } of config.voice.satellites) {
-      const device = await ProviderDevice.findOrBuildByProviderId('voice', id);
+      const providerDevice = await ProviderDevice.findOrBuildByProviderId('voice', id);
 
-      device.manufacturer = 'ESPHome';
-      device.model = 'Voice satellite';
+      providerDevice.manufacturer = 'ESPHome';
+      providerDevice.model = 'Voice satellite';
 
-      await device.saveWithDevice(name);
+      await providerDevice.saveWithDevice(name);
     }
 
     for (const satellite of await listSatellites()) {
-      const device = await ProviderDevice.findByProviderId('voice', satellite.id);
+      const providerDevice = await ProviderDevice.findByProviderId('voice', satellite.id);
 
-      await device?.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(satellite.connected);
+      await providerDevice?.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(satellite.connected);
     }
   }
 });
@@ -56,12 +56,12 @@ DeviceCapabilityEvents.onDoorbellRing(createBackgroundTransaction('voice:doorbel
 }));
 
 export async function handleWebhook(request: VoiceWebhookRequest): Promise<VoiceCommandResponse | null> {
-  const device = await ProviderDevice.findByProviderIdOrError('voice', request.satellite);
+  const providerDevice = await ProviderDevice.findByProviderIdOrError('voice', request.satellite);
 
   switch (request.event) {
     case 'connected':
     case 'disconnected':
-      await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(request.event === 'connected');
+      await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(request.event === 'connected');
 
       return null;
 
@@ -72,11 +72,11 @@ export async function handleWebhook(request: VoiceWebhookRequest): Promise<Voice
       let speech: string;
 
       try {
-        const satellite = await device.getCapabilityInstance('SPEAKER').getDevice();
+        const satellite = await providerDevice.getCapabilityInstance('SPEAKER').getDevice();
 
         speech = await respondTo(satellite, request.text);
       } catch (e) {
-        logger.error(e, `Voice command "${request.text}" from satellite ${device.providerId} failed`);
+        logger.error(e, `Voice command "${request.text}" from satellite ${providerDevice.providerId} failed`);
         speech = 'Sorry, something went wrong.';
       }
 

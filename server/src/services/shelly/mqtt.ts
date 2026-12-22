@@ -86,7 +86,7 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
   const mqttId = segments[1];
   const subtopic = segments.slice(2).join('/');
 
-  const device = await ProviderDevice.findByProviderId('shelly', mqttId);
+  const providerDevice = await ProviderDevice.findByProviderId('shelly', mqttId);
 
   // An energy meter's CT clamp channels are provider devices of their own, `<mqttId>:channel<n>`, sharing its MQTT connection.
   if (subtopic.startsWith('status/em1:')) {
@@ -106,31 +106,31 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
   if (subtopic === 'online') {
     const channels = (await ProviderDevice.findByProvider('shelly')).filter(({ providerId }) => providerId.startsWith(`${mqttId}:`));
 
-    for (const providerDevice of device === null ? channels : [device, ...channels]) {
-      await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(payload === 'true');
+    for (const connected of providerDevice === null ? channels : [providerDevice, ...channels]) {
+      await connected.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(payload === 'true');
     }
 
     return;
   }
 
-  if (device === null) {
+  if (providerDevice === null) {
     return;
   }
 
   if (subtopic === 'light/0/status') {
     const data = JSON.parse(payload);
 
-    if (device.hasCapabilityType('LIGHT')) {
-      await device.getCapabilityInstance('LIGHT').setIsOnState(data.ison);
-      await device.getCapabilityInstance('LIGHT').setBrightnessState(data.brightness);
+    if (providerDevice.hasCapabilityType('LIGHT')) {
+      await providerDevice.getCapabilityInstance('LIGHT').setIsOnState(data.ison);
+      await providerDevice.getCapabilityInstance('LIGHT').setBrightnessState(data.brightness);
     }
 
     return;
   }
 
   if (subtopic === 'light/0/power') {
-    if (device.hasCapabilityType('ENERGY_MONITOR')) {
-      await device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(parseFloat(payload));
+    if (providerDevice.hasCapabilityType('ENERGY_MONITOR')) {
+      await providerDevice.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(parseFloat(payload));
     }
 
     return;
@@ -139,15 +139,15 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
   if (subtopic === 'status/switch:0') {
     const data = JSON.parse(payload);
 
-    if (device.hasCapabilityType('SWITCH')) {
-      await device.getCapabilityInstance('SWITCH').setIsOnState(data.output);
-    } else if (device.hasCapabilityType('LIGHT')) {
-      await device.getCapabilityInstance('LIGHT').setIsOnState(data.output);
+    if (providerDevice.hasCapabilityType('SWITCH')) {
+      await providerDevice.getCapabilityInstance('SWITCH').setIsOnState(data.output);
+    } else if (providerDevice.hasCapabilityType('LIGHT')) {
+      await providerDevice.getCapabilityInstance('LIGHT').setIsOnState(data.output);
     }
 
     // Not every switch is metered, so apower is absent on some models.
-    if (device.hasCapabilityType('ENERGY_MONITOR') && typeof data.apower === 'number') {
-      await device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(data.apower);
+    if (providerDevice.hasCapabilityType('ENERGY_MONITOR') && typeof data.apower === 'number') {
+      await providerDevice.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(data.apower);
     }
 
     return;
@@ -156,17 +156,17 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
   if (subtopic === 'status/pm1:0') {
     const data = JSON.parse(payload);
 
-    if (device.hasCapabilityType('ENERGY_MONITOR') && typeof data.apower === 'number') {
-      await device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(data.apower);
+    if (providerDevice.hasCapabilityType('ENERGY_MONITOR') && typeof data.apower === 'number') {
+      await providerDevice.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(data.apower);
     }
 
     return;
   }
 
-  if (subtopic === 'status/input:0' && device.hasCapabilityType('ALARM_SENSOR')) {
+  if (subtopic === 'status/input:0' && providerDevice.hasCapabilityType('ALARM_SENSOR')) {
     const data = JSON.parse(payload);
 
-    await device.getCapabilityInstance('ALARM_SENSOR').setIsTriggeredState(data.state);
+    await providerDevice.getCapabilityInstance('ALARM_SENSOR').setIsTriggeredState(data.state);
 
     return;
   }
@@ -187,8 +187,8 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
     const zoneId = `zone${subtopic.slice('status/presencezone:'.length)}`;
     const data = JSON.parse(payload);
 
-    if (device.hasCapabilityType('MOTION_SENSOR')) {
-      await device.getCapabilityInstance('MOTION_SENSOR', zoneId).setHasMotionState(data.value);
+    if (providerDevice.hasCapabilityType('MOTION_SENSOR')) {
+      await providerDevice.getCapabilityInstance('MOTION_SENSOR', zoneId).setHasMotionState(data.value);
     }
 
     return;
