@@ -673,6 +673,10 @@ export interface FloorPlan {
   rooms: FloorPlanRoom[];
   doors: FloorPlanDoor[];
   deviceGroups: FloorPlanDeviceGroup[];
+  outsideTemperature: {
+    deviceId: number;
+    at: FloorPlanPoint;
+  } | null;
 }
 
 export interface FloorPlansApiResponse {

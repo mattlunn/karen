@@ -7,7 +7,7 @@ import { chooseClimateDetail, getHeaderSpan } from './helpers';
 import type { RoomClimate } from './helpers';
 import styles from './floor-plan.module.css';
 
-const INSET = 8;
+export const INSET = 8;
 const GAP = 4;
 const ICON_WITH_GAP_WIDTH = 17;
 const INTERIOR_HALF_WALL = 6;
