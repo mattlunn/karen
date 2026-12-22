@@ -10,6 +10,7 @@ import {
   ProviderLockCapability,
   ProviderMotionSensorSensitivityCapability,
   ProviderSpeakerCapability,
+  ProviderCameraCapability,
   ProviderThermostatCapability,
   ProviderSwitchCapability,
   ProviderTelevisionCapability,
@@ -217,6 +218,7 @@ export type ProviderHandler = {
   provideTelevisionCapability?(): ProviderTelevisionCapability;
   provideMediaPlayerCapability?(): ProviderMediaPlayerCapability;
   provideSpeakerCapability?(): ProviderSpeakerCapability;
+  provideCameraCapability?(): ProviderCameraCapability;
   provideElectricVehicleCapability?(): ProviderElectricVehicleCapability;
   provideHeatPumpCapability?(): ProviderHeatPumpCapability;
   provideEnergyCostCapability?(): ProviderEnergyCostCapability;

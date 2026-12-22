@@ -1,6 +1,5 @@
 import express from 'express';
 import { Event, Recording } from '../../models';
-import { makeSynologyRequest } from '../../services/synology';
 import dayjs from '../../dayjs';
 import s3 from '../../services/s3';
 import deviceRouteHander from './device';
@@ -18,6 +17,7 @@ import deviceMotionSensorRouter from './device/motion-sensor';
 import deviceVehicleRouter from './device/vehicle';
 import deviceSwitchRouter from './device/switch';
 import deviceTelevisionRouter from './device/television';
+import deviceCameraRouter from './device/camera';
 import deviceApplianceRouter from './device/appliance';
 import eventsRouter from './events';
 import timelineHandler from './timeline';
@@ -43,6 +43,7 @@ router.use('/device/:id/thermostat', deviceThermostatRouter);
 router.use('/device/:id/vehicle', deviceVehicleRouter);
 router.use('/device/:id/switch', deviceSwitchRouter);
 router.use('/device/:id/television', deviceTelevisionRouter);
+router.use('/device/:id/camera', deviceCameraRouter);
 router.use('/device/:id/appliance', deviceApplianceRouter);
 router.get('/timeline', timelineHandler);
 router.get('/insights/heating', insightsHeatingHandler);
@@ -52,12 +53,6 @@ router.get('/insights/energy/device-energy-daily', insightsEnergyDeviceEnergyDai
 router.get('/insights/energy/device-cost-daily', insightsEnergyDeviceCostDailyHandler);
 router.get('/insights/energy/device-unit-rate-daily', insightsEnergyDeviceUnitRateDailyHandler);
 router.get('/insights/energy/device-summary', insightsEnergyDeviceSummaryHandler);
-
-router.get('/snapshot/:id', async (req, res) => {
-  res.type('jpeg').end(await makeSynologyRequest('SYNO.SurveillanceStation.Camera', 'GetSnapshot', {
-    cameraId: req.params.id
-  }, false, 8));
-});
 
 router.get('/event/:id/thumbnail', async (req, res) => {
   try {

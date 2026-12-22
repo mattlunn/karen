@@ -130,7 +130,7 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
           start: now,
           end: null,
           lastReported: now,
-          value: `/api/snapshot/${capability.providerDevice.providerId}`
+          value: `/api/device/${device.id}/camera/${capability.id}/snapshot`
         }
       };
     }

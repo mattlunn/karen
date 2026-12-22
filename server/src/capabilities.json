@@ -380,6 +380,7 @@
   ]
 }, {
   "name": "Camera",
+  "capabilityModelClassName": "CameraBase",
   "properties": []
 }, {
   "name": "ElectricVehicle",

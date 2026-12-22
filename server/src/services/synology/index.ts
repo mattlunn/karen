@@ -12,8 +12,6 @@ import setCron from '../../helpers/set-cron';
 import durableTimer from '../../helpers/durable-timer';
 import state from '../../state';
 
-export { makeSynologyRequest };
-
 // Surveillance Station camera status: 1 = Normal/Connected. Anything else (Disconnected, Disabled,
 // Migrating, etc.) means the camera isn't actively reachable.
 const SYNOLOGY_CAMERA_STATUS_NORMAL = 1;
@@ -152,9 +150,7 @@ export async function onDoorbellRing(cameraId: string) {
   const now = new Date();
   const providerDevice = await ProviderDevice.findByProviderIdOrError('synology', cameraId);
   const event = await providerDevice.getCapabilityInstance('DOORBELL').setRingState(true, now);
-  const image: Buffer = await makeSynologyRequest('SYNO.SurveillanceStation.Camera', 'GetSnapshot', {
-    id: cameraId
-  }, false);
+  const image = await providerDevice.getCapabilityInstance('CAMERA').getSnapshot();
 
   await Log.notify({
     severity: 'notice',
@@ -224,6 +220,14 @@ export async function onConnectivityChanged() {
 }
 
 ProviderDevice.registerProvider('synology', {
+  provideCameraCapability() {
+    return {
+      getSnapshot(providerDevice) {
+        return makeSynologyRequest('SYNO.SurveillanceStation.Camera', 'GetSnapshot', { id: providerDevice.providerId }, false);
+      }
+    };
+  },
+
   getCapabilityTypes(providerDevice) {
     if (providerDevice.model.includes('Doorbell')) {
       return ['CAMERA', 'CONNECTIVITY', 'MOTION_SENSOR', 'DOORBELL'];

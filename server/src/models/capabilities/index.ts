@@ -8,6 +8,7 @@ export { LightInstance } from './light';
 export { LockInstance } from './lock';
 export { MotionSensorSensitivityInstance } from './motion-sensor-sensitivity';
 export { SpeakerInstance } from './speaker';
+export { CameraInstance } from './camera';
 export { ThermostatInstance } from './thermostat';
 export { ElectricVehicleInstance } from './electric-vehicle';
 export { HeatPumpInstance } from './heat-pump';
@@ -24,6 +25,7 @@ import { LightInstance } from './light';
 import { LockInstance } from './lock';
 import { MotionSensorSensitivityInstance } from './motion-sensor-sensitivity';
 import { SpeakerInstance } from './speaker';
+import { CameraInstance } from './camera';
 import { ThermostatInstance } from './thermostat';
 import { ElectricVehicleInstance } from './electric-vehicle';
 import { HeatPumpInstance } from './heat-pump';
@@ -42,7 +44,6 @@ import {
   MotionSensorInstance,
   SwitchInstance,
   TemperatureSensorInstance,
-  CameraInstance,
   ButtonInstance,
   DoorbellInstance,
   AlarmSensorInstance,
@@ -196,6 +197,10 @@ export type Announcement = { text: string; voice?: string } | { sound: SpeakerSo
 
 export type ProviderSpeakerCapability = {
   emitSound(providerDevice: ProviderDevice, announcements: Announcement[]): Promise<void>;
+}
+
+export type ProviderCameraCapability = {
+  getSnapshot(providerDevice: ProviderDevice): Promise<Buffer>;
 }
 
 export type ProviderEnergyCostCapability = {
