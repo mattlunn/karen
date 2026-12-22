@@ -104,12 +104,10 @@ ProviderDevice.registerProvider('sony-bravia', {
 
   async synchronize() {
     for (const entry of config.sony_bravia.devices) {
-      const device = await ProviderDevice.findByProviderId('sony-bravia', entry.host) ?? ProviderDevice.build({
-        provider: 'sony-bravia',
-        providerId: entry.host,
-        manufacturer: 'Sony',
-        model: 'Bravia',
-      });
+      const device = await ProviderDevice.findOrBuildByProviderId('sony-bravia', entry.host);
+
+      device.manufacturer = 'Sony';
+      device.model = 'Bravia';
 
       await device.saveWithDevice(entry.name);
     }

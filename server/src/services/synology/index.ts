@@ -244,10 +244,7 @@ ProviderDevice.registerProvider('synology', {
 
     for (const camera of cameras) {
       const providerId = String(camera.id);
-      const knownDevice = await ProviderDevice.findByProviderId('synology', providerId) ?? ProviderDevice.build({
-        provider: 'synology',
-        providerId
-      });
+      const knownDevice = await ProviderDevice.findOrBuildByProviderId('synology', providerId);
 
       knownDevice.manufacturer = camera.vendor;
       knownDevice.model = camera.model;

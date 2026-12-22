@@ -202,7 +202,7 @@ ProviderDevice.registerProvider('providerName', {
 const providerDevice = await ProviderDevice.findByProviderIdOrError('providerName', id);
 await providerDevice.getCapabilityInstance('MOTION_SENSOR', 'zone201').setHasMotionState(true);
 ```
-A new provider device is saved with `providerDevice.saveWithDevice(name)`, which creates a device for it.
+A provider's sync looks each one up with `ProviderDevice.findOrBuildByProviderId(provider, id)` (building an unsaved one if it's new), sets its `manufacturer`, `model` and `meta`, then saves it with `saveWithDevice(name)`, which creates a device for a new one and syncs its capability instances.
 
 **Consumers** (automations, routes) work with devices and never with provider ids or provider instance ids: `device.getCapabilityInstance('LIGHT')` returns the device's one instance of that capability (or an empty one that reads as defaults), typed as a `LightInstance`, and throws if the device shows several. Where it shows several, pick one by its `providerInstanceName` (`device.getCapabilityInstance('MOTION_SENSOR', 'Hallway')`, which is how automation config addresses a presence zone or a button), or take them all with `device.getCapabilityInstances('MOTION_SENSOR')` (every instance of every type, with no argument). `device.hasCapabilityType(...types)` and `Device.findByCapabilityType(type)` work with types. An event's `getCapabilityInstance()` returns the instance it was written through, and its `getDevice()` the device that instance is on. Providers attach a log to their provider device's device with `Log.notify({ devices: [await providerDevice.getDevice()] })`.
 

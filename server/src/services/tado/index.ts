@@ -219,10 +219,7 @@ ProviderDevice.registerProvider('tado', {
     for (const zone of zones) {
       if (zone.type === 'HEATING') {
         const zoneId = String(zone.id);
-        const knownDevice = await ProviderDevice.findByProviderId('tado', zoneId) ?? ProviderDevice.build({
-          provider: 'tado',
-          providerId: zoneId
-        });
+        const knownDevice = await ProviderDevice.findOrBuildByProviderId('tado', zoneId);
 
         knownDevice.manufacturer = 'tado';
         knownDevice.model = zone.devices[0]?.deviceType ?? 'Unknown';

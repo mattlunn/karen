@@ -45,12 +45,10 @@ ProviderDevice.registerProvider('music-assistant', {
 
   async synchronize() {
     for (const { player_id, name } of config.music_assistant.players) {
-      const device = await ProviderDevice.findByProviderId('music-assistant', player_id) ?? ProviderDevice.build({
-        provider: 'music-assistant',
-        providerId: player_id,
-        manufacturer: 'Music Assistant',
-        model: 'Player',
-      });
+      const device = await ProviderDevice.findOrBuildByProviderId('music-assistant', player_id);
+
+      device.manufacturer = 'Music Assistant';
+      device.model = 'Player';
 
       await device.saveWithDevice(name);
     }

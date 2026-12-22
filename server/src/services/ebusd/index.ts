@@ -39,10 +39,7 @@ ProviderDevice.registerProvider('ebusd', {
   },
 
   async synchronize() {
-    const device = await ProviderDevice.findByProviderId('ebusd', 'heatpump') ?? ProviderDevice.build({
-      provider: 'ebusd',
-      providerId: 'heatpump',
-    });
+    const device = await ProviderDevice.findOrBuildByProviderId('ebusd', 'heatpump');
 
     device.manufacturer = 'Vaillant';
     device.model = 'aroTHERM Plus';

@@ -13,10 +13,7 @@ ProviderDevice.registerProvider('bins', {
   async synchronize() {
     for (const bin of items) {
       try {
-        const providerDevice = await ProviderDevice.findByProviderId('bins', bin.id) ?? ProviderDevice.build({
-          provider: 'bins',
-          providerId: bin.id,
-        });
+        const providerDevice = await ProviderDevice.findOrBuildByProviderId('bins', bin.id);
 
         providerDevice.manufacturer = 'Local Council';
         providerDevice.model = 'Bin Collection';

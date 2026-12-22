@@ -32,10 +32,7 @@ ProviderDevice.registerProvider('voice', {
 
   async synchronize() {
     for (const { id, name } of config.voice.satellites) {
-      const device = await ProviderDevice.findByProviderId('voice', id) ?? ProviderDevice.build({
-        provider: 'voice',
-        providerId: id,
-      });
+      const device = await ProviderDevice.findOrBuildByProviderId('voice', id);
 
       device.manufacturer = 'ESPHome';
       device.model = 'Voice satellite';

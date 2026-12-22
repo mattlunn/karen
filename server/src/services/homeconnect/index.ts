@@ -300,7 +300,7 @@ ProviderDevice.registerProvider('homeconnect', {
         continue;
       }
 
-      const device = await ProviderDevice.findByProviderId('homeconnect', appliance.haId) ?? ProviderDevice.build({ provider: 'homeconnect', providerId: appliance.haId });
+      const device = await ProviderDevice.findOrBuildByProviderId('homeconnect', appliance.haId);
 
       device.manufacturer = 'Home Connect';
       device.model = appliance.type;

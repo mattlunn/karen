@@ -40,10 +40,7 @@ ProviderDevice.registerProvider('ups', {
   },
 
   async synchronize() {
-    const device = await ProviderDevice.findByProviderId('ups', PROVIDER_ID) ?? ProviderDevice.build({
-      provider: 'ups',
-      providerId: PROVIDER_ID,
-    });
+    const device = await ProviderDevice.findOrBuildByProviderId('ups', PROVIDER_ID);
 
     // Saved before reading the UPS, so the poll has a device to mark offline when the NAS can't be reached.
     await device.saveWithDevice('UPS');

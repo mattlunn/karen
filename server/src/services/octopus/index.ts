@@ -40,10 +40,7 @@ ProviderDevice.registerProvider('octopus', {
   },
 
   async synchronize() {
-    const device = await ProviderDevice.findByProviderId('octopus', PROVIDER_ID) ?? ProviderDevice.build({
-      provider: 'octopus',
-      providerId: PROVIDER_ID,
-    });
+    const device = await ProviderDevice.findOrBuildByProviderId('octopus', PROVIDER_ID);
 
     device.manufacturer = 'Octopus Energy';
     device.model = 'Smart Meter';

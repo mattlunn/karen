@@ -128,6 +128,10 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     });
   }
 
+  static async findOrBuildByProviderId(provider: string, providerId: string): Promise<ProviderDevice> {
+    return await this.findByProviderId(provider, providerId) ?? this.build({ provider, providerId });
+  }
+
   static async findByProviderIdOrError(provider: string, providerId: string): Promise<ProviderDevice> {
     const providerDevice = await this.findByProviderId(provider, providerId);
 

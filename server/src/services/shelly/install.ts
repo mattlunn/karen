@@ -5,7 +5,7 @@ import Gen2PlusDeviceClient from './client/gen2plus-device';
 
 export async function installWifiDevice(ip: string, name: string, roomId: number): Promise<ProviderDevice> {
   const { model, mqttId } = await setUpWifiDevice(ip);
-  const device = await ProviderDevice.findByProviderId('shelly', mqttId) ?? ProviderDevice.build({ provider: 'shelly', providerId: mqttId });
+  const device = await ProviderDevice.findOrBuildByProviderId('shelly', mqttId);
 
   device.manufacturer = 'Shelly';
   device.model = model;
@@ -73,7 +73,7 @@ export async function installBluSensor(ip: string, mac: string, name: string, ro
     await client.enableMqttRpcNotifications();
   }
 
-  const device = await ProviderDevice.findByProviderId('shelly', mac) ?? ProviderDevice.build({ provider: 'shelly', providerId: mac });
+  const device = await ProviderDevice.findOrBuildByProviderId('shelly', mac);
 
   device.manufacturer = 'Shelly';
   device.model = model;
@@ -125,7 +125,7 @@ export async function installEnergyMeterChannels(ip: string, roomId: number): Pr
 
   for (const channel of channels) {
     const providerId = `${mqttId}:${channel.id}`;
-    const device = await ProviderDevice.findByProviderId('shelly', providerId) ?? ProviderDevice.build({ provider: 'shelly', providerId });
+    const device = await ProviderDevice.findOrBuildByProviderId('shelly', providerId);
 
     device.manufacturer = 'Shelly';
     device.model = model;

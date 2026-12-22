@@ -445,10 +445,7 @@ ProviderDevice.registerProvider('zwave', {
           logger.warn(`ZWave does not know how to handle a device of type "${deviceKey}" (Device Id ${deviceId})`);
         } else {
           try {
-            const knownDevice = await ProviderDevice.findByProviderId('zwave', deviceId) ?? ProviderDevice.build({
-              provider: 'zwave',
-              providerId: deviceId
-            });
+            const knownDevice = await ProviderDevice.findOrBuildByProviderId('zwave', deviceId);
 
             knownDevice.manufacturer = manufacturer;
             knownDevice.model = model;

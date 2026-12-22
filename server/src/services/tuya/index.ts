@@ -64,12 +64,10 @@ ProviderDevice.registerProvider('tuya', {
 
   async synchronize() {
     for (const entry of config.tuya.devices) {
-      const device = await ProviderDevice.findByProviderId('tuya', entry.id) ?? ProviderDevice.build({
-        provider: 'tuya',
-        providerId: entry.id,
-        manufacturer: 'Tuya',
-        model: 'Onyx Avanti',
-      });
+      const device = await ProviderDevice.findOrBuildByProviderId('tuya', entry.id);
+
+      device.manufacturer = 'Tuya';
+      device.model = 'Onyx Avanti';
 
       await device.saveWithDevice(entry.name);
     }
