@@ -25,9 +25,8 @@ import {
 import type { IconProp } from '@fortawesome/fontawesome-svg-core';
 import type { TimelineItem } from './timeline';
 import type { FilterableTimelineEntry } from './filterable-timeline';
-import type { DeviceTimelineEventApiResponse, HouseTimelineEventApiResponse, LogSeverity, LogTimelineEventApiResponse, RestDeviceResponse, TimelineCapability, TimelineEventApiResponse } from '../../api/types';
+import type { DeviceTimelineEventApiResponse, HouseTimelineEventApiResponse, LogSeverity, LogTimelineEventApiResponse, TimelineCapability, TimelineEventApiResponse } from '../../api/types';
 import { formatDuration } from '../../helpers/date';
-import { getCapabilityInstanceQualifier } from '../../helpers/device';
 
 const LOG_SEVERITY_ICONS: Record<LogSeverity, { icon: IconProp; iconColor?: string }> = {
   info: { icon: faCircleInfo },
@@ -72,7 +71,7 @@ function viewLink(togglePanel: (panel: string) => void) {
   return <a key="view" href="#" onClick={(e) => { e.preventDefault(); togglePanel('view'); }}>view</a>;
 }
 
-export function mapEventToTimelineItem(event: DeviceTimelineEventApiResponse | HouseTimelineEventApiResponse, qualifier: string | null): TimelineItem {
+export function mapEventToTimelineItem(event: DeviceTimelineEventApiResponse | HouseTimelineEventApiResponse): TimelineItem {
   switch (event.type) {
     case 'light-on':
       return { icon: faLightbulb, title: 'Light turned on', timestamp: event.timestamp, iconColor: '#ffa24d' };
@@ -83,7 +82,7 @@ export function mapEventToTimelineItem(event: DeviceTimelineEventApiResponse | H
 
       return {
         icon: faPersonWalking,
-        title: qualifier ? `Motion detected (${qualifier})` : 'Motion detected',
+        title: event.providerInstanceName ? `Motion detected (${event.providerInstanceName})` : 'Motion detected',
         timestamp: event.timestamp,
         renderControls: recordingId !== null ? ({ togglePanel }) => [
           viewLink(togglePanel),
@@ -95,15 +94,15 @@ export function mapEventToTimelineItem(event: DeviceTimelineEventApiResponse | H
       };
     }
     case 'motion-end':
-      return { icon: faPersonWalking, title: qualifier ? `Motion ended (${qualifier})` : 'Motion ended', timestamp: event.timestamp };
+      return { icon: faPersonWalking, title: event.providerInstanceName ? `Motion ended (${event.providerInstanceName})` : 'Motion ended', timestamp: event.timestamp };
     case 'heatpump-mode':
       return { icon: faFireBurner, title: `Mode changed to ${event.value}`, timestamp: event.timestamp };
     case 'button-press':
       return { icon: faHandPointer, title: 'Button pressed', timestamp: event.timestamp };
     case 'connectivity-online':
-      return { icon: faSignal, title: qualifier ? `Device came online (${qualifier})` : 'Device came online', timestamp: event.timestamp, iconColor: '#33aa33' };
+      return { icon: faSignal, title: 'Device came online', timestamp: event.timestamp, iconColor: '#33aa33' };
     case 'connectivity-offline':
-      return { icon: faSignal, title: qualifier ? `Device went offline (${qualifier})` : 'Device went offline', timestamp: event.timestamp, iconColor: '#cc3333' };
+      return { icon: faSignal, title: 'Device went offline', timestamp: event.timestamp, iconColor: '#cc3333' };
     case 'contact-opened':
       return {
         icon: faDoorOpen,
@@ -197,10 +196,7 @@ function kindOf(event: TimelineEventApiResponse): TimelineKind {
   }
 }
 
-export function mapTimelineEventToEntry(event: TimelineEventApiResponse, devices: RestDeviceResponse[]): FilterableTimelineEntry {
-  const qualifier = 'capability' in event
-    ? getCapabilityInstanceQualifier(devices.find(({ id }) => id === event.devices[0]?.id), event.capabilityInstanceId)
-    : null;
+export function mapTimelineEventToEntry(event: TimelineEventApiResponse): FilterableTimelineEntry {
   const source = event.devices.length === 0 ? undefined : event.devices.map((device, idx) => (
     <React.Fragment key={device.id}>
       {idx > 0 && ', '}
@@ -210,10 +206,10 @@ export function mapTimelineEventToEntry(event: TimelineEventApiResponse, devices
 
   return {
     kind: kindOf(event),
-    // Each of several same-type capability instances on a device (e.g. one zone of a presence sensor) is filtered on its own.
-    devices: event.devices.map((device) => 'capability' in event && qualifier !== null
-      ? { key: `${device.id}:${event.capabilityInstanceId}`, name: `${device.name} · ${qualifier}` }
+    // Each named capability instance (e.g. one zone of a presence sensor) is filtered on its own.
+    devices: event.devices.map((device) => 'capability' in event && event.providerInstanceName !== null
+      ? { key: `${device.id}:${event.capabilityInstanceId}`, name: `${device.name} · ${event.providerInstanceName}` }
       : { key: `device:${device.id}`, name: device.name }),
-    item: { ...mapEventToTimelineItem(event, qualifier), source },
+    item: { ...mapEventToTimelineItem(event), source },
   };
 }

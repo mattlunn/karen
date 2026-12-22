@@ -308,6 +308,7 @@ export type CapabilityTimelineEventPayload = {
 export type CapabilityTimelineEventApiResponse = CapabilityTimelineEventPayload & {
   capability: TimelineCapability;
   capabilityInstanceId: number;
+  providerInstanceName: string | null;
 };
 
 export type LogTimelineEventApiResponse = {
@@ -585,6 +586,7 @@ export interface SecurityInsightsApiResponse {
   motionByDeviceHour: Array<{
     deviceId: number;
     capabilityInstanceId: number;
+    label: string;
     // Always 24 entries, one motion count per hour of day (0-23).
     countByHour: number[];
     // Independent of the selected range - the device's last motion detection full-stop.

@@ -33,8 +33,8 @@ describe('getDeviceTimelineEvents', () => {
     });
 
     expect(await getDeviceTimelineEvents(device, selector)).toEqual([
-      { type: 'connectivity-online', timestamp: '2026-12-09T08:00:00.000Z', capability: 'CONNECTIVITY', capabilityInstanceId: 1 },
-      { type: 'connectivity-offline', timestamp: '2026-12-09T09:00:00.000Z', capability: 'CONNECTIVITY', capabilityInstanceId: 1 }
+      { type: 'connectivity-online', timestamp: '2026-12-09T08:00:00.000Z', capability: 'CONNECTIVITY', capabilityInstanceId: 1, providerInstanceName: null },
+      { type: 'connectivity-offline', timestamp: '2026-12-09T09:00:00.000Z', capability: 'CONNECTIVITY', capabilityInstanceId: 1, providerInstanceName: null }
     ]);
   });
 
@@ -45,7 +45,7 @@ describe('getDeviceTimelineEvents', () => {
     });
 
     expect(await getDeviceTimelineEvents(device, selector)).toEqual([
-      { type: 'lock-unlocked', timestamp: '2026-12-09T07:30:00.000Z', capability: 'LOCK', capabilityInstanceId: 1 }
+      { type: 'lock-unlocked', timestamp: '2026-12-09T07:30:00.000Z', capability: 'LOCK', capabilityInstanceId: 1, providerInstanceName: null }
     ]);
   });
 
@@ -65,7 +65,7 @@ describe('getDeviceTimelineEvents', () => {
     });
 
     expect(await getDeviceTimelineEvents(device, selector)).toEqual([
-      { type: 'motion-start', timestamp: '2026-12-09T10:00:00.000Z', recordingId: 7, capability: 'MOTION_SENSOR', capabilityInstanceId: 1 }
+      { type: 'motion-start', timestamp: '2026-12-09T10:00:00.000Z', recordingId: 7, capability: 'MOTION_SENSOR', capabilityInstanceId: 1, providerInstanceName: 'Zone 1' }
     ]);
   });
 });
