@@ -4,7 +4,7 @@ import { DeviceCapabilityEvents } from '../../models/capabilities';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 import durableTimer from '../../helpers/durable-timer';
 
-// Above the washing machine's 6W standby, below the dishwasher's 8W drying phase.
+// Above the washing machine's 6W standby.
 const RUN_THRESHOLD_WATTS = 7;
 const START_AFTER_MINUTES = 5;
 const END_AFTER_MINUTES = 10;
