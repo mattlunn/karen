@@ -14,7 +14,7 @@ function createMockCapability(recordId = 1) {
     type: 'TEMPERATURE_SENSOR',
     providerInstanceId: null,
     getRecord: jest.fn().mockResolvedValue(record),
-    getSyncedRecord: jest.fn().mockResolvedValue(record),
+    getRecordOrError: jest.fn().mockResolvedValue(record),
   };
 }
 
@@ -591,7 +591,7 @@ describe('capabilities', () => {
   it('creates the capability on its first write', async () => {
     await setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'temperature', 21, false, new Date('2024-01-15T00:00:00Z'));
 
-    expect(mockCapability.getSyncedRecord).toHaveBeenCalled();
+    expect(mockCapability.getRecordOrError).toHaveBeenCalled();
   });
 
   it('reads nothing for a capability that has never been written', async () => {
