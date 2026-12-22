@@ -84,7 +84,6 @@ export function getDeviceGraphSections(device: RestDeviceResponse): GraphSection
 
       sections.push(...capabilitySections.map((section) => ({
         ...section,
-        capabilityInstanceId: capability.capabilityInstanceId,
         title: qualifier ? `${section.title} · ${qualifier}` : section.title
       })));
     }

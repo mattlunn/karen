@@ -37,7 +37,6 @@ export function GraphSection({ section, deviceId, linkedToPageRangeByDefault }: 
             key={activeGraph.id}
             deviceId={deviceId}
             graph={activeGraph}
-            capabilityInstanceId={section.capabilityInstanceId}
             since={since}
             until={until}
           />

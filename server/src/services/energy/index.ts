@@ -85,12 +85,10 @@ export async function storeDailyEnergy(): Promise<void> {
   const energyCost = costDevices[0].getCapabilityInstance('ENERGY_COST');
 
   for (const providerDevice of monitorDevices) {
-    for (const instance of providerDevice.getProviderInstances('ENERGY_MONITOR')) {
-      try {
-        await storeDailyEnergyForMonitor(providerDevice, providerDevice.getCapabilityInstance('ENERGY_MONITOR', instance.providerInstanceId), energyCost);
-      } catch (e) {
-        logger.error(e, `Failed to store daily energy for ${providerDevice.provider} device ${providerDevice.providerId} (${instance.providerInstanceName ?? 'all'})`);
-      }
+    try {
+      await storeDailyEnergyForMonitor(providerDevice, providerDevice.getCapabilityInstance('ENERGY_MONITOR'), energyCost);
+    } catch (e) {
+      logger.error(e, `Failed to store daily energy for ${providerDevice.provider} device ${providerDevice.providerId}`);
     }
   }
 }
