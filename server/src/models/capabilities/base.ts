@@ -48,9 +48,19 @@ export abstract class BaseCapabilityInstance {
     return this.providerDevice.getDevice();
   }
 
-  async getOrCreateRecord(): Promise<CapabilityInstance> {
-    this.#record ??= await this.providerDevice.findOrCreateCapabilityInstanceRecord(this.type, this.providerInstanceId);
+  // An instance the hardware gains between syncs has no record until the next one.
+  async getSyncedRecord(): Promise<CapabilityInstance> {
+    let record = await this.getRecord();
 
-    return this.#record;
+    if (record === null) {
+      await this.providerDevice.syncCapabilityInstances();
+      record = await this.getRecord();
+    }
+
+    if (record === null) {
+      throw new Error(`${this.providerDevice.provider} device ${this.providerDevice.providerId} doesn't declare ${this.type} capability instance ${this.providerInstanceId ?? '(singleton)'}`);
+    }
+
+    return record;
   }
 }

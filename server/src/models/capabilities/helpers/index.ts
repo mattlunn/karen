@@ -19,7 +19,7 @@ export type HistorySelector = TimeRangeSelector & {
 function serialiseSeriesWrite<T>(capability: BaseCapabilityInstance, propertyName: string, write: (capabilityInstanceId: number) => Promise<T>): Promise<T> {
   const { providerDevice, type, providerInstanceId } = capability;
 
-  return enqueueWorkItem(async () => write((await capability.getOrCreateRecord()).id), `event-series ${providerDevice.id} ${type} ${providerInstanceId ?? ''} ${propertyName}`);
+  return enqueueWorkItem(async () => write((await capability.getSyncedRecord()).id), `event-series ${providerDevice.id} ${type} ${providerInstanceId ?? ''} ${propertyName}`);
 }
 
 async function getLatestEvent(capability: BaseCapabilityInstance, propertyName: string): Promise<Event | null> {

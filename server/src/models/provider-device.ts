@@ -82,16 +82,6 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     return CapabilityInstance.findOne({ where: { providerDeviceId: this.id, type, providerInstanceId } });
   }
 
-  async findOrCreateCapabilityInstanceRecord(type: CapabilityType, providerInstanceId: string | null): Promise<CapabilityInstance> {
-    const [record, created] = await CapabilityInstance.findOrCreate({ where: { providerDeviceId: this.id, type, providerInstanceId }, paranoid: false });
-
-    if (!created && record.deletedAt !== null) {
-      await record.restore();
-    }
-
-    return record;
-  }
-
   getDevice(): Promise<Device> {
     return Device.findByIdOrError(this.deviceId);
   }
@@ -110,7 +100,11 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     const declared = this.getCapabilityTypes().flatMap((type) => this.getProviderInstances(type).map(({ providerInstanceId }) => ({ type, providerInstanceId })));
 
     for (const { type, providerInstanceId } of declared) {
-      await this.findOrCreateCapabilityInstanceRecord(type, providerInstanceId);
+      const [record, created] = await CapabilityInstance.findOrCreate({ where: { providerDeviceId: this.id, type, providerInstanceId }, paranoid: false });
+
+      if (!created && record.deletedAt !== null) {
+        await record.restore();
+      }
     }
 
     const records = await CapabilityInstance.findAll({ where: { providerDeviceId: this.id } });
