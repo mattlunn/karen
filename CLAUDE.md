@@ -183,16 +183,13 @@ const response = mapDeviceToResponse(device, isConnected, {
 **Devices, provider devices and capability instances**:
 
 ```
-devices ──< device_capability_instances >── capability_instances >── provider_devices
-                                                  └──< events
+devices ──< provider_devices ──< capability_instances ──< events
 ```
 
 - A **capability** (`CapabilityType`, e.g. `LIGHT`, `ENERGY_MONITOR`) is an abstract kind of ability, declared in `capabilities.json`.
-- A **provider device** (`ProviderDevice`, `provider_devices`) is one integration's view of a piece of hardware or a service: `provider`, `providerId`, `manufacturer`, `model`, `meta`.
-- A **capability instance** (`CapabilityInstance`, `capability_instances`) is one provider device's instance of a capability: `type` plus the integration's own `providerInstanceId` (null for a single instance, e.g. `channel0` for a meter's first channel). Where the integration also labels the instance (e.g. `Oven` for that channel), that's its `providerInstanceName`, read live from the provider rather than stored, so it changes if the label is changed at the source. Events hang off it. Each provider sync creates the rows its provider devices declare and soft-deletes those they no longer do, restoring a row (with its events and placements) if it's declared again.
-- A **device** (`Device`, `devices`) is what the UI shows and automations name: `name`, `roomId`. `device_capability_instances` says which capability instances it shows. A device can combine capability instances from several provider devices (an appliance's own integration plus the meter measuring it), and one capability instance can be shown on several devices.
-
-When a provider device reports a capability instance it hasn't before, the instance is placed on the device that already shows that provider device, if there's exactly one; otherwise it's left unplaced (listed on the devices page) and logged. Placing one by hand is a `device_capability_instances` row.
+- A **provider device** (`ProviderDevice`, `provider_devices`) is one integration's view of a piece of hardware or a service: `provider`, `providerId`, `manufacturer`, `model`, `meta`, and the `deviceId` it belongs to. Where one piece of hardware serves separate things, the integration splits it into several provider devices (each CT clamp of a Shelly EM is `<mqttId>:channel<n>`).
+- A **capability instance** (`CapabilityInstance`, `capability_instances`) is one provider device's instance of a capability: `type` plus the integration's own `providerInstanceId` (null for a single instance, e.g. `zone201` for one zone of a presence sensor). Where the integration also labels the instance (e.g. `Hallway` for that zone), that's its `providerInstanceName`, read live from the provider rather than stored, so it changes if the label is changed at the source. Events hang off it. Each provider sync creates the rows its provider devices declare and soft-deletes those they no longer do, restoring a row (with its events) if it's declared again.
+- A **device** (`Device`, `devices`) is what the UI shows and automations name: `name`, `roomId`. It groups one or more provider devices (an appliance's own integration plus the meter measuring it), and shows all their capability instances. Combining devices is a matter of pointing provider devices' `deviceId` at one device.
 
 **Integrations** work with provider devices:
 ```typescript
@@ -203,11 +200,11 @@ ProviderDevice.registerProvider('providerName', {
 });
 
 const providerDevice = await ProviderDevice.findByProviderIdOrError('providerName', id);
-await providerDevice.getCapabilityInstance('ENERGY_MONITOR', 'channel0').setCurrentPowerState(watts);
+await providerDevice.getCapabilityInstance('MOTION_SENSOR', 'zone201').setHasMotionState(true);
 ```
-A new provider device is saved with `providerDevice.saveWithDevice(name)`, which creates a device to show it.
+A new provider device is saved with `providerDevice.saveWithDevice(name)`, which creates a device for it.
 
-**Consumers** (automations, routes) work with devices and never with provider ids or provider instance ids: `device.getCapabilityInstance('LIGHT')` returns the device's one instance of that capability (or an empty one that reads as defaults), typed as a `LightInstance`, and throws if the device shows several. Where it shows several, pick one by its `providerInstanceName` (`device.getCapabilityInstance('MOTION_SENSOR', 'Hallway')`, which is how automation config addresses a presence zone or a button), or take them all with `device.getCapabilityInstances('MOTION_SENSOR')` (every instance of every type, with no argument). `device.hasCapabilityType(...types)` and `Device.findByCapabilityType(type)` work with types. An event's `getCapabilityInstance()` returns the instance it was written through. An instance's `getDevices()` returns every device showing it (`event.getCapabilityInstance().getDevices()` for an event's); `getDevice()` throws unless there's exactly one. Providers attach logs with `Log.notify({ capabilityInstances: [...] })`, which lands on every device showing them.
+**Consumers** (automations, routes) work with devices and never with provider ids or provider instance ids: `device.getCapabilityInstance('LIGHT')` returns the device's one instance of that capability (or an empty one that reads as defaults), typed as a `LightInstance`, and throws if the device shows several. Where it shows several, pick one by its `providerInstanceName` (`device.getCapabilityInstance('MOTION_SENSOR', 'Hallway')`, which is how automation config addresses a presence zone or a button), or take them all with `device.getCapabilityInstances('MOTION_SENSOR')` (every instance of every type, with no argument). `device.hasCapabilityType(...types)` and `Device.findByCapabilityType(type)` work with types. An event's `getCapabilityInstance()` returns the instance it was written through. An instance's `getDevice()` returns the device it's on (`event.getCapabilityInstance().getDevice()` for an event's). Providers attach logs with `Log.notify({ capabilityInstances: [...] })`, which lands on those instances' devices.
 
 Throughout, "capability" means a type (`CapabilityType`) and "capability instance" means one provider device's instance of it: the `CapabilityInstance` row, or the typed object (`BaseCapabilityInstance`, `LightInstance`, ...) that reads and writes its events.
 

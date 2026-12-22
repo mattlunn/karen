@@ -44,14 +44,8 @@ export abstract class BaseCapabilityInstance {
     return this.#record;
   }
 
-  async getDevices(): Promise<Device[]> {
-    const record = await this.getRecord();
-
-    return record === null ? [] : Device.findShowingCapabilityInstance(record.id);
-  }
-
-  async getDevice(): Promise<Device> {
-    return onlyDevice(await this.getDevices(), this);
+  getDevice(): Promise<Device> {
+    return Device.findByIdOrError(this.providerDevice.deviceId);
   }
 
   async getOrCreateRecord(): Promise<CapabilityInstance> {
@@ -59,12 +53,4 @@ export abstract class BaseCapabilityInstance {
 
     return this.#record;
   }
-}
-
-function onlyDevice(devices: Device[], capability: BaseCapabilityInstance): Device {
-  if (devices.length !== 1) {
-    throw new Error(`${capability.type} capability instance ${capability.id} is shown on ${devices.length} devices, so has no single device`);
-  }
-
-  return devices[0];
 }

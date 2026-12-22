@@ -57,7 +57,7 @@ ProviderDevice.registerProvider('shelly', {
       case 'SBBT-104CUS':  // Shelly BLU RC Button 4 (via BLE gateway)
         return ['BUTTON', 'BATTERY_LEVEL_INDICATOR'];
 
-      case 'S3EM-002CXCEU': // Shelly EM Gen3 (two CT clamp channels)
+      case 'S3EM-002CXCEU': // One CT clamp channel of a Shelly EM Gen3
         return ['ENERGY_MONITOR', 'CONNECTIVITY'];
 
       case 'S4SN-0U61X': // Shelly Presence Gen4 (mmWave, multi-zone)
@@ -72,11 +72,6 @@ ProviderDevice.registerProvider('shelly', {
     // For Shelly Presence Gen4.
     if (capability === 'MOTION_SENSOR' && Array.isArray(device.meta.zones)) {
       return (device.meta.zones as { id: string; name: string }[]).map(({ id, name }) => ({ providerInstanceId: id, providerInstanceName: name }));
-    }
-
-    // For Shelly EM Gen3.
-    if (capability === 'ENERGY_MONITOR' && Array.isArray(device.meta.channels)) {
-      return (device.meta.channels as { id: string; name: string }[]).map(({ id, name }) => ({ providerInstanceId: id, providerInstanceName: name }));
     }
 
     if (capability === 'BUTTON' && device.model === 'SBBT-104CUS') {

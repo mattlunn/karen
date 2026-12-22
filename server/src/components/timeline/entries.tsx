@@ -198,9 +198,9 @@ function kindOf(event: TimelineEventApiResponse): TimelineKind {
 }
 
 export function mapTimelineEventToEntry(event: TimelineEventApiResponse, devices: RestDeviceResponse[]): FilterableTimelineEntry {
-  const qualifiers = event.devices.map((device) => 'capability' in event
-    ? getCapabilityInstanceQualifier(devices.find(({ id }) => id === device.id), event.capabilityInstanceId)
-    : null);
+  const qualifier = 'capability' in event
+    ? getCapabilityInstanceQualifier(devices.find(({ id }) => id === event.devices[0]?.id), event.capabilityInstanceId)
+    : null;
   const source = event.devices.length === 0 ? undefined : event.devices.map((device, idx) => (
     <React.Fragment key={device.id}>
       {idx > 0 && ', '}
@@ -211,9 +211,9 @@ export function mapTimelineEventToEntry(event: TimelineEventApiResponse, devices
   return {
     kind: kindOf(event),
     // Each of several same-type capability instances on a device (e.g. one zone of a presence sensor) is filtered on its own.
-    devices: event.devices.map((device, idx) => 'capability' in event && qualifiers[idx] !== null
-      ? { key: `${device.id}:${event.capabilityInstanceId}`, name: `${device.name} · ${qualifiers[idx]}` }
+    devices: event.devices.map((device) => 'capability' in event && qualifier !== null
+      ? { key: `${device.id}:${event.capabilityInstanceId}`, name: `${device.name} · ${qualifier}` }
       : { key: `device:${device.id}`, name: device.name }),
-    item: { ...mapEventToTimelineItem(event, qualifiers.find((qualifier) => qualifier !== null) ?? null), source },
+    item: { ...mapEventToTimelineItem(event, qualifier), source },
   };
 }

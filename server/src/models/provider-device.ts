@@ -1,8 +1,7 @@
-import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional, NonAttribute, Op } from 'sequelize';
+import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional, NonAttribute } from 'sequelize';
 import logger from '../logger';
-import { CapabilityInstance, CapabilityInstancePlacement } from './capability-instance';
+import { CapabilityInstance } from './capability-instance';
 import { Device } from './device';
-import { Log } from './log';
 import {
   CapabilityType,
   CapabilityInstanceOfType,
@@ -25,6 +24,7 @@ import {
 
 export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, InferCreationAttributes<ProviderDevice>> {
   declare id: CreationOptional<number>;
+  declare deviceId: CreationOptional<number>;
   declare provider: string;
   declare providerId: string;
   declare manufacturer: CreationOptional<string>;
@@ -84,63 +84,29 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
   async findOrCreateCapabilityInstanceRecord(type: CapabilityType, providerInstanceId: string | null): Promise<CapabilityInstance> {
     const [record, created] = await CapabilityInstance.findOrCreate({ where: { providerDeviceId: this.id, type, providerInstanceId }, paranoid: false });
 
-    if (created) {
-      await this.#place(record);
-    } else if (record.deletedAt !== null) {
+    if (!created && record.deletedAt !== null) {
       await record.restore();
     }
 
     return record;
   }
 
-  // A new capability joins the device already showing this provider device, if there's exactly one; otherwise someone has to decide.
-  async #place(record: CapabilityInstance): Promise<void> {
-    const devices = await this.#getDevices();
-
-    if (devices.length === 1) {
-      await CapabilityInstancePlacement.create({ deviceId: devices[0].id, capabilityInstanceId: record.id });
-      return;
-    }
-
-    await Log.notify({
-      severity: 'notice',
-      message: `${this.manufacturer} ${this.model} (${this.provider} ${this.providerId}) has a new ${record.type}${record.providerInstanceId === null ? '' : ` (${record.providerInstanceId})`} capability, which isn't shown on any device yet`,
-      devices
-    });
-  }
-
-  async #getDevices(): Promise<Device[]> {
-    const placements = await CapabilityInstancePlacement.findAll({
-      include: [{ model: CapabilityInstance, attributes: [], where: { providerDeviceId: this.id } }]
-    });
-
-    return Device.findAll({ where: { id: { [Op.in]: [...new Set(placements.map(({ deviceId }) => deviceId))] } } });
-  }
-
-  // Creates a device to show this provider device, the first time it's saved.
+  // Creates a device for this provider device, the first time it's saved.
   async saveWithDevice(deviceName: string, roomId: number | null = null): Promise<void> {
     if (!this.isNewRecord) {
       await this.save();
       return;
     }
 
+    this.deviceId = (await Device.create({ name: deviceName, roomId })).id;
+
     await this.save();
-
-    const device = await Device.create({ name: deviceName, roomId });
-
-    for (const type of this.getCapabilityTypes()) {
-      for (const { providerInstanceId } of this.getProviderInstances(type)) {
-        const record = await CapabilityInstance.create({ providerDeviceId: this.id, type, providerInstanceId });
-
-        await CapabilityInstancePlacement.create({ deviceId: device.id, capabilityInstanceId: record.id });
-      }
-    }
+    await this.syncCapabilityInstances();
   }
 
   async syncCapabilityInstances(): Promise<void> {
     const declared = this.getCapabilityTypes().flatMap((type) => this.getProviderInstances(type).map(({ providerInstanceId }) => ({ type, providerInstanceId })));
 
-    // A new instance is placed wherever this provider device's existing ones are shown, so add before removing.
     for (const { type, providerInstanceId } of declared) {
       await this.findOrCreateCapabilityInstanceRecord(type, providerInstanceId);
     }
@@ -271,6 +237,11 @@ export default function (sequelize: Sequelize) {
       allowNull: false,
       primaryKey: true,
       autoIncrement: true
+    },
+
+    deviceId: {
+      type: DataTypes.INTEGER,
+      allowNull: false
     },
 
     provider: {

@@ -4,6 +4,7 @@ module.exports = {
   up: async function(queryInterface, Sequelize) {
     await queryInterface.createTable('provider_devices', {
       id: { type: Sequelize.INTEGER, primaryKey: true, autoIncrement: true, allowNull: false },
+      deviceId: { type: Sequelize.INTEGER, allowNull: false },
       provider: { type: Sequelize.STRING, allowNull: false },
       providerId: { type: Sequelize.STRING, allowNull: false },
       manufacturer: { type: Sequelize.STRING, allowNull: false, defaultValue: 'Unknown' },
@@ -15,11 +16,12 @@ module.exports = {
     });
 
     await queryInterface.addIndex('provider_devices', ['provider', 'providerId']);
+    await queryInterface.addIndex('provider_devices', ['deviceId']);
 
     // Same ids as the devices they're split from, so the event backfill can map one to the other.
     await queryInterface.sequelize.query(`
-      INSERT INTO provider_devices (id, provider, providerId, manufacturer, model, metaStringified, createdAt, updatedAt, deletedAt)
-      SELECT id, provider, providerId, manufacturer, model, metaStringified, createdAt, updatedAt, deletedAt FROM devices
+      INSERT INTO provider_devices (id, deviceId, provider, providerId, manufacturer, model, metaStringified, createdAt, updatedAt, deletedAt)
+      SELECT id, id, provider, providerId, manufacturer, model, metaStringified, createdAt, updatedAt, deletedAt FROM devices
     `);
 
     await queryInterface.createTable('capability_instances', {
@@ -36,18 +38,9 @@ module.exports = {
     await queryInterface.sequelize.query(`
       ALTER TABLE capability_instances ADD UNIQUE KEY capability_instances_providerDeviceId_type_providerInstanceId (providerDeviceId, type, (COALESCE(providerInstanceId, '')))
     `);
-
-    await queryInterface.createTable('device_capability_instances', {
-      deviceId: { type: Sequelize.INTEGER, primaryKey: true, allowNull: false },
-      capabilityInstanceId: { type: Sequelize.INTEGER, primaryKey: true, allowNull: false },
-      createdAt: { type: Sequelize.DATE(3), allowNull: false }
-    });
-
-    await queryInterface.addIndex('device_capability_instances', ['capabilityInstanceId']);
   },
 
   down: async function(queryInterface) {
-    await queryInterface.dropTable('device_capability_instances');
     await queryInterface.dropTable('capability_instances');
     await queryInterface.dropTable('provider_devices');
   }

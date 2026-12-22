@@ -24,12 +24,12 @@ module.exports = {
         ADD COLUMN model VARCHAR(255) NOT NULL DEFAULT 'Unknown'
     `);
 
-    // A device split from a provider device shares its id; any other takes the provider device of a capability instance it shows.
+    // A device split from a provider device shares its id; any other takes the first of its provider devices.
     await query(`
       UPDATE devices d
       JOIN provider_devices p ON p.id = COALESCE(
         (SELECT p2.id FROM provider_devices p2 WHERE p2.id = d.id),
-        (SELECT MIN(c.providerDeviceId) FROM device_capability_instances dc JOIN capability_instances c ON c.id = dc.capabilityInstanceId WHERE dc.deviceId = d.id)
+        (SELECT MIN(p3.id) FROM provider_devices p3 WHERE p3.deviceId = d.id)
       )
       SET d.provider = p.provider, d.providerId = p.providerId, d.metaStringified = p.metaStringified, d.manufacturer = p.manufacturer, d.model = p.model
     `);

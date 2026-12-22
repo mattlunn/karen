@@ -4,16 +4,24 @@ import DeviceClient from './client/device';
 import Gen2PlusDeviceClient from './client/gen2plus-device';
 
 export async function installWifiDevice(ip: string, name: string, roomId: number): Promise<ProviderDevice> {
-  const client = await DeviceClient.for(ip, config.shelly.user, config.shelly.password);
-  const model = await client.getModel();
-  const mqttId = await client.getMqttId();
-
+  const { model, mqttId } = await setUpWifiDevice(ip);
   const device = await ProviderDevice.findByProviderId('shelly', mqttId) ?? ProviderDevice.build({ provider: 'shelly', providerId: mqttId });
 
   device.manufacturer = 'Shelly';
   device.model = model;
 
   delete device.meta.endpoint;
+
+  await device.saveWithDevice(name, roomId);
+
+  return device;
+}
+
+// Puts the device on our MQTT broker, then reboots it.
+export async function setUpWifiDevice(ip: string): Promise<{ model: string; mqttId: string }> {
+  const client = await DeviceClient.for(ip, config.shelly.user, config.shelly.password);
+  const model = await client.getModel();
+  const mqttId = await client.getMqttId();
 
   await client.setCloudStatus(false);
   await client.setupAuthentication();
@@ -38,9 +46,8 @@ export async function installWifiDevice(ip: string, name: string, roomId: number
   }
 
   await client.reboot();
-  await device.saveWithDevice(name, roomId);
 
-  return device;
+  return { model, mqttId };
 }
 
 // Onboards a BLU (Bluetooth) sensor that's already been paired locally (not just cloud relay)
@@ -91,24 +98,17 @@ export async function installCapabilityType(device: ProviderDevice, capabilityTy
   return device;
 }
 
-// Records the CT clamp channels for an energy meter that's already been installed via
-// installWifiDevice. The clamps measure separate appliances but are one device with one
-// MQTT connection, so they're stored as instances of its ENERGY_MONITOR capability rather
-// than as devices of their own.
-export async function installEnergyMeterChannels(ip: string): Promise<ProviderDevice> {
+// Installs each CT clamp channel of an energy meter that's already been set up via setUpWifiDevice.
+// The clamps measure separate appliances, so each channel is a provider device (and device) of its own.
+export async function installEnergyMeterChannels(ip: string, roomId: number): Promise<ProviderDevice[]> {
   const client = await DeviceClient.for(ip, config.shelly.user, config.shelly.password);
 
   if (!(client instanceof Gen2PlusDeviceClient)) {
     throw new Error(`${ip} is expected to be a Gen2+ device`);
   }
 
+  const model = await client.getModel();
   const mqttId = await client.getMqttId();
-  const device = await ProviderDevice.findByProviderId('shelly', mqttId);
-
-  if (!device) {
-    throw new Error(`No device found for ${mqttId}. Install it via the WiFi/MQTT flow first.`);
-  }
-
   const channels = await client.getEnergyMeterChannels() as { id: string; name: string | null }[];
 
   if (channels.length === 0) {
@@ -121,12 +121,21 @@ export async function installEnergyMeterChannels(ip: string): Promise<ProviderDe
     throw new Error(`${unnamed.length} channel(s) on ${ip} have no name. Name each one after the appliance its clamp is around, in the Shelly app.`);
   }
 
-  device.meta.channels = channels;
+  const devices: ProviderDevice[] = [];
 
-  await device.save();
-  await device.syncCapabilityInstances();
+  for (const channel of channels) {
+    const providerId = `${mqttId}:${channel.id}`;
+    const device = await ProviderDevice.findByProviderId('shelly', providerId) ?? ProviderDevice.build({ provider: 'shelly', providerId });
 
-  return device;
+    device.manufacturer = 'Shelly';
+    device.model = model;
+
+    await device.saveWithDevice(`${channel.name} Energy Monitor`, roomId);
+
+    devices.push(device);
+  }
+
+  return devices;
 }
 
 // Records the zone layout for a Presence sensor that's already been installed via

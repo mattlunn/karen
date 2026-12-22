@@ -88,12 +88,32 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
 
   const device = await ProviderDevice.findByProviderId('shelly', mqttId);
 
-  if (device === null) {
+  // An energy meter's CT clamp channels are provider devices of their own, `<mqttId>:channel<n>`, sharing its MQTT connection.
+  if (subtopic.startsWith('status/em1:')) {
+    const channel = await ProviderDevice.findByProviderId('shelly', `${mqttId}:channel${subtopic.slice('status/em1:'.length)}`);
+    const data = JSON.parse(payload);
+
+    // Status notifications carry only what changed, so act_power isn't always present.
+    if (channel !== null && typeof data.act_power === 'number') {
+      // A clamp around an appliance circuit can't see export, so a negative reading is a
+      // phase-error artefact of reactive standby current near the bottom of the clamp's range.
+      await channel.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(Math.max(0, data.act_power));
+    }
+
     return;
   }
 
   if (subtopic === 'online') {
-    await device.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(payload === 'true');
+    const channels = (await ProviderDevice.findByProvider('shelly')).filter(({ providerId }) => providerId.startsWith(`${mqttId}:`));
+
+    for (const providerDevice of device === null ? channels : [device, ...channels]) {
+      await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(payload === 'true');
+    }
+
+    return;
+  }
+
+  if (device === null) {
     return;
   }
 
@@ -128,20 +148,6 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
     // Not every switch is metered, so apower is absent on some models.
     if (device.hasCapabilityType('ENERGY_MONITOR') && typeof data.apower === 'number') {
       await device.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(data.apower);
-    }
-
-    return;
-  }
-
-  if (subtopic.startsWith('status/em1:')) {
-    const providerInstanceId = `channel${subtopic.slice('status/em1:'.length)}`;
-    const data = JSON.parse(payload);
-
-    // Status notifications carry only what changed, so act_power isn't always present.
-    if (device.hasCapabilityType('ENERGY_MONITOR') && typeof data.act_power === 'number') {
-      // A clamp around an appliance circuit can't see export, so a negative reading is a
-      // phase-error artefact of reactive standby current near the bottom of the clamp's range.
-      await device.getCapabilityInstance('ENERGY_MONITOR', providerInstanceId).setCurrentPowerState(Math.max(0, data.act_power));
     }
 
     return;

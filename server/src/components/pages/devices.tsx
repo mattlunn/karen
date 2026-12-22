@@ -10,7 +10,7 @@ import { humanDate } from '../../helpers/date';
 import IssuesIndicator from '../issues-indicator';
 import { getDeviceIcon } from '../capabilities';
 import { getHasConnectivityIssues } from '../capabilities/helpers';
-import type { BrokenDeviceResponse, ProviderDeviceApiResponse, RestDeviceResponse, UnplacedCapabilityInstanceApiResponse } from '../../api/types';
+import type { BrokenDeviceResponse, ProviderDeviceApiResponse, RestDeviceResponse } from '../../api/types';
 
 function formatLastSeen(lastSeen: string): string {
   const date = dayjs(lastSeen);
@@ -97,29 +97,6 @@ function BrokenDevicesTable({ devices }: { devices: BrokenDeviceResponse[] }) {
   );
 }
 
-function UnplacedCapabilityInstancesTable({ capabilityInstances }: { capabilityInstances: UnplacedCapabilityInstanceApiResponse[] }) {
-  return (
-    <Table striped highlightOnHover>
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>Capability</Table.Th>
-          <Table.Th>Hardware</Table.Th>
-          <Table.Th>Provider</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {capabilityInstances.map((capabilityInstance) => (
-          <Table.Tr key={capabilityInstance.capabilityInstanceId}>
-            <Table.Td>{[capabilityInstance.type, capabilityInstance.providerInstanceName ?? capabilityInstance.providerInstanceId].filter(Boolean).join(' · ')}</Table.Td>
-            <Table.Td>{describeHardware(capabilityInstance.providerDevice)}</Table.Td>
-            <Table.Td>{describeProviderId(capabilityInstance.providerDevice)}</Table.Td>
-          </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
-  );
-}
-
 export default function Devices() {
   const { data, isPending } = useDevices();
 
@@ -127,7 +104,7 @@ export default function Devices() {
     return <PageLoader />;
   }
 
-  const { brokenDevices, unplacedCapabilityInstances } = data;
+  const { brokenDevices } = data;
   const { active, old } = data.devices
     .toSorted((a, b) => a.name.localeCompare(b.name))
     .reduce<{ active: RestDeviceResponse[]; old: RestDeviceResponse[] }>((acc, device) => {
@@ -179,22 +156,6 @@ export default function Devices() {
             {`${brokenDevices.length} device(s) cannot be shown due to errors mapping their capabilities`}
           </Alert>
           <BrokenDevicesTable devices={brokenDevices} />
-        </>
-      ) : null}
-
-      {unplacedCapabilityInstances.length > 0 ? (
-        <>
-          <Title order={3} mt="lg">Unplaced Capabilities</Title>
-          <Alert
-            variant="light"
-            color="orange"
-            icon={<FontAwesomeIcon icon={faExclamationTriangle} />}
-            mt="md"
-            mb="md"
-          >
-            {`${unplacedCapabilityInstances.length} capability instances aren't shown on any device`}
-          </Alert>
-          <UnplacedCapabilityInstancesTable capabilityInstances={unplacedCapabilityInstances} />
         </>
       ) : null}
     </>

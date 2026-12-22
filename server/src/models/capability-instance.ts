@@ -14,11 +14,6 @@ export class CapabilityInstance extends Model<InferAttributes<CapabilityInstance
   declare providerDevice?: NonAttribute<ProviderDevice | null>;
 }
 
-export class CapabilityInstancePlacement extends Model<InferAttributes<CapabilityInstancePlacement>, InferCreationAttributes<CapabilityInstancePlacement>> {
-  declare deviceId: number;
-  declare capabilityInstanceId: number;
-  declare createdAt: CreationOptional<Date>;
-}
 
 export default function (sequelize: Sequelize) {
   CapabilityInstance.init({
@@ -67,27 +62,4 @@ export default function (sequelize: Sequelize) {
     tableName: 'capability_instances'
   });
 
-  CapabilityInstancePlacement.init({
-    deviceId: {
-      type: DataTypes.INTEGER,
-      primaryKey: true,
-      allowNull: false
-    },
-
-    capabilityInstanceId: {
-      type: DataTypes.INTEGER,
-      primaryKey: true,
-      allowNull: false
-    },
-
-    createdAt: {
-      type: DataTypes.DATE(3),
-      allowNull: false
-    }
-  }, {
-    sequelize,
-    modelName: 'capabilityInstancePlacement',
-    tableName: 'device_capability_instances',
-    updatedAt: false
-  });
 }

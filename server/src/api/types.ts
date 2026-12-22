@@ -401,18 +401,9 @@ export interface BrokenDeviceResponse {
   providerDevices: ProviderDeviceApiResponse[];
 }
 
-export interface UnplacedCapabilityInstanceApiResponse {
-  capabilityInstanceId: number;
-  type: string;
-  providerInstanceId: string | null;
-  providerInstanceName: string | null;
-  providerDevice: ProviderDeviceApiResponse;
-}
-
 export interface DevicesApiResponse {
   devices: RestDeviceResponse[];
   brokenDevices: BrokenDeviceResponse[];
-  unplacedCapabilityInstances: UnplacedCapabilityInstanceApiResponse[];
 }
 
 // /api/device/:id/light endpoint

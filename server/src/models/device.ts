@@ -1,5 +1,4 @@
-import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional, NonAttribute, Op } from 'sequelize';
-import { CapabilityInstance, CapabilityInstancePlacement } from './capability-instance';
+import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional, NonAttribute } from 'sequelize';
 import { ProviderDevice } from './provider-device';
 import { CapabilityType, CapabilityInstanceOfType, AnyCapabilityInstance, createCapabilityInstance } from './capabilities';
 import type { DeviceIcon } from '../api/types';
@@ -13,7 +12,7 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
   declare roomId: CreationOptional<number | null>;
   declare icon: CreationOptional<DeviceIcon | null>;
 
-  declare capabilityInstances?: NonAttribute<CapabilityInstance[]>;
+  declare providerDevices?: NonAttribute<ProviderDevice[]>;
 
   hasCapabilityType(...types: CapabilityType[]): boolean {
     return this.getCapabilityInstances().some(({ type }) => types.includes(type));
@@ -22,18 +21,19 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
   getCapabilityInstances(): AnyCapabilityInstance[];
   getCapabilityInstances<T extends CapabilityType>(type: T): CapabilityInstanceOfType<T>[];
   getCapabilityInstances(type?: CapabilityType): AnyCapabilityInstance[] {
-    if (this.capabilityInstances === undefined) {
-      throw new Error(`Capability instances of device ${this.id} were not loaded`);
-    }
-
-    return this.capabilityInstances
-      .filter((record) => type === undefined || record.type === type)
-      .sort((a, b) => a.id - b.id)
-      .map((record) => createCapabilityInstance(record.type, record.providerDevice!, record.providerInstanceId, record));
+    return this.getProviderDevices()
+      .flatMap((providerDevice) => providerDevice.capabilityInstances!.map((record) => ({ providerDevice, record })))
+      .filter(({ record }) => type === undefined || record.type === type)
+      .sort((a, b) => a.record.id - b.record.id)
+      .map(({ providerDevice, record }) => createCapabilityInstance(record.type, providerDevice, record.providerInstanceId, record));
   }
 
   getProviderDevices(): ProviderDevice[] {
-    return [...new Map(this.getCapabilityInstances().map(({ providerDevice }) => [providerDevice.id, providerDevice])).values()];
+    if (this.providerDevices === undefined) {
+      throw new Error(`Provider devices of device ${this.id} were not loaded`);
+    }
+
+    return this.providerDevices;
   }
 
   getCapabilityInstance<T extends CapabilityType>(type: T, providerInstanceName?: string): CapabilityInstanceOfType<T> {
@@ -93,15 +93,6 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     return allDevices.filter(x => x.hasCapabilityType(type));
   }
 
-  static async findShowingCapabilityInstance(capabilityInstanceId: number): Promise<Device[]> {
-    const placements = await CapabilityInstancePlacement.findAll({ where: { capabilityInstanceId } });
-
-    if (placements.length === 0) {
-      return [];
-    }
-
-    return this.findAll({ where: { id: { [Op.in]: placements.map(({ deviceId }) => deviceId) } } });
-  }
 }
 
 export default function (sequelize: Sequelize) {

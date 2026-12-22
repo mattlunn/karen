@@ -151,10 +151,6 @@ module.exports = {
     const [instanceRows] = await query('SELECT id, providerDeviceId, type, providerInstanceId FROM capability_instances');
     const capabilityInstanceIds = new Map(instanceRows.map((row) => [JSON.stringify([row.providerDeviceId, row.type, row.providerInstanceId]), row.id]));
 
-    if (instanceRows.length > 0) {
-      await queryInterface.bulkInsert('device_capability_instances', instanceRows.map((row) => ({ deviceId: row.providerDeviceId, capabilityInstanceId: row.id, createdAt: now })));
-    }
-
     await query('CREATE TABLE event_capability_instance_backfill (deviceId INT NOT NULL, type VARCHAR(255) NOT NULL, instanceId VARCHAR(64) NULL, capabilityInstanceId INT NOT NULL, INDEX (deviceId, type, instanceId)) DEFAULT CHARSET=latin1');
 
     if (seriesInstanceKeys.length > 0) {
@@ -210,9 +206,8 @@ module.exports = {
 
     await query(`
       CREATE TABLE event_capability_instance_backfill (PRIMARY KEY (capabilityInstanceId)) DEFAULT CHARSET=latin1 AS
-      SELECT c.id AS capabilityInstanceId, COALESCE(MIN(dc.deviceId), c.providerDeviceId) AS deviceId, c.providerInstanceId AS instanceId
-      FROM capability_instances c LEFT JOIN device_capability_instances dc ON dc.capabilityInstanceId = c.id
-      GROUP BY c.id
+      SELECT c.id AS capabilityInstanceId, p.deviceId, c.providerInstanceId AS instanceId
+      FROM capability_instances c JOIN provider_devices p ON p.id = c.providerDeviceId
     `);
 
     await inBatches(queryInterface, 'events', `
@@ -237,7 +232,6 @@ module.exports = {
         ADD INDEX events_start_deviceId_type (start DESC, deviceId, type, id)
     `);
 
-    await query('DELETE FROM device_capability_instances');
     await query('DELETE FROM capability_instances');
   }
 };

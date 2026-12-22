@@ -16,7 +16,6 @@ type NotifyOptions = {
   devices?: Device[];
   capabilityInstances?: never;
 } | {
-  // Attaches the log to every device showing each one.
   capabilityInstances: BaseCapabilityInstance[];
   devices?: never;
 });
@@ -55,7 +54,7 @@ export class Log extends Model<InferAttributes<Log>, InferCreationAttributes<Log
     // Delivered before saving, so a database problem can't stop an alert going out.
     bus.emit(LOG_CREATED, { log, image, sound });
 
-    const resolvedDevices = [...devices, ...(await Promise.all(capabilityInstances.map((instance) => instance.getDevices()))).flat()];
+    const resolvedDevices = [...devices, ...await Promise.all(capabilityInstances.map((instance) => instance.getDevice()))];
 
     await log.save();
     await log.setDevices([...new Map(resolvedDevices.map((device) => [device.id, device])).values()]);
