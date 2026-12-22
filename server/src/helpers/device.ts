@@ -18,12 +18,10 @@ export function findCapabilityInstance<T extends CapabilityInstanceApiResponse['
   return device?.capabilityInstances.find((c): c is CapabilityInstanceResponse<T> => c.type === type);
 }
 
-export function getCapabilityInstanceQualifier(device: RestDeviceResponse | undefined, capabilityInstanceId: number): string | null {
-  const instance = device?.capabilityInstances.find((c) => c.capabilityInstanceId === capabilityInstanceId);
-
-  if (!device || !instance || device.capabilityInstances.filter((c) => c.type === instance.type).length < 2) {
+export function getCapabilityInstanceQualifier(device: RestDeviceResponse, capability: CapabilityInstanceApiResponse): string | null {
+  if (device.capabilityInstances.filter(({ type }) => type === capability.type).length < 2) {
     return null;
   }
 
-  return instance.providerInstanceName ?? instance.provider;
+  return capability.providerInstanceName ?? capability.provider;
 }

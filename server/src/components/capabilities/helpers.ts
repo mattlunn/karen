@@ -27,7 +27,7 @@ export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[]
     const metrics = (config.getCapabilityMetrics as any)(capability, device) as CapabilityMetric[];
 
     if (metrics.length > 0) {
-      const qualifier = getCapabilityInstanceQualifier(device, capability.capabilityInstanceId);
+      const qualifier = getCapabilityInstanceQualifier(device, capability);
       const qualified = qualifier
         ? metrics.map((metric) => ({ ...metric, title: `${metric.title} · ${qualifier}` }))
         : metrics;
@@ -80,7 +80,7 @@ export function getDeviceGraphSections(device: RestDeviceResponse): GraphSection
     if (config.getGraphSections) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const capabilitySections = (config.getGraphSections as any)(capability) as GraphSectionConfig[];
-      const qualifier = getCapabilityInstanceQualifier(device, capability.capabilityInstanceId);
+      const qualifier = getCapabilityInstanceQualifier(device, capability);
 
       sections.push(...capabilitySections.map((section) => ({
         ...section,
