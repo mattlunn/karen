@@ -60,6 +60,16 @@
   color: #6ba6c6;
 }
 
+.outsideName {
+  color: var(--mantine-color-indigo-6);
+}
+
+.thermometer {
+  align-self: center;
+  color: var(--mantine-color-indigo-6);
+  font-size: 12px;
+}
+
 .group {
   position: absolute;
   transform: translate(-50%, -50%);

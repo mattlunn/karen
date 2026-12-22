@@ -57,6 +57,10 @@ export interface FloorPlanConfig {
       tint?: FloorPlanPoint[];
     }[];
   }[];
+  outside_temperature?: {
+    device_id: number;
+    at: FloorPlanPoint;
+  };
 }
 
 export interface AppConfig {

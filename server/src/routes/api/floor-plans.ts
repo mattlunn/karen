@@ -45,6 +45,9 @@ router.get<Record<string, never>, FloorPlansApiResponse>('/', (req, res) => {
           tint: device.tint?.map(point),
         })),
       })),
+      outsideTemperature: plan.outside_temperature
+        ? { deviceId: plan.outside_temperature.device_id, at: point(plan.outside_temperature.at) }
+        : null,
     };
   });
 
