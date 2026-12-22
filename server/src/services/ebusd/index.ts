@@ -137,7 +137,7 @@ setCron(createBackgroundTransaction('ebusd:system-pressure', async () => {
     if (await heatPumpCapability.setIsSystemPressureLowState(true)) {
       await Log.notify({
         severity: 'notice',
-        capabilityInstances: [heatPumpCapability],
+        devices: [await heatPumpCapability.getDevice()],
         message: 'Heating system pressure is low.'
       });
     }
@@ -147,7 +147,7 @@ setCron(createBackgroundTransaction('ebusd:system-pressure', async () => {
     if (event) {
       await Log.notify({
         severity: 'notice',
-        capabilityInstances: [heatPumpCapability],
+        devices: [await heatPumpCapability.getDevice()],
         message: `✅ Heating system pressure has recovered, after being low for ${formatDuration(dayjs(event.end).diff(event.start, 'second'))}.`
       });
     }

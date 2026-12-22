@@ -20,7 +20,7 @@ export default function ({ audience }: z.infer<typeof parameters>) {
       await Log.notify({
         severity: 'warning',
         audience,
-        capabilityInstances: [event.getCapabilityInstance()],
+        devices: [await event.getDevice()],
         message: `The heat pump has reported fault ${event.value}.`
       });
     } else if (alertedFault !== undefined) {
@@ -29,7 +29,7 @@ export default function ({ audience }: z.infer<typeof parameters>) {
       await Log.notify({
         severity: 'notice',
         audience,
-        capabilityInstances: [event.getCapabilityInstance()],
+        devices: [await event.getDevice()],
         message: `✅ The heat pump's fault ${alertedFault} has cleared.`
       });
     }

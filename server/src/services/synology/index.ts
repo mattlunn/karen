@@ -159,7 +159,7 @@ export async function onDoorbellRing(cameraId: string) {
   await Log.notify({
     severity: 'notice',
     audience: 'all',
-    capabilityInstances: [device.getCapabilityInstance('DOORBELL')],
+    devices: [await device.getDevice()],
     message: 'Someone is at the door',
     image,
     sound: 'doorbell'

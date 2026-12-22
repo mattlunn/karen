@@ -1,7 +1,6 @@
 import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional, NonAttribute, BelongsToManySetAssociationsMixin, Op } from 'sequelize';
 import bus, { LOG_CREATED } from '../bus';
 import { Device } from './device';
-import type { BaseCapabilityInstance } from './capabilities/base';
 import { User } from './user';
 import { TimeRangeSelector } from './capabilities/helpers';
 import { LogAudience, LogSeverity } from '../api/types';
@@ -9,16 +8,11 @@ import { LogAudience, LogSeverity } from '../api/types';
 type NotifyOptions = {
   severity: LogSeverity;
   message: string;
+  devices?: Device[];
   audience?: Exclude<LogAudience, 'user'> | { user: string };
   image?: Buffer;
   sound?: string;
-} & ({
-  devices?: Device[];
-  capabilityInstances?: never;
-} | {
-  capabilityInstances: BaseCapabilityInstance[];
-  devices?: never;
-});
+};
 
 export class Log extends Model<InferAttributes<Log>, InferCreationAttributes<Log>> {
   declare id: CreationOptional<number>;
@@ -33,7 +27,7 @@ export class Log extends Model<InferAttributes<Log>, InferCreationAttributes<Log
   declare devices?: NonAttribute<Device[]>;
   declare setDevices: BelongsToManySetAssociationsMixin<Device, number>;
 
-  static async notify({ severity, message, devices = [], capabilityInstances = [], audience = 'admins', image, sound }: NotifyOptions): Promise<Log> {
+  static async notify({ severity, message, devices = [], audience = 'admins', image, sound }: NotifyOptions): Promise<Log> {
     let user: User | null = null;
 
     if (typeof audience === 'object') {
@@ -54,10 +48,8 @@ export class Log extends Model<InferAttributes<Log>, InferCreationAttributes<Log
     // Delivered before saving, so a database problem can't stop an alert going out.
     bus.emit(LOG_CREATED, { log, image, sound });
 
-    const resolvedDevices = [...devices, ...await Promise.all(capabilityInstances.map((instance) => instance.getDevice()))];
-
     await log.save();
-    await log.setDevices([...new Map(resolvedDevices.map((device) => [device.id, device])).values()]);
+    await log.setDevices(devices);
 
     return log;
   }

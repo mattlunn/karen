@@ -379,7 +379,7 @@ async function applyPlan(device: ProviderDevice, now: Dayjs, plan: ChargePlan | 
 
       await Log.notify({
         severity: 'warning',
-        capabilityInstances: [device.getCapabilityInstance('ELECTRIC_VEHICLE')],
+        devices: [await device.getDevice()],
         message: buildChargingFailureNotification(targetPercentageFor(device, 'DEADLINE'), dayjs(plan.deadline), isCarReachable),
       });
     }

@@ -114,7 +114,7 @@ async function checkForwardPricesAvailable() {
 
   await Log.notify({
     severity: 'notice',
-    capabilityInstances: [device.getCapabilityInstance('ENERGY_COST')],
+    devices: [await device.getDevice()],
     message: 'No Octopus prices available for the next 24 hours yet. Devices relying on forecasting (e.g. DHW and EV) are impacted.',
   });
 }

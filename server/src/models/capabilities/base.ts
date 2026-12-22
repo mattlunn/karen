@@ -1,7 +1,7 @@
 import type { CapabilityType } from './capabilities.gen';
 import type { CapabilityInstance } from '../capability-instance';
 import type { ProviderDevice, ProviderHandler } from '../provider-device';
-import { Device } from '../device';
+import type { Device } from '../device';
 
 export abstract class BaseCapabilityInstance {
   abstract readonly type: CapabilityType;
@@ -45,7 +45,7 @@ export abstract class BaseCapabilityInstance {
   }
 
   getDevice(): Promise<Device> {
-    return Device.findByIdOrError(this.providerDevice.deviceId);
+    return this.providerDevice.getDevice();
   }
 
   async getOrCreateRecord(): Promise<CapabilityInstance> {

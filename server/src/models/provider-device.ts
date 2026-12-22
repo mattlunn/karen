@@ -91,14 +91,15 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     return record;
   }
 
+  getDevice(): Promise<Device> {
+    return Device.findByIdOrError(this.deviceId);
+  }
+
   // Creates a device for this provider device, the first time it's saved.
   async saveWithDevice(deviceName: string, roomId: number | null = null): Promise<void> {
-    if (!this.isNewRecord) {
-      await this.save();
-      return;
+    if (this.isNewRecord) {
+      this.deviceId = (await Device.create({ name: deviceName, roomId })).id;
     }
-
-    this.deviceId = (await Device.create({ name: deviceName, roomId })).id;
 
     await this.save();
     await this.syncCapabilityInstances();

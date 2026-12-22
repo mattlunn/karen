@@ -288,7 +288,7 @@ async function alertIfLegionellaOverdue(): Promise<void> {
 
   await Log.notify({
     severity: 'notice',
-    capabilityInstances: [device.getCapabilityInstance('HEAT_PUMP')],
+    devices: [await device.getDevice()],
     message: `Hot water has not reached ${legionellaThreshold()}°C in over ${days} days. The legionella cycle may be failing to complete.`,
   });
 }

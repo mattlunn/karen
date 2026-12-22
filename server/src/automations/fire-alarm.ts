@@ -30,6 +30,6 @@ export default function ({ deviceName }: z.infer<typeof parameters>) {
 
     logger.warn({ event: 'fire-alarm-triggered' }, message);
 
-    await Log.notify({ severity: 'critical', audience: 'all', capabilityInstances: [event.getCapabilityInstance()], message });
+    await Log.notify({ severity: 'critical', audience: 'all', devices: [await event.getDevice()], message });
   }));
 }
