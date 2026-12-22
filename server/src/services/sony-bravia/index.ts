@@ -1,4 +1,4 @@
-import { Device } from '../../models';
+import { ProviderDevice } from '../../models';
 import { TelevisionSource } from '../../models/capabilities';
 import config from '../../config';
 import nowAndSetCron from '../../helpers/now-and-set-cron';
@@ -9,15 +9,15 @@ export type SonySource =
   | { label: string; kind: 'channel'; number: number }
   | { label: string; kind: 'guide' };
 
-function configFor(device: Device) {
-  return config.sony_bravia.devices.find(e => e.host === device.providerId);
+function configFor(providerDevice: ProviderDevice) {
+  return config.sony_bravia.devices.find(e => e.host === providerDevice.providerId);
 }
 
-export function sourcesFor(device: Device): SonySource[] {
-  const entry = configFor(device);
+export function sourcesFor(providerDevice: ProviderDevice): SonySource[] {
+  const entry = configFor(providerDevice);
 
   if (!entry) {
-    throw new Error(`No sony-bravia config entry for device ${device.providerId}`);
+    throw new Error(`No sony-bravia config entry for device ${providerDevice.providerId}`);
   }
 
   const channels: SonySource[] = entry.channels.map(c => ({
@@ -29,20 +29,20 @@ export function sourcesFor(device: Device): SonySource[] {
   return [{ label: 'TV Guide', kind: 'guide' }, ...channels];
 }
 
-function clientFor(device: Device): BraviaClient {
-  const entry = configFor(device);
+function clientFor(providerDevice: ProviderDevice): BraviaClient {
+  const entry = configFor(providerDevice);
 
   if (!entry) {
-    throw new Error(`No sony-bravia config entry for device ${device.providerId}`);
+    throw new Error(`No sony-bravia config entry for device ${providerDevice.providerId}`);
   }
 
   return new BraviaClient(entry.host, entry.psk, config.sony_bravia.connect_timeout_milliseconds);
 }
 
-function findSource(device: Device, label: string): SonySource | undefined {
+function findSource(providerDevice: ProviderDevice, label: string): SonySource | undefined {
   const target = label.toLowerCase();
 
-  for (const source of sourcesFor(device)) {
+  for (const source of sourcesFor(providerDevice)) {
     if (source.label.toLowerCase() === target) {
       return source;
     }
@@ -55,38 +55,38 @@ function findSource(device: Device, label: string): SonySource | undefined {
   return undefined;
 }
 
-Device.registerProvider('sony-bravia', {
-  getCapabilities() {
+ProviderDevice.registerProvider('sony-bravia', {
+  getCapabilityTypes() {
     return ['SWITCH', 'TELEVISION', 'CONNECTIVITY'];
   },
 
   provideSwitchCapability() {
     return {
-      async setIsOn(device: Device, isOn: boolean) {
-        await clientFor(device).setIsOn(isOn);
-        await device.getSwitchCapability().setIsOnState(isOn);
+      async setIsOn(providerDevice: ProviderDevice, isOn: boolean) {
+        await clientFor(providerDevice).setIsOn(isOn);
+        await providerDevice.getCapabilityInstance('SWITCH').setIsOnState(isOn);
       },
     };
   },
 
   provideTelevisionCapability() {
     return {
-      async setVolume(device: Device, volume: number) {
-        await clientFor(device).setVolume(volume);
+      async setVolume(providerDevice: ProviderDevice, volume: number) {
+        await clientFor(providerDevice).setVolume(volume);
       },
 
-      async setIsMuted(device: Device, mute: boolean) {
-        await clientFor(device).setMute(mute);
+      async setIsMuted(providerDevice: ProviderDevice, mute: boolean) {
+        await clientFor(providerDevice).setMute(mute);
       },
 
-      async setCurrentSource(device: Device, label: string) {
-        const source = findSource(device, label);
+      async setCurrentSource(providerDevice: ProviderDevice, label: string) {
+        const source = findSource(providerDevice, label);
 
         if (!source) {
-          throw new Error(`Unknown TV source "${label}" for device ${device.id}`);
+          throw new Error(`Unknown TV source "${label}" for device ${providerDevice.id}`);
         }
 
-        const client = clientFor(device);
+        const client = clientFor(providerDevice);
         await client.wakeAndWaitUntilReady();
 
         if (source.kind === 'guide') {
@@ -96,35 +96,28 @@ Device.registerProvider('sony-bravia', {
         }
       },
       
-      getAvailableSources(device: Device): TelevisionSource[] {
-        return sourcesFor(device).map(s => ({ label: s.label, kind: s.kind }));
+      getAvailableSources(providerDevice: ProviderDevice): TelevisionSource[] {
+        return sourcesFor(providerDevice).map(s => ({ label: s.label, kind: s.kind }));
       },
     };
   },
 
   async synchronize() {
     for (const entry of config.sony_bravia.devices) {
-      let device = await Device.findByProviderId('sony-bravia', entry.host);
+      const providerDevice = await ProviderDevice.findOrBuildByProviderId('sony-bravia', entry.host);
 
-      if (device === null) {
-        device = Device.build({
-          provider: 'sony-bravia',
-          providerId: entry.host,
-          name: entry.name,
-          manufacturer: 'Sony',
-          model: 'Bravia',
-        });
-      }
+      providerDevice.manufacturer = 'Sony';
+      providerDevice.model = 'Bravia';
 
-      await device.save();
+      await providerDevice.saveWithDevice(entry.name);
     }
   }
 });
 
-async function pollDevice(device: Device) {
-  const client = clientFor(device);
-  const tv = device.getTelevisionCapability();
-  const sw = device.getSwitchCapability();
+async function pollDevice(providerDevice: ProviderDevice) {
+  const client = clientFor(providerDevice);
+  const tv = providerDevice.getCapabilityInstance('TELEVISION');
+  const sw = providerDevice.getCapabilityInstance('SWITCH');
   const isOn = await client.getIsOn();
 
   await sw.setIsOnState(isOn);
@@ -138,18 +131,18 @@ async function pollDevice(device: Device) {
 }
 
 nowAndSetCron(createBackgroundTransaction('sony-bravia:poll', async () => {
-  const devices = await Device.findByProvider('sony-bravia');
+  const providerDevices = await ProviderDevice.findByProvider('sony-bravia');
 
-  await Promise.all(devices.map(async device => {
+  await Promise.all(providerDevices.map(async providerDevice => {
     try {
-      await pollDevice(device);
-      await device.getConnectivityCapability().setIsConnectedState(true);
+      await pollDevice(providerDevice);
+      await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(true);
     } catch {
       // A poll failure while the TV is off/unreachable is expected, not
       // exceptional — setIsConnectedState(false) is the meaningful signal
       // here, so don't also propagate the error and spam the background
       // transaction with a failure on every single poll interval.
-      await device.getConnectivityCapability().setIsConnectedState(false);
+      await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false);
     }
   }));
 }), config.sony_bravia.poll_cron);

@@ -17,13 +17,12 @@ export interface DhwPlannedRunApiResponse {
 // Device API response - current status values with timestamps.
 // State responses always carry an envelope (anchored to device.createdAt when
 // no observation has happened yet) but `value` is null until first observation.
-export type CapabilityApiResponseBase = {
+export type CapabilityInstanceApiResponseBase = {
   type: 'LIGHT';
   brightness: NumericStateApiResponse;
   isOn: BooleanStateApiResponse;
 } | {
   type: 'THERMOSTAT';
-  currentTemperature: NumericStateApiResponse;
   targetTemperature: NumericStateApiResponse;
   power: NumericStateApiResponse;
   isHeating: BooleanStateApiResponse;
@@ -154,17 +153,17 @@ export type CapabilityApiResponseBase = {
   currentTemperature: NumericStateApiResponse;
 };
 
-// A device can expose several instances of one capability (e.g. a presence
-// sensor reporting occupancy per zone), so `capabilities` may contain more
-// than one entry of the same `type`, distinguished by `instanceId`. A null
-// instanceId is the singleton instance - the device itself.
 export type CapabilityInstanceMeta = {
-  instanceId: string | null;
-  instanceName: string | null;
+  capabilityInstanceId: number;
+  providerDeviceId: number;
+  provider: string;
+  providerInstanceName: string | null;
 };
 
 // Intersecting distributes over the union, so narrowing on `type` still works.
-export type CapabilityApiResponse = CapabilityApiResponseBase & CapabilityInstanceMeta;
+export type CapabilityInstanceApiResponse = CapabilityInstanceApiResponseBase & CapabilityInstanceMeta;
+
+export type CapabilityInstanceResponse<T extends CapabilityInstanceApiResponse['type']> = Extract<CapabilityInstanceApiResponse, { type: T }>;
 
 // Current-state envelopes (live device data). `value` is null until the
 // integration reports an observation; envelope timestamps are still present
@@ -308,8 +307,8 @@ export type CapabilityTimelineEventPayload = {
 
 export type CapabilityTimelineEventApiResponse = CapabilityTimelineEventPayload & {
   capability: TimelineCapability;
-  instanceId: string | null;
-  instanceName: string | null;
+  capabilityInstanceId: number;
+  providerInstanceName: string | null;
 };
 
 export type LogTimelineEventApiResponse = {
@@ -379,24 +378,28 @@ export interface DHWStatus {
 // /api/devices endpoint
 export type DeviceIcon = Extract<IconName, 'star' | 'tree' | 'fire'>;
 
+export interface ProviderDeviceApiResponse {
+  id: number;
+  provider: string;
+  providerId: string;
+  manufacturer: string;
+  model: string;
+}
+
 export interface RestDeviceResponse {
   id: number;
   name: string;
-  manufacturer: string;
-  model: string;
-  provider: string;
-  providerId: string;
   roomId: number | null;
   icon: DeviceIcon | null;
   lastSeen: string;
-  capabilities: CapabilityApiResponse[];
+  providerDevices: ProviderDeviceApiResponse[];
+  capabilityInstances: CapabilityInstanceApiResponse[];
 }
 
 export interface BrokenDeviceResponse {
   id: number;
   name: string;
-  provider: string;
-  providerId: string;
+  providerDevices: ProviderDeviceApiResponse[];
 }
 
 export interface DevicesApiResponse {
@@ -582,7 +585,7 @@ export type EnergyDeviceSummaryApiResponse = {
 export interface SecurityInsightsApiResponse {
   motionByDeviceHour: Array<{
     deviceId: number;
-    instanceId: string | null;
+    capabilityInstanceId: number;
     label: string;
     // Always 24 entries, one motion count per hour of day (0-23).
     countByHour: number[];

@@ -6,14 +6,14 @@ import { mapDeviceToResponse } from '../device-helpers';
 const router = express.Router({ mergeParams: true });
 
 router.put<Record<string, never>, DeviceApiResponse | ApiErrorResponse, LockUpdateRequest>('/', async (req, res) => {
-  const device = await Device.findById(req.params.id);
+  const device = await Device.findById(Number(req.params.id));
 
   if (!device) {
     res.status(404).json({ error: 'Device not found' });
     return;
   }
 
-  const lock = device.getLockCapability();
+  const lock = device.getCapabilityInstance('LOCK');
   if (!lock) {
     res.status(400).json({ error: 'Device does not have lock capability' });
     return;

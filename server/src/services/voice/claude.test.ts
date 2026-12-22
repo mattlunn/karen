@@ -43,7 +43,7 @@ jest.mock('../../config', () => ({
   },
 }));
 
-const satellite = { providerId: 'kitchen' } as Device;
+const satellite = { name: 'Kitchen' } as Device;
 
 function toolUse(id: string, name: string, input: object) {
   return { type: 'tool_use', id, name, input };

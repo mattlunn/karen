@@ -24,11 +24,11 @@ export default function ({ blanketName, bedroomLightName, heatPumpName, onTime, 
 
     const blanket = await Device.findByNameOrError(blanketName);
 
-    if (!await blanket.getSwitchCapability().getIsOn()) {
+    if (!await blanket.getCapabilityInstance('SWITCH').getIsOn()) {
       return;
     }
 
-    await blanket.getSwitchCapability().setIsOn(false);
+    await blanket.getCapabilityInstance('SWITCH').setIsOn(false);
 
     await Log.notify({
       severity: 'info',
@@ -43,7 +43,7 @@ export default function ({ blanketName, bedroomLightName, heatPumpName, onTime, 
     }
 
     const heatPump = await Device.findByNameOrError(heatPumpName);
-    const outsideTemperature = await heatPump.getHeatPumpCapability().getOutsideTemperatureEvent();
+    const outsideTemperature = await heatPump.getCapabilityInstance('HEAT_PUMP').getOutsideTemperatureEvent();
 
     if (outsideTemperature === null) {
       logger.warn(`Electric Blanket Automation: ${heatPump.name} has no outside temperature, so not turning on`);
@@ -56,7 +56,7 @@ export default function ({ blanketName, bedroomLightName, heatPumpName, onTime, 
 
     const blanket = await Device.findByNameOrError(blanketName);
 
-    await blanket.getSwitchCapability().setIsOn(true);
+    await blanket.getCapabilityInstance('SWITCH').setIsOn(true);
     isAwaitingBedroomLightOff = true;
 
     await Log.notify({

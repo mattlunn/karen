@@ -4,6 +4,7 @@ import { faFire, faQuestion, faStar, faTree } from '@fortawesome/free-solid-svg-
 import type { DeviceIcon, RestDeviceResponse } from '../../api/types';
 import type { CapabilityType, CapabilityUIConfig, CapabilityMetric, GraphConfig, GraphSectionConfig } from './types';
 import { registry } from './registry';
+import { getCapabilityInstanceQualifier } from '../../helpers/device';
 
 /**
  * Get the UI config for a specific capability type.
@@ -20,20 +21,18 @@ export function getCapabilityConfig<T extends CapabilityType>(
 export function getDeviceMetrics(device: RestDeviceResponse): CapabilityMetric[] {
   const capabilitiesWithMetrics: { priority: number; metrics: CapabilityMetric[] }[] = [];
 
-  for (const capability of device.capabilities) {
+  for (const capability of device.capabilityInstances) {
     const config = registry[capability.type];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const metrics = (config.getCapabilityMetrics as any)(capability, device) as CapabilityMetric[];
 
     if (metrics.length > 0) {
-      // A device can expose several instances of one capability (e.g. one
-      // presence sensor reporting occupancy per zone). Qualify the titles so
-      // the resulting cards are distinguishable from each other.
-      const labelled = capability.instanceName
-        ? metrics.map((metric) => ({ ...metric, title: `${metric.title} · ${capability.instanceName}` }))
+      const qualifier = getCapabilityInstanceQualifier(device, capability);
+      const qualified = qualifier
+        ? metrics.map((metric) => ({ ...metric, title: `${metric.title} · ${qualifier}` }))
         : metrics;
 
-      capabilitiesWithMetrics.push({ priority: config.priority, metrics: labelled });
+      capabilitiesWithMetrics.push({ priority: config.priority, metrics: qualified });
     }
   }
 
@@ -55,13 +54,13 @@ export function getDeviceIcon(device: RestDeviceResponse): IconDefinition {
     return DEVICE_ICONS[device.icon];
   }
 
-  const configs = device.capabilities.map((capability) => registry[capability.type]);
+  const configs = device.capabilityInstances.map((capability) => registry[capability.type]);
 
   return configs.sort((a, b) => a.priority - b.priority)[0]?.icon ?? faQuestion;
 }
 
 export function getFloorPlanButton(device: RestDeviceResponse): ReactNode {
-  const capability = device.capabilities
+  const capability = device.capabilityInstances
     .filter((c) => registry[c.type].getFloorPlanButton)
     .sort((a, b) => registry[a.type].priority - registry[b.type].priority)[0];
 
@@ -75,18 +74,18 @@ export function getFloorPlanButton(device: RestDeviceResponse): ReactNode {
 export function getDeviceGraphSections(device: RestDeviceResponse): GraphSectionConfig[] {
   const sections: GraphSectionConfig[] = [];
 
-  for (const capability of device.capabilities) {
+  for (const capability of device.capabilityInstances) {
     const config = registry[capability.type];
 
     if (config.getGraphSections) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const capabilitySections = (config.getGraphSections as any)(capability) as GraphSectionConfig[];
+      const qualifier = getCapabilityInstanceQualifier(device, capability);
 
-      sections.push(...capabilitySections.map((section) => capability.instanceId === null ? section : {
+      sections.push(...capabilitySections.map((section) => ({
         ...section,
-        instanceId: capability.instanceId,
-        title: capability.instanceName ? `${section.title} · ${capability.instanceName}` : section.title
-      }));
+        title: qualifier ? `${section.title} · ${qualifier}` : section.title
+      })));
     }
   }
 
@@ -160,7 +159,6 @@ export function getMetricButtonBackgroundColor(metric?: MetricColorInputs): stri
   return resolveSemanticColor(metric, ICON_BG_NEUTRAL);
 }
 
-export function getIsConnected(device: RestDeviceResponse): boolean | null {
-  const conn = device.capabilities.find(c => c.type === 'CONNECTIVITY');
-  return conn ? conn.isConnected.value : null;
+export function getHasConnectivityIssues(device: RestDeviceResponse): boolean {
+  return device.capabilityInstances.some((capabilityInstance) => capabilityInstance.type === 'CONNECTIVITY' && capabilityInstance.isConnected.value === false);
 }

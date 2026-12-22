@@ -14,13 +14,13 @@ export default function ({ controlName, lightNames }: z.infer<typeof parameters>
     createBackgroundTransaction('automations:control-light-from-light:control-changed', async () => {
       // Re-read rather than trust the event, so rapid toggles that resolve out of order still converge on the control's current state.
       const control = await Device.findByNameOrError(controlName);
-      const isOn = await control.getLightCapability().getIsOn();
+      const isOn = await control.getCapabilityInstance('LIGHT').getIsOn();
 
       await Promise.all(lightNames.map(async (lightName) => {
         const light = await Device.findByNameOrError(lightName);
 
-        if (await light.getLightCapability().getIsOn() !== isOn) {
-          await light.getLightCapability().setIsOn(isOn);
+        if (await light.getCapabilityInstance('LIGHT').getIsOn() !== isOn) {
+          await light.getCapabilityInstance('LIGHT').setIsOn(isOn);
         }
       }));
     })

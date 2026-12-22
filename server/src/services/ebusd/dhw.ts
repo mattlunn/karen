@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { Device, Log } from '../../models';
-import { DeviceCapabilityEvents, HeatPumpCapability, HeatPumpDHWMode, DHWPlannedWindow, DHWTargetReason, DHWBoostSchedule } from '../../models/capabilities';
+import { ProviderDevice, Device, Log } from '../../models';
+import { DeviceCapabilityEvents, HeatPumpInstance, HeatPumpDHWMode, DHWPlannedWindow, DHWTargetReason, DHWBoostSchedule } from '../../models/capabilities';
 import type { DHWBoostMinutes } from '../../api/types';
 import config from '../../config';
 import dayjs from '../../dayjs';
@@ -43,8 +43,8 @@ interface DHWPlan {
 // device.meta is JSON, so the block's instants round-trip as ISO strings.
 type StoredDHWPlan = Omit<DHWPlan, 'start' | 'end'> & { start: string; end: string };
 
-function getPlan(device: Device): DHWPlan | null {
-  const stored = device.meta.dhwPlan as StoredDHWPlan | undefined;
+function getPlan(providerDevice: ProviderDevice): DHWPlan | null {
+  const stored = providerDevice.meta.dhwPlan as StoredDHWPlan | undefined;
 
   return stored === undefined ? null : {
     ...stored,
@@ -53,36 +53,36 @@ function getPlan(device: Device): DHWPlan | null {
   };
 }
 
-async function setPlan(device: Device, plan: DHWPlan): Promise<void> {
-  device.meta.dhwPlan = {
+async function setPlan(providerDevice: ProviderDevice, plan: DHWPlan): Promise<void> {
+  providerDevice.meta.dhwPlan = {
     ...plan,
     start: plan.start.toISOString(),
     end: plan.end.toISOString(),
   } satisfies StoredDHWPlan;
 
-  await device.save();
+  await providerDevice.save();
 }
 
-async function clearPlan(device: Device): Promise<void> {
-  if (device.meta.dhwPlan !== undefined) {
-    device.meta.dhwPlan = undefined;
+async function clearPlan(providerDevice: ProviderDevice): Promise<void> {
+  if (providerDevice.meta.dhwPlan !== undefined) {
+    providerDevice.meta.dhwPlan = undefined;
 
-    await device.save();
+    await providerDevice.save();
   }
 }
 
-async function getEnergyCostCapability() {
-  const devices = await Device.findByCapability('ENERGY_COST');
+async function findEnergyCostInstance() {
+  const devices = await Device.findByCapabilityType('ENERGY_COST');
 
   if (devices.length === 0) {
     throw new Error('DHW scheduler: no ENERGY_COST device');
   }
 
-  return devices[0].getEnergyCostCapability();
+  return devices[0].getCapabilityInstance('ENERGY_COST');
 }
 
-export function getPlannedDHWWindow(device: Device): DHWPlannedWindow | null {
-  const plan = getPlan(device);
+export function getPlannedDHWWindow(providerDevice: ProviderDevice): DHWPlannedWindow | null {
+  const plan = getPlan(providerDevice);
 
   return plan === null ? null : {
     start: plan.start.toISOString(),
@@ -100,8 +100,8 @@ function legionellaThreshold(): number {
 
 // Start times of the cylinder heat-ups that reached legionella temperature in
 // [since, until), most recent first (so `limit` keeps the newest).
-export async function getLegionellaCycles(device: Device, since: Date, until: Date, limit?: number): Promise<Date[]> {
-  const events = await device.getHeatPumpCapability().getDHWTemperatureHistory({
+export async function getLegionellaCycles(providerDevice: ProviderDevice, since: Date, until: Date, limit?: number): Promise<Date[]> {
+  const events = await providerDevice.getCapabilityInstance('HEAT_PUMP').getDHWTemperatureHistory({
     since,
     until,
     value: { gte: legionellaThreshold() },
@@ -111,9 +111,9 @@ export async function getLegionellaCycles(device: Device, since: Date, until: Da
   return events.map(event => event.start);
 }
 
-async function resolveTarget(device: Device, window: CheapestWindow): Promise<{ targetTemp: number, reason: DHWTargetReason }> {
+async function resolveTarget(providerDevice: ProviderDevice, window: CheapestWindow): Promise<{ targetTemp: number, reason: DHWTargetReason }> {
   const [lastCycle] = await getLegionellaCycles(
-    device,
+    providerDevice,
     dayjs().subtract(config.ebusd.dhw_legionella_max_interval_days, 'day').toDate(),
     new Date(),
     1,
@@ -133,22 +133,22 @@ async function resolveTarget(device: Device, window: CheapestWindow): Promise<{ 
 // Whether Auto wants DHW enabled right now, planning a fresh block only when we
 // hold a full horizon of forward prices. A plan, once written, is run as-is and
 // never recalculated - so the block can't drift.
-async function resolveAutoState(device: Device, heatPump: HeatPumpCapability): Promise<boolean> {
+async function resolveAutoState(providerDevice: ProviderDevice, heatPump: HeatPumpInstance): Promise<boolean> {
   const now = new Date();
-  const plan = getPlan(device);
+  const plan = getPlan(providerDevice);
 
   if (plan !== null) {
     if (now < plan.end) {
       return isWithinWindow(plan, now);
     }
 
-    await clearPlan(device);
+    await clearPlan(providerDevice);
   }
 
   const horizonHours = config.ebusd.dhw_planning_horizon_hours;
   const until = dayjs(now).add(horizonHours, 'hour').toDate();
 
-  const energyCost = await getEnergyCostCapability();
+  const energyCost = await findEnergyCostInstance();
   const events = await energyCost.getUnitRateHistory({ since: now, until });
 
   // Settled prices only, never `getForwardUnitRates` - a real immersion run
@@ -172,9 +172,9 @@ async function resolveAutoState(device: Device, heatPump: HeatPumpCapability): P
     return false;
   }
 
-  const { targetTemp, reason } = await resolveTarget(device, window);
+  const { targetTemp, reason } = await resolveTarget(providerDevice, window);
 
-  await setPlan(device, { start: window.start, end: window.end, targetTemp, reason });
+  await setPlan(providerDevice, { start: window.start, end: window.end, targetTemp, reason });
   logger.info(`DHW: scheduled ${reason} block ${window.start.toISOString()} - ${window.end.toISOString()} @ ${window.averagePence.toFixed(2)}p/kWh, target ${targetTemp}°C`);
 
   return isWithinWindow(window, now);
@@ -190,8 +190,8 @@ async function resolveAutoState(device: Device, heatPump: HeatPumpCapability): P
 // controller.
 async function reconcile(): Promise<void> {
   const client = new EbusClient(config.ebusd.host, config.ebusd.port);
-  const device = await Device.findByProviderIdOrError('ebusd', 'heatpump');
-  const heatPump = device.getHeatPumpCapability();
+  const providerDevice = await ProviderDevice.findByProviderIdOrError('ebusd', 'heatpump');
+  const heatPump = providerDevice.getCapabilityInstance('HEAT_PUMP');
 
   const [mode, isBoosting] = await Promise.all([
     heatPump.getDHWMode(),
@@ -210,13 +210,13 @@ async function reconcile(): Promise<void> {
   } else if (mode === 'OFF') {
     shouldBeOn = false;
 
-    await clearPlan(device);
+    await clearPlan(providerDevice);
   } else {
-    shouldBeOn = await resolveAutoState(device, heatPump);
+    shouldBeOn = await resolveAutoState(providerDevice, heatPump);
   }
 
   const readonly = config.ebusd.dhw_plan_mode === 'readonly';
-  const plan = getPlan(device);
+  const plan = getPlan(providerDevice);
   const blockIsLive = plan !== null && isWithinWindow(plan, new Date());
 
   // The plan's setpoint applies only while its block is live. Outside it - a
@@ -265,8 +265,8 @@ async function reconcile(): Promise<void> {
 // Recovery is resolveTarget retrying a legionella block on each Auto cycle until
 // it lands; this only tells admins when that still hasn't happened in time.
 async function alertIfLegionellaOverdue(): Promise<void> {
-  const device = await Device.findByProviderIdOrError('ebusd', 'heatpump');
-  const heatPump = device.getHeatPumpCapability();
+  const providerDevice = await ProviderDevice.findByProviderIdOrError('ebusd', 'heatpump');
+  const heatPump = providerDevice.getCapabilityInstance('HEAT_PUMP');
   const days = config.ebusd.dhw_legionella_max_interval_days;
 
   // DHWMode=OFF deliberately suppresses the pasteurising run, so overdue is
@@ -278,7 +278,7 @@ async function alertIfLegionellaOverdue(): Promise<void> {
   // resolveTarget schedules a catch-up run the moment it goes overdue, so wait
   // out the grace period for that to land before crying wolf.
   const lookbackDays = days + config.ebusd.dhw_legionella_alert_grace_days;
-  const [lastCycle] = await getLegionellaCycles(device, dayjs().subtract(lookbackDays, 'day').toDate(), new Date(), 1);
+  const [lastCycle] = await getLegionellaCycles(providerDevice, dayjs().subtract(lookbackDays, 'day').toDate(), new Date(), 1);
 
   if (lastCycle != null) {
     return;
@@ -288,15 +288,15 @@ async function alertIfLegionellaOverdue(): Promise<void> {
 
   await Log.notify({
     severity: 'notice',
-    devices: [device],
+    devices: [await providerDevice.getDevice()],
     message: `Hot water has not reached ${legionellaThreshold()}°C in over ${days} days. The legionella cycle may be failing to complete.`,
   });
 }
 
 export async function setDHWMode(mode: HeatPumpDHWMode): Promise<void> {
-  const device = await Device.findByProviderIdOrError('ebusd', 'heatpump');
+  const providerDevice = await ProviderDevice.findByProviderIdOrError('ebusd', 'heatpump');
 
-  await device.getHeatPumpCapability().setDHWModeState(mode);
+  await providerDevice.getCapabilityInstance('HEAT_PUMP').setDHWModeState(mode);
   await reconcile();
 }
 
@@ -324,8 +324,8 @@ export function getDHWBoostSchedule(): DHWBoostSchedule | null {
 // (at setpoint, or when HwcMaxChargeTime expires), so `minutes` is only a cap.
 export async function setDHWBoostMinutes(minutes: DHWBoostMinutes): Promise<void> {
   const client = new EbusClient(config.ebusd.host, config.ebusd.port);
-  const device = await Device.findByProviderIdOrError('ebusd', 'heatpump');
-  const heatPump = device.getHeatPumpCapability();
+  const providerDevice = await ProviderDevice.findByProviderIdOrError('ebusd', 'heatpump');
+  const heatPump = providerDevice.getCapabilityInstance('HEAT_PUMP');
 
   if (minutes === 0) {
     boostTimer.cancel(BOOST_TIMER_KEY);

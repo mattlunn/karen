@@ -6,14 +6,14 @@ import { mapDeviceToResponse } from '../device-helpers';
 const router = express.Router({ mergeParams: true });
 
 router.put<Record<string, never>, DeviceApiResponse | ApiErrorResponse, LightUpdateRequest>('/', async (req, res) => {
-  const device = await Device.findById(req.params.id);
+  const device = await Device.findById(Number(req.params.id));
 
   if (!device) {
     res.status(404).json({ error: 'Device not found' });
     return;
   }
 
-  const light = device.getLightCapability();
+  const light = device.getCapabilityInstance('LIGHT');
   if (!light) {
     res.status(400).json({ error: 'Device does not have light capability' });
     return;

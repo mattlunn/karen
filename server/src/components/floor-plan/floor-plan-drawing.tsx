@@ -1,6 +1,6 @@
 import React from 'react';
 import type { FloorPlan, FloorPlanLine, FloorPlanPoint, FloorPlanRoom, RestDeviceResponse } from '../../api/types';
-import { findCapability } from '../../helpers/device';
+import { findCapabilityInstance } from '../../helpers/device';
 import { getDoorShape, getLightTints, WALL_THICKNESS } from './helpers';
 import styles from './floor-plan.module.css';
 import { GRAY_0, GRAY_1, GRAY_3, GRAY_6, LIGHT_TINT, RED, RED_TINT, STRIP_BLUE, WALL } from './colors';
@@ -61,7 +61,7 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
       {plan.doors.map((door) => {
         const shape = getDoorShape(door);
 
-        if (findCapability(devicesById.get(door.deviceId), 'CONTACT_SENSOR')?.isOpen.value !== true) {
+        if (findCapabilityInstance(devicesById.get(door.deviceId), 'CONTACT_SENSOR')?.isOpen.value !== true) {
           return (
             <g key={door.deviceId}>
               <line {...lineProps(shape.gap)} stroke="#fff" strokeWidth={WALL_THICKNESS} />

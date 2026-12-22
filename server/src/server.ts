@@ -15,7 +15,7 @@ import voiceRoutes from './routes/voice';
 import auth from './middleware/auth';
 import buildVersion from './middleware/build-version';
 import setCron from './helpers/set-cron';
-import { Device } from './models';
+import { ProviderDevice } from './models';
 import config from './config';
 import { watchFile } from 'fs';
 import { join } from 'path';
@@ -94,4 +94,4 @@ watchFile(join(__dirname, '../config/app.json'), { interval: 5000 }, () => {
   process.exit(0);
 });
 
-setCron(createBackgroundTransaction('device:synchronize', () => Device.synchronize()), '0 0 * * *');
+setCron(createBackgroundTransaction('device:synchronize', () => ProviderDevice.synchronize()), '0 0 * * *');

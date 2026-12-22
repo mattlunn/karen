@@ -32,7 +32,7 @@ import { useSecurityInsights } from '../../hooks/queries/use-security-insights';
 import { useTimeline } from '../../hooks/queries/use-timeline';
 import { useSilencingWindows } from '../../hooks/queries/use-silencing-windows';
 import { DateRangeProvider, DateRangeSelector, useDateRange } from '../date-range';
-import { forDeviceCapability } from '../../helpers/device';
+import { forDeviceCapabilityInstance } from '../../helpers/device';
 import { humanDate } from '../../helpers/date';
 import dayjs from '../../dayjs';
 import PageLoader from '../page-loader';
@@ -172,7 +172,7 @@ function DoorsTile() {
   const { data: devicesData } = useDevices();
 
   const locks = devicesData
-    ? forDeviceCapability(devicesData.devices, 'LOCK', (device, cap) => ({ name: device.name, isLocked: cap.isLocked.value }))
+    ? forDeviceCapabilityInstance(devicesData.devices, 'LOCK', (device, cap) => ({ name: device.name, isLocked: cap.isLocked.value }))
     : [];
   const unlockedDoors = locks.filter((lock) => lock.isLocked !== true).map((lock) => lock.name);
 
@@ -193,7 +193,7 @@ function WindowsAndDoorsTile() {
   const { data: devicesData } = useDevices();
 
   const contacts = devicesData
-    ? forDeviceCapability(devicesData.devices, 'CONTACT_SENSOR', (device, cap) => ({ name: device.name, isOpen: cap.isOpen.value }))
+    ? forDeviceCapabilityInstance(devicesData.devices, 'CONTACT_SENSOR', (device, cap) => ({ name: device.name, isOpen: cap.isOpen.value }))
     : [];
   const openContacts = contacts.filter((contact) => contact.isOpen !== false).map((contact) => contact.name);
 
@@ -308,8 +308,8 @@ function MotionHeatmapCard({ data }: { data: SecurityInsightsApiResponse['motion
           <div className={styles.heatmapLabels}>
             <div className={styles.heatmapLabelsContent}>
               <div className={styles.heatmapHeaderRow} />
-              {rows.map(({ deviceId, instanceId, label }) => (
-                <div key={`${deviceId}:${instanceId ?? ''}`} className={styles.heatmapLabel}>
+              {rows.map(({ deviceId, capabilityInstanceId, label }) => (
+                <div key={capabilityInstanceId} className={styles.heatmapLabel}>
                   <Anchor component={Link} to={`/device/${deviceId}`}>{label}</Anchor>
                 </div>
               ))}
@@ -327,8 +327,8 @@ function MotionHeatmapCard({ data }: { data: SecurityInsightsApiResponse['motion
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ deviceId, instanceId, countByHour, lastMotion }) => (
-                  <tr key={`${deviceId}:${instanceId ?? ''}`} className={styles.heatmapRow}>
+                {rows.map(({ capabilityInstanceId, countByHour, lastMotion }) => (
+                  <tr key={capabilityInstanceId} className={styles.heatmapRow}>
                     {countByHour.map((count, hour) => (
                       <td
                         key={hour}

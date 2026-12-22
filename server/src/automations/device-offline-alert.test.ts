@@ -3,6 +3,7 @@ import { createStateDirectory, emptyStateDirectory, stopKaren } from '../testing
 const mockNotify = jest.fn();
 const mockStateDirectory = createStateDirectory();
 const mockHandlers: Record<string, (event: unknown) => Promise<void>> = {};
+const mockIsConnected: boolean[] = [];
 
 jest.mock('../state', () => {
   const { StateStore } = jest.requireActual('../state');
@@ -14,7 +15,12 @@ jest.mock('../config', () => ({}));
 jest.mock('../logger', () => ({ error: jest.fn(), warn: jest.fn() }));
 jest.mock('../helpers/newrelic', () => ({ createBackgroundTransaction: (_name: string, cb: unknown) => cb }));
 jest.mock('../models', () => ({
-  Device: { findByNameOrError: async (name: string) => ({ name }) },
+  Device: {
+    findByNameOrError: async (name: string) => ({
+      name,
+      getCapabilityInstances: () => mockIsConnected.map((isConnected) => ({ getIsConnectedEvent: async () => ({ hasEnded: () => !isConnected }) }))
+    })
+  },
   Log: { notify: (...args: unknown[]) => mockNotify(...args) }
 }));
 jest.mock('../models/capabilities', () => ({
@@ -25,9 +31,18 @@ jest.mock('../models/capabilities', () => ({
 }));
 
 const minutes = (n: number) => n * 60 * 1000;
-const thermostat = { name: 'Device A' };
-const disconnect = () => mockHandlers.end({ end: new Date(), getDevice: async () => thermostat });
-const reconnect = () => mockHandlers.start({ start: new Date(), getDevice: async () => thermostat });
+
+function disconnect(connection = 0) {
+  mockIsConnected[connection] = false;
+
+  return mockHandlers.end({ end: new Date() });
+}
+
+function reconnect(connection = 0) {
+  mockIsConnected[connection] = true;
+
+  return mockHandlers.start({ start: new Date() });
+}
 
 const config = { devices: [{ deviceName: 'Device A', delayMinutes: 60, audience: 'admins' as const }] };
 
@@ -41,6 +56,7 @@ describe('device-offline-alert', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
     mockNotify.mockClear();
+    mockIsConnected.splice(0, mockIsConnected.length, true);
     emptyStateDirectory(mockStateDirectory);
   });
 
@@ -57,6 +73,40 @@ describe('device-offline-alert', () => {
 
     await jest.advanceTimersByTimeAsync(minutes(1));
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ severity: 'warning', audience: 'admins', message: 'Device A has been offline since 08:00.' }));
+  });
+
+  it('alerts when one of several integrations loses the device', async () => {
+    mockIsConnected.push(true);
+    startKaren();
+    await disconnect(1);
+
+    await jest.advanceTimersByTimeAsync(minutes(60));
+    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ severity: 'warning', message: 'Device A has been offline since 08:00.' }));
+  });
+
+  it('counts from the first integration to lose the device', async () => {
+    mockIsConnected.push(true);
+    startKaren();
+    await disconnect(0);
+    await jest.advanceTimersByTimeAsync(minutes(30));
+    await disconnect(1);
+
+    await jest.advanceTimersByTimeAsync(minutes(30));
+    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ severity: 'warning', message: 'Device A has been offline since 08:00.' }));
+  });
+
+  it('says a device is back online only once every integration reaches it again', async () => {
+    mockIsConnected.push(true);
+    startKaren();
+    await disconnect(0);
+    await disconnect(1);
+    await jest.advanceTimersByTimeAsync(minutes(90));
+    await reconnect(0);
+
+    expect(mockNotify).toHaveBeenCalledTimes(1);
+
+    await reconnect(1);
+    expect(mockNotify).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'notice', message: 'Device A is back online as of 09:30.' }));
   });
 
   it('says nothing about a device that reconnects within its delay', async () => {

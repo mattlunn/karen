@@ -1,6 +1,6 @@
 import { createInterface } from 'readline/promises';
 import { Room } from '../models';
-import { installWifiDevice, installBluSensor, installPresenceZones, installEnergyMeterChannels, installCapabilityType } from '../services/shelly/install';
+import { installWifiDevice, setUpWifiDevice, installBluSensor, installPresenceZones, installEnergyMeterChannels, installCapabilityType } from '../services/shelly/install';
 
 const DEVICE_TYPES = [
   { label: 'Switch / Plug', kind: 'wifi' },
@@ -66,7 +66,7 @@ async function main() {
       const roomId = await askForRoomId(rl);
       const device = await installWifiDevice(ip, name, roomId);
 
-      console.log(`Installed device ${device.id} (${device.model}) as "${device.name}"`);
+      console.log(`Installed ${device.model} ${device.providerId} as "${name}"`);
 
       if (device.model === 'SNPL-00112UK') {
         const capabilityType = await rl.question('Is this plug a Light or a Switch? (light/switch): ');
@@ -84,7 +84,7 @@ async function main() {
       const roomId = await askForRoomId(rl);
       const device = await installWifiDevice(ip, name, roomId);
 
-      console.log(`Installed device ${device.id} (${device.model}) as "${device.name}"`);
+      console.log(`Installed ${device.model} ${device.providerId} as "${name}"`);
       console.log('Waiting for the device to come back online after reboot...');
 
       const withZones = await withRetries(() => installPresenceZones(ip));
@@ -93,17 +93,15 @@ async function main() {
       console.log(`Detected ${zones.length} zone(s) from the device: ${zones.map((zone) => zone.name).join(', ')}`);
     } else if (type.kind === 'energy-meter') {
       const ip = await rl.question('IP address: ');
-      const name = await rl.question('Name: ');
       const roomId = await askForRoomId(rl);
-      const device = await installWifiDevice(ip, name, roomId);
+      const { model, mqttId } = await setUpWifiDevice(ip);
 
-      console.log(`Installed device ${device.id} (${device.model}) as "${device.name}"`);
+      console.log(`Set up ${model} ${mqttId}`);
       console.log('Waiting for the device to come back online after reboot...');
 
-      const withChannels = await withRetries(() => installEnergyMeterChannels(ip));
-      const channels = withChannels.meta.channels;
+      const channels = await withRetries(() => installEnergyMeterChannels(ip, roomId));
 
-      console.log(`Detected ${channels.length} channel(s) from the device: ${channels.map((channel) => channel.name).join(', ')}`);
+      console.log(`Installed ${channels.length} channel(s) from the device: ${channels.map((channel) => channel.providerId).join(', ')}`);
     } else if (type.kind === 'blu') {
       const ip = await rl.question('Gateway IP address: ');
       const mac = await rl.question('Device BLE MAC: ');
@@ -111,7 +109,7 @@ async function main() {
       const roomId = await askForRoomId(rl);
       const device = await installBluSensor(ip, mac, name, roomId, type.model);
 
-      console.log(`Installed device ${device.id} (${device.model}) as "${device.name}"`);
+      console.log(`Installed ${device.model} ${device.providerId} as "${name}"`);
     }
   } finally {
     rl.close();

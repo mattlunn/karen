@@ -16,7 +16,7 @@ jest.mock('../models/capabilities', () => ({
 let mockRuntimeEvent: { value: number } | null = null;
 const ups = {
   name: 'UPS',
-  getUninterruptiblePowerSupplyCapability: () => ({ getRuntimeRemainingMinutesEvent: async () => mockRuntimeEvent })
+  getCapabilityInstance: () => ({ getRuntimeRemainingMinutesEvent: async () => mockRuntimeEvent })
 };
 
 describe('ups', () => {
@@ -55,6 +55,7 @@ describe('ups', () => {
 
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
       severity: 'notice',
+      devices: [ups],
       message: 'The power is back. The UPS was on battery for 12 minutes.'
     }));
   });
@@ -64,6 +65,7 @@ describe('ups', () => {
 
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
       severity: 'warning',
+      devices: [ups],
       message: 'The UPS says its battery needs replacing.'
     }));
   });

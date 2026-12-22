@@ -5,7 +5,7 @@ import { DeviceTimelineApiResponse } from '../../../api/types';
 import { getDeviceTimelineEvents, mapLogToTimelineEvent, sortByTimestamp } from '../timeline-helpers';
 
 export default async function (req: Request<{ id: string }>, res: Response, next: NextFunction) {
-  const device = await Device.findById(req.params.id);
+  const device = await Device.findById(Number(req.params.id));
 
   if (!device) {
     return next('route');

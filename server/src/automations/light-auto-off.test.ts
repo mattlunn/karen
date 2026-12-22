@@ -1,6 +1,6 @@
 import { createStateDirectory, emptyStateDirectory, stopKaren } from '../testing/fake-restart';
 
-type Handler = (event: { hasEnded: () => boolean; instanceId?: string | null }) => Promise<void>;
+type Handler = (event: { hasEnded: () => boolean }) => Promise<void>;
 type Filter = (device: { name: string }) => boolean;
 
 const mockLights: Record<string, { isOn: boolean }> = {};
@@ -12,15 +12,17 @@ const mockStateDirectory = createStateDirectory();
 function mockDevice(name: string) {
   return {
     name,
-    getLightCapability: () => ({
-      getIsOn: async () => mockLights[name]?.isOn ?? false,
-      setIsOn: async (isOn: boolean) => {
-        mockLights[name].isOn = isOn;
+    getCapabilityInstance: (type: string) => ({
+      LIGHT: {
+        getIsOn: async () => mockLights[name]?.isOn ?? false,
+        setIsOn: async (isOn: boolean) => {
+          mockLights[name].isOn = isOn;
+        }
+      },
+      MOTION_SENSOR: {
+        getHasMotion: async () => mockMotion[name] ?? false
       }
-    }),
-    getMotionSensorCapability: () => ({
-      getHasMotion: async () => mockMotion[name] ?? false
-    })
+    })[type]
   };
 }
 
@@ -73,7 +75,7 @@ async function setMotion(name: string, hasMotion: boolean) {
 
   for (const { filter, handler } of mockHandlers.motionChanged) {
     if (filter({ name })) {
-      await handler({ hasEnded: () => !hasMotion, instanceId: null });
+      await handler({ hasEnded: () => !hasMotion });
     }
   }
 }

@@ -3,11 +3,11 @@ import { useDevice } from '../../hooks/queries/use-device';
 import { useParams } from 'react-router';
 import styles from './device.module.css';
 
-import type { CapabilityApiResponse } from '../../api/types';
+import { findCapabilityInstance } from '../../helpers/device';
 import { DateRangeProvider, DateRangeSelector } from '../date-range';
 import { GraphSection } from '../capability-graphs/graph-section';
 import { DeviceTimeline } from '../device-timeline';
-import { Box, Grid, Paper, SimpleGrid, Title } from '@mantine/core';
+import { Box, Grid, Paper, SimpleGrid, Stack, Title } from '@mantine/core';
 import PageLoader from '../page-loader';
 import { StatusItem } from '../status-item';
 import dayjs from '../../dayjs';
@@ -27,7 +27,7 @@ export default function Device() {
   const lastSeen = dayjs(device.lastSeen);
   const metrics = getDeviceMetrics(device);
   const sections = getDeviceGraphSections(device);
-  const binCap = device.capabilities.find((c): c is Extract<CapabilityApiResponse, { type: 'BIN_COLLECTION' }> => c.type === 'BIN_COLLECTION');
+  const binCap = findCapabilityInstance(device, 'BIN_COLLECTION');
 
   return (
     <>
@@ -47,20 +47,28 @@ export default function Device() {
             </MetricDisplayProvider>
           </Grid.Col>
           <Grid.Col span={{ base: 12, sm: 4 }}>
-            <Paper className={styles.info} withBorder p="md" radius="md">
-              <dl>
-                <dt>Manufacturer</dt>
-                <dd>{device.manufacturer}</dd>
-                <dt>Model</dt>
-                <dd>{device.model}</dd>
-                <dt>Provider</dt>
-                <dd>{device.provider}</dd>
-                <dt>Provider Identifier</dt>
-                <dd>{device.providerId}</dd>
-                <dt>Last Seen</dt>
-                <dd>{`${lastSeen.format('HH:mm')} ${humanDate(lastSeen)}`}</dd>
-              </dl>
-            </Paper>
+            <Stack gap="md">
+              <Paper className={styles.info} withBorder p="md" radius="md">
+                <dl>
+                  <dt>Last Seen</dt>
+                  <dd>{`${lastSeen.format('HH:mm')} ${humanDate(lastSeen)}`}</dd>
+                </dl>
+              </Paper>
+              {device.providerDevices.map((providerDevice) => (
+                <Paper key={providerDevice.id} className={styles.info} withBorder p="md" radius="md">
+                  <dl>
+                    <dt>Manufacturer</dt>
+                    <dd>{providerDevice.manufacturer}</dd>
+                    <dt>Model</dt>
+                    <dd>{providerDevice.model}</dd>
+                    <dt>Provider</dt>
+                    <dd>{providerDevice.provider}</dd>
+                    <dt>Provider Identifier</dt>
+                    <dd>{providerDevice.providerId}</dd>
+                  </dl>
+                </Paper>
+              ))}
+            </Stack>
           </Grid.Col>
         </Grid>
 

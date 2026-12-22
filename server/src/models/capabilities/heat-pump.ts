@@ -1,30 +1,25 @@
-import { HeatPumpBaseCapability } from './capabilities.gen';
-import { Device } from '..';
+import { HeatPumpBaseInstance } from './capabilities.gen';
 import { DHWPlannedWindow, DHWBoostSchedule } from './index';
 import type { DHWBoostMinutes } from '../../api/types';
 
-export class HeatPumpCapability extends HeatPumpBaseCapability {
+export class HeatPumpInstance extends HeatPumpBaseInstance {
   getPlannedDHWWindow(): DHWPlannedWindow | null {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideHeatPumpCapability!()
-      .getPlannedDHWWindow(this.device);
+    return this.provider.provideHeatPumpCapability!()
+      .getPlannedDHWWindow(this.providerDevice);
   }
 
   getDHWBoostSchedule(): DHWBoostSchedule | null {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideHeatPumpCapability!()
-      .getDHWBoostSchedule(this.device);
+    return this.provider.provideHeatPumpCapability!()
+      .getDHWBoostSchedule(this.providerDevice);
   }
 
   setDHWBoostMinutes(minutes: DHWBoostMinutes): Promise<void> {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideHeatPumpCapability!()
-      .setDHWBoostMinutes(this.device, minutes);
+    return this.provider.provideHeatPumpCapability!()
+      .setDHWBoostMinutes(this.providerDevice, minutes);
   }
 
   getLegionellaCycles(since: Date, until: Date, limit?: number): Promise<Date[]> {
-    return Device.getProviderCapabilities(this.device.provider)
-      .provideHeatPumpCapability!()
-      .getLegionellaCycles(this.device, since, until, limit);
+    return this.provider.provideHeatPumpCapability!()
+      .getLegionellaCycles(this.providerDevice, since, until, limit);
   }
 }

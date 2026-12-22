@@ -82,7 +82,7 @@ export function mapEventToTimelineItem(event: DeviceTimelineEventApiResponse | H
 
       return {
         icon: faPersonWalking,
-        title: event.instanceName ? `Motion detected (${event.instanceName})` : 'Motion detected',
+        title: event.providerInstanceName ? `Motion detected (${event.providerInstanceName})` : 'Motion detected',
         timestamp: event.timestamp,
         renderControls: recordingId !== null ? ({ togglePanel }) => [
           viewLink(togglePanel),
@@ -94,7 +94,7 @@ export function mapEventToTimelineItem(event: DeviceTimelineEventApiResponse | H
       };
     }
     case 'motion-end':
-      return { icon: faPersonWalking, title: event.instanceName ? `Motion ended (${event.instanceName})` : 'Motion ended', timestamp: event.timestamp };
+      return { icon: faPersonWalking, title: event.providerInstanceName ? `Motion ended (${event.providerInstanceName})` : 'Motion ended', timestamp: event.timestamp };
     case 'heatpump-mode':
       return { icon: faFireBurner, title: `Mode changed to ${event.value}`, timestamp: event.timestamp };
     case 'button-press':
@@ -206,9 +206,9 @@ export function mapTimelineEventToEntry(event: TimelineEventApiResponse): Filter
 
   return {
     kind: kindOf(event),
-    // Each instance of a multi-instance device (e.g. one zone of a presence sensor) is filtered on its own.
-    devices: event.devices.map((device) => 'capability' in event && event.instanceId !== null
-      ? { key: `${device.id}:${event.instanceId}`, name: `${device.name} · ${event.instanceName ?? event.instanceId}` }
+    // Each named capability instance (e.g. one zone of a presence sensor) is filtered on its own.
+    devices: event.devices.map((device) => 'capability' in event && event.providerInstanceName !== null
+      ? { key: `${device.id}:${event.capabilityInstanceId}`, name: `${device.name} · ${event.providerInstanceName}` }
       : { key: `device:${device.id}`, name: device.name }),
     item: { ...mapEventToTimelineItem(event), source },
   };

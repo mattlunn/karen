@@ -3,15 +3,13 @@ import { Box, Button, Group, Slider, Text, Title } from '@mantine/core';
 import { useDeviceUpdate } from '../../hooks/mutations/use-device-mutations';
 import { updateVehicle } from '../../helpers/device-updates';
 import { formatValueOrUnknown as v } from '../../helpers/format';
-import type { RestDeviceResponse, CapabilityApiResponse, VehicleUpdateRequest } from '../../api/types';
+import type { RestDeviceResponse, CapabilityInstanceResponse, VehicleUpdateRequest } from '../../api/types';
 import dayjs, { Dayjs } from '../../dayjs';
 import DateTimeSelect from '../date-time-select';
 
-type ElectricVehicleCapability = Extract<CapabilityApiResponse, { type: 'ELECTRIC_VEHICLE' }>;
-
 interface ChargeScheduleModalProps {
   device: RestDeviceResponse;
-  capability: ElectricVehicleCapability;
+  capability: CapabilityInstanceResponse<'ELECTRIC_VEHICLE'>;
   closeModal: () => void;
 }
 

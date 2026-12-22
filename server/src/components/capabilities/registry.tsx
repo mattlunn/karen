@@ -29,6 +29,7 @@ import {
   faRoad,
   faHouse,
   faCalendarCheck,
+  faUtensils,
   faPlug,
   faTrash,
   faHandPointer,
@@ -40,6 +41,7 @@ import {
   faTv,
   faSterlingSign,
   faRotate,
+  faJugDetergent,
   faSoap,
   faBottleDroplet,
   faJar,
@@ -52,7 +54,7 @@ import {
   faLock,
   faSun,
 } from '@fortawesome/free-solid-svg-icons';
-import type { CapabilityApiResponse, RestDeviceResponse, DeviceApiResponse } from '../../api/types';
+import type { CapabilityInstanceApiResponse, RestDeviceResponse, DeviceApiResponse } from '../../api/types';
 import ChargeScheduleModal from '../modals/charge-schedule-modal';
 import { ToggleButton, VehicleButton } from '../floor-plan/device-buttons';
 import { NumberInputControl, NumericControl, TelevisionSourceControl, ThermostatTargetControl, ToggleControl } from './controls';
@@ -279,17 +281,12 @@ export const registry: CapabilityUIRegistry = {
     icon: faThermometerFull,
     group: 'Heating',
     getCapabilityMetrics: (cap, device) => [
-      createCapability(cap.currentTemperature, {
-        icon: faThermometerFull,
-        title: 'Current Temperature',
-        value: (e) => `${e.value.toFixed(1)}°C`,
-        iconColor: '#ff6f22',
-        iconHighlighted: !!cap.isHeating.value,
-      }),
       createCapability(cap.targetTemperature, {
-        icon: faThermometerQuarter,
+        icon: faThermometerFull,
         title: 'Target Temperature',
         value: (e) => <ThermostatTargetControl target={e.value} onChange={(targetTemperature) => updateThermostat(device.id, { targetTemperature })} />,
+        iconColor: '#ff6f22',
+        iconHighlighted: !!cap.isHeating.value,
         isPrimaryControl: true,
       }),
       createCapability(cap.power, {
@@ -578,7 +575,7 @@ export const registry: CapabilityUIRegistry = {
   },
 
   APPLIANCE: {
-    priority: 105,
+    priority: 38,
     icon: faRotate,
     group: 'Appliances',
     getCapabilityMetrics: (cap, device) => {
@@ -590,7 +587,7 @@ export const registry: CapabilityUIRegistry = {
 
       return [
         createCapability(null, {
-          icon: faRotate,
+          icon: faJugDetergent,
           title: 'Runs / week',
           value: cap.runsPerWeek.toFixed(1),
           footer: '28-day average',
@@ -610,12 +607,12 @@ export const registry: CapabilityUIRegistry = {
   },
 
   DISHWASHER: {
-    priority: 104,
+    priority: 37,
     icon: faSoap,
     group: 'Appliances',
     getCapabilityMetrics: (cap) => [
       createCapability(null, {
-        icon: faCalendarCheck,
+        icon: faUtensils,
         title: 'Scheduled Start',
         value: cap.scheduledRun
           ? `${humanDate(dayjs(cap.scheduledRun.start))} at ${dayjs(cap.scheduledRun.start).format('HH:mm')}`
@@ -640,7 +637,7 @@ export const registry: CapabilityUIRegistry = {
   },
 
   OVEN: {
-    priority: 103,
+    priority: 36,
     icon: faFireBurner,
     group: 'Appliances',
     getCapabilityMetrics: (cap) => [

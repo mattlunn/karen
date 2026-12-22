@@ -38,7 +38,7 @@ export default async function ({
     const device = await event.getDevice();
 
     // Cameras see people approaching, before they're inside to hear the greeting.
-    if (device.getCapabilities().includes('CAMERA')) {
+    if (device.hasCapabilityType('CAMERA')) {
       return;
     }
 
@@ -57,7 +57,7 @@ export default async function ({
         stay.getUser()
       ]);
 
-      await speaker.getSpeakerCapability().emitSound(greetings[Math.floor(Math.random() * greetings.length)](user.handle));
+      await speaker.getCapabilityInstance('SPEAKER').emitSound(greetings[Math.floor(Math.random() * greetings.length)](user.handle));
     }
   }));
 

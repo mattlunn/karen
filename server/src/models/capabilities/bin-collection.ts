@@ -1,4 +1,4 @@
-import { BinCollectionBaseCapability } from './capabilities.gen';
+import { BinCollectionBaseInstance } from './capabilities.gen';
 import config from '../../config';
 import dayjs, { Dayjs } from '../../dayjs';
 import { buildRruleString, isOccurrenceDay, getNextOccurrence } from '../../helpers/recurrence';
@@ -23,12 +23,12 @@ export interface BinScheduleData {
   overrides: Override[];
 }
 
-export class BinCollectionCapability extends BinCollectionBaseCapability {
+export class BinCollectionInstance extends BinCollectionBaseInstance {
   #getBinItem(): BinItemConfig {
-    const bin = config.bins.items.find(b => b.id === this.device.providerId);
+    const bin = config.bins.items.find(b => b.id === this.providerDevice.providerId);
 
     if (!bin) {
-      throw new Error(`No bin config for providerId ${this.device.providerId}`);
+      throw new Error(`No bin config for providerId ${this.providerDevice.providerId}`);
     }
 
     return bin;

@@ -1,7 +1,7 @@
 import dayjs, { Dayjs } from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log, Room, Stay } from '../../models';
-import type { Capability, ElectricVehicleCapability, MediaType, PlaybackAction } from '../../models/capabilities';
+import type { CapabilityType, ElectricVehicleInstance, MediaType, PlaybackAction } from '../../models/capabilities';
 import { formatDuration, normalise } from './intents';
 import { cancelTimers, runningTimers, startTimer } from './timers';
 
@@ -11,8 +11,8 @@ export interface FoundDevices {
   missing: string[];
 }
 
-export async function findDevices(satellite: Device, capability: Capability, targets: string[]): Promise<FoundDevices> {
-  const [devices, rooms] = await Promise.all([Device.findByCapability(capability), Room.findAll()]);
+export async function findDevices(satellite: Device, capability: CapabilityType, targets: string[]): Promise<FoundDevices> {
+  const [devices, rooms] = await Promise.all([Device.findByCapabilityType(capability), Room.findAll()]);
   const chosen = new Set<Device>();
   const missing: string[] = [];
 
@@ -47,14 +47,14 @@ function spokenDegrees(degrees: number): string {
 }
 
 export async function setLights(lights: FoundDevices, isOn: boolean): Promise<string> {
-  await Promise.all(lights.devices.map((light) => light.getLightCapability().setIsOn(isOn)));
+  await Promise.all(lights.devices.map((light) => light.getCapabilityInstance('LIGHT').setIsOn(isOn)));
 
   return confirm(lights, 'lights');
 }
 
 export async function setBrightness(lights: FoundDevices, brightness: number, relative: boolean): Promise<string> {
   await Promise.all(lights.devices.map(async (light) => {
-    const capability = light.getLightCapability();
+    const capability = light.getCapabilityInstance('LIGHT');
     const level = relative ? await capability.getBrightness() + brightness : brightness;
 
     await capability.setBrightness(Math.max(1, Math.min(100, Math.round(level))));
@@ -64,7 +64,7 @@ export async function setBrightness(lights: FoundDevices, brightness: number, re
 }
 
 export async function setSwitches(switches: FoundDevices, isOn: boolean): Promise<string> {
-  await Promise.all(switches.devices.map((device) => device.getSwitchCapability().setIsOn(isOn)));
+  await Promise.all(switches.devices.map((device) => device.getCapabilityInstance('SWITCH').setIsOn(isOn)));
 
   return confirm(switches, 'switches');
 }
@@ -75,8 +75,8 @@ export async function describeTemperature(sensors: FoundDevices): Promise<string
   }
 
   // A thermostat measures the room itself; other sensors can be in a corner of it, like an en-suite.
-  const sensor = sensors.devices.find((device) => device.getCapabilities().includes('THERMOSTAT')) ?? sensors.devices[0];
-  const reading = await sensor.getTemperatureSensorCapability().getCurrentTemperatureEvent();
+  const sensor = sensors.devices.find((device) => device.hasCapabilityType('THERMOSTAT')) ?? sensors.devices[0];
+  const reading = await sensor.getCapabilityInstance('TEMPERATURE_SENSOR').getCurrentTemperatureEvent();
 
   if (reading === null) {
     return "I don't have a temperature for there yet.";
@@ -85,18 +85,18 @@ export async function describeTemperature(sensors: FoundDevices): Promise<string
   const room = sensor.roomId === null ? null : await Room.findByPk(sensor.roomId);
   const sentence = `It's ${Math.round(reading.value)} degrees ${inRoom(room?.name ?? sensor.name)}`;
 
-  if (!sensor.getCapabilities().includes('THERMOSTAT')) {
+  if (!sensor.hasCapabilityType('THERMOSTAT')) {
     return `${sentence}.`;
   }
 
-  const heatingTarget = await sensor.getThermostatCapability().getTargetTemperature();
+  const heatingTarget = await sensor.getCapabilityInstance('THERMOSTAT').getTargetTemperature();
 
   return heatingTarget === 0 ? `${sentence}, and the heating's off.` : `${sentence}, and the heating's set to ${spokenDegrees(heatingTarget)}.`;
 }
 
 export async function setHeating(thermostats: FoundDevices, degrees: number, relative: boolean): Promise<string> {
   const changes = await Promise.all(thermostats.devices.map(async (thermostat) => {
-    const capability = thermostat.getThermostatCapability();
+    const capability = thermostat.getCapabilityInstance('THERMOSTAT');
     const target = relative ? await capability.getTargetTemperature() + degrees : degrees;
 
     return { capability, target: Math.round(target * 2) / 2 };
@@ -117,7 +117,7 @@ export async function preheatOven(ovens: FoundDevices): Promise<string> {
     return confirm(ovens, 'ovens');
   }
 
-  const capability = oven.getOvenCapability();
+  const capability = oven.getCapabilityInstance('OVEN');
   const name = oven.name.toLowerCase();
 
   if (await capability.getIsOn()) {
@@ -129,8 +129,12 @@ export async function preheatOven(ovens: FoundDevices): Promise<string> {
   return `Preheating the ${name}.`;
 }
 
+export function getSatelliteId(satellite: Device): string {
+  return satellite.getCapabilityInstance('SPEAKER').providerDevice.providerId;
+}
+
 export async function setTimer(satellite: Device, seconds: number, name: string | null): Promise<string> {
-  await startTimer(satellite.providerId, seconds, name);
+  await startTimer(getSatelliteId(satellite), seconds, name);
 
   if (name === null) {
     return `Timer set for ${formatDuration(seconds)}.`;
@@ -140,13 +144,13 @@ export async function setTimer(satellite: Device, seconds: number, name: string 
 }
 
 export async function cancelAllTimers(satellite: Device): Promise<string> {
-  const cancelled = await cancelTimers(satellite.providerId);
+  const cancelled = await cancelTimers(getSatelliteId(satellite));
 
   return cancelled === 0 ? "There aren't any timers." : 'Cancelled.';
 }
 
 export function describeTimers(satellite: Device): string {
-  const timers = runningTimers(satellite.providerId);
+  const timers = runningTimers(getSatelliteId(satellite));
 
   if (timers.length === 0) {
     return "There aren't any timers.";
@@ -166,15 +170,15 @@ export async function goingOut(eta: Dayjs | null): Promise<string> {
   return eta === null ? 'OK, see you later.' : `OK, see you at ${eta.format('h:mm a')}.`;
 }
 
-async function changeCarClimate(change: (ev: ElectricVehicleCapability) => Promise<void>, confirmation: string, failure: string): Promise<string> {
-  const [car] = await Device.findByCapability('ELECTRIC_VEHICLE');
+async function changeCarClimate(change: (ev: ElectricVehicleInstance) => Promise<void>, confirmation: string, failure: string): Promise<string> {
+  const [car] = await Device.findByCapabilityType('ELECTRIC_VEHICLE');
 
   if (car === undefined) {
     throw new Error('No electric vehicle device found');
   }
 
   // Not awaited: the car takes ~35s to act, longer than the proxy waits for a reply.
-  change(car.getElectricVehicleCapability()).catch((error) => {
+  change(car.getCapabilityInstance('ELECTRIC_VEHICLE')).catch((error) => {
     logger.error(error);
 
     return Log.notify({ severity: 'warning', devices: [car], message: failure });
@@ -227,7 +231,7 @@ export async function playMusic(satellite: Device, query: string, type: MediaTyp
     return player;
   }
 
-  const capability = player.getMediaPlayerCapability();
+  const capability = player.getCapabilityInstance('MEDIA_PLAYER');
   const accountName = account === null ? null : capability.getAccounts().find((candidate) => normalise(candidate) === normalise(account));
 
   if (accountName === undefined) {
@@ -255,7 +259,7 @@ export async function controlMusic(satellite: Device, action: PlaybackAction, ro
     return player;
   }
 
-  await player.getMediaPlayerCapability().controlPlayback(action);
+  await player.getCapabilityInstance('MEDIA_PLAYER').controlPlayback(action);
 
   return 'OK.';
 }
@@ -267,7 +271,7 @@ export async function setMusicVolume(satellite: Device, volume: number, relative
     return player;
   }
 
-  const capability = player.getMediaPlayerCapability();
+  const capability = player.getCapabilityInstance('MEDIA_PLAYER');
   let level = volume;
 
   if (relative) {
@@ -287,19 +291,19 @@ export async function setMusicVolume(satellite: Device, volume: number, relative
 
 export async function describeHome(satellite: Device): Promise<string> {
   const [lights, switches, ovens, thermostats, sensors, mediaPlayers, rooms] = await Promise.all([
-    Device.findByCapability('LIGHT'),
-    Device.findByCapability('SWITCH'),
-    Device.findByCapability('OVEN'),
-    Device.findByCapability('THERMOSTAT'),
-    Device.findByCapability('TEMPERATURE_SENSOR'),
-    Device.findByCapability('MEDIA_PLAYER'),
+    Device.findByCapabilityType('LIGHT'),
+    Device.findByCapabilityType('SWITCH'),
+    Device.findByCapabilityType('OVEN'),
+    Device.findByCapabilityType('THERMOSTAT'),
+    Device.findByCapabilityType('TEMPERATURE_SENSOR'),
+    Device.findByCapabilityType('MEDIA_PLAYER'),
     Room.findAll(),
   ]);
   const nameOf = (roomId: number | null) => rooms.find((room) => room.id === roomId)?.name;
   const withRooms = (devices: Device[]) => devices.map((device) => (nameOf(device.roomId) === undefined ? device.name : `${device.name} (${nameOf(device.roomId)})`)).join(', ');
   const roomsOf = (devices: Device[]) => [...new Set(devices.map((device) => nameOf(device.roomId)).filter((room) => room !== undefined))].join(', ');
   const here = nameOf(satellite.roomId);
-  const [defaultAccount, ...otherAccounts] = [...new Set(mediaPlayers.flatMap((player) => player.getMediaPlayerCapability().getAccounts()))];
+  const [defaultAccount, ...otherAccounts] = [...new Set(mediaPlayers.flatMap((player) => player.getCapabilityInstance('MEDIA_PLAYER').getAccounts()))];
 
   return [
     here === undefined ? "The speaker you're talking through isn't in a room." : `The speaker you're talking through is in the ${here}.`,

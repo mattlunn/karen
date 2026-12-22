@@ -34,10 +34,10 @@ export const parameters = z.object({
 });
 
 async function turnOnAllTheLights() {
-  const lights = await Device.findByCapability('LIGHT');
+  const lights = await Device.findByCapabilityType('LIGHT');
 
   for (const light of lights) {
-    light.getLightCapability().setIsOn(true);
+    light.getCapabilityInstance('LIGHT').setIsOn(true);
   }
 }
 
@@ -46,7 +46,7 @@ async function notifyNightModeSpeaker(name: string, message: string) {
   const audio: Announcement[] = [{ sound: 'beeps' }, { text: message }];
 
   for (let i=0;i<3;i++) {
-    if (await successAsBoolean(speaker.getSpeakerCapability().emitSound([...audio, ...audio]))) {
+    if (await successAsBoolean(speaker.getCapabilityInstance('SPEAKER').emitSound([...audio, ...audio]))) {
       await sleep(8000);
     }
   }
@@ -74,7 +74,7 @@ async function soundTheAlarm(alarmSpeaker: string, activation: AlarmActivation) 
   }());
 
   while (!arming.end && activation.isSuppressingFurtherAlerts()) {
-    if (await successAsBoolean(device.getSpeakerCapability().emitSound([
+    if (await successAsBoolean(device.getCapabilityInstance('SPEAKER').emitSound([
       sounds.next().value,
       sounds.next().value,
       sounds.next().value,
@@ -92,7 +92,7 @@ async function soundTheAlarm(alarmSpeaker: string, activation: AlarmActivation) 
 
 function isExcludedDevice(mode: ArmingMode, device: Device, excludedDevices: string[], nightExcludedDevices: string[]): boolean {
   // Camera motion detection fires on passers-by and wildlife; dedicated motion sensors cover indoors.
-  if (device.getCapabilities().includes('CAMERA')) {
+  if (device.hasCapabilityType('CAMERA')) {
     return true;
   }
 

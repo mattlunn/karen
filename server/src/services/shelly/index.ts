@@ -1,5 +1,5 @@
-import { Device, CapabilityInstance } from '../../models';
-import { Capability } from '../../models/capabilities';
+import { ProviderDevice, ProviderInstance } from '../../models';
+import { CapabilityType } from '../../models/capabilities';
 import logger from '../../logger';
 import { publishCommand, getSensorSnr, setSensorSnr } from './mqtt';
 import { watchApplianceRuns } from './appliance-runs';
@@ -17,26 +17,27 @@ function sensitivityToSnr(sensitivity: number): number {
   return Math.round(100 - sensitivity / 100 * (100 - 10));
 }
 
-Device.registerProvider('shelly', {
-  getCapabilities(device) {
-    switch (device.model) {
+ProviderDevice.registerProvider('shelly', {
+  getCapabilityTypes(providerDevice) {
+    switch (providerDevice.model) {
       case 'SHDM-2':       // Shelly Dimmer 2
         return ['LIGHT', 'ENERGY_MONITOR', 'CONNECTIVITY'];
 
       case 'SNPL-00112UK': { // Shelly Plus Plug UK - a generic relay, so what it's wired to determines whether it behaves as a light or a switch
-        const capabilityType = device.meta.capabilityType as ('light' | 'switch' | undefined);
+        const capabilityType = providerDevice.meta.capabilityType as ('light' | 'switch' | undefined);
 
         if (capabilityType === 'light') {
           return ['LIGHT', 'ENERGY_MONITOR', 'CONNECTIVITY'];
         }
 
         if (capabilityType === 'switch') {
-          return device.meta.isAppliance === true
+          return providerDevice.meta.isAppliance === true
             ? ['SWITCH', 'ENERGY_MONITOR', 'CONNECTIVITY', 'APPLIANCE']
             : ['SWITCH', 'ENERGY_MONITOR', 'CONNECTIVITY'];
         }
 
-        throw new Error(`Device ${device.id} (${device.model}) is missing required meta.capabilityType`);
+        // Installed, but not yet told what it's wired to.
+        return ['ENERGY_MONITOR', 'CONNECTIVITY'];
       }
 
       case 'S3SW-001X8EU': // Shelly Plus 1 Mini (Heating)
@@ -46,7 +47,7 @@ Device.registerProvider('shelly', {
         return ['ALARM_SENSOR', 'CONNECTIVITY'];
 
       case 'S3PM-001PCEU16': // Shelly PM Mini Gen3
-        return device.meta.isAppliance === true
+        return providerDevice.meta.isAppliance === true
           ? ['ENERGY_MONITOR', 'CONNECTIVITY', 'APPLIANCE']
           : ['ENERGY_MONITOR', 'CONNECTIVITY'];
 
@@ -56,55 +57,50 @@ Device.registerProvider('shelly', {
       case 'SBBT-104CUS':  // Shelly BLU RC Button 4 (via BLE gateway)
         return ['BUTTON', 'BATTERY_LEVEL_INDICATOR'];
 
-      case 'S3EM-002CXCEU': // Shelly EM Gen3 (two CT clamp channels)
+      case 'S3EM-002CXCEU': // One CT clamp channel of a Shelly EM Gen3
         return ['ENERGY_MONITOR', 'CONNECTIVITY'];
 
       case 'S4SN-0U61X': // Shelly Presence Gen4 (mmWave, multi-zone)
         return ['MOTION_SENSOR', 'MOTION_SENSOR_SENSITIVITY', 'CONNECTIVITY'];
 
       default:
-        throw new Error(`Cannot infer capabilities for device ${device.id} (${device.model})`);
+        throw new Error(`Cannot infer capabilities for device ${providerDevice.id} (${providerDevice.model})`);
     }
   },
 
-  getCapabilityInstances(device: Device, capability: Capability): CapabilityInstance[] {
+  getProviderInstances(providerDevice: ProviderDevice, capability: CapabilityType): ProviderInstance[] {
     // For Shelly Presence Gen4.
-    if (capability === 'MOTION_SENSOR' && Array.isArray(device.meta.zones)) {
-      return (device.meta.zones as { id: string; name: string }[]).map(({ id, name }) => ({ id, name }));
+    if (capability === 'MOTION_SENSOR' && Array.isArray(providerDevice.meta.zones)) {
+      return (providerDevice.meta.zones as { id: string; name: string }[]).map(({ id, name }) => ({ providerInstanceId: id, providerInstanceName: name }));
     }
 
-    // For Shelly EM Gen3.
-    if (capability === 'ENERGY_MONITOR' && Array.isArray(device.meta.channels)) {
-      return (device.meta.channels as { id: string; name: string }[]).map(({ id, name }) => ({ id, name }));
+    if (capability === 'BUTTON' && providerDevice.model === 'SBBT-104CUS') {
+      return [1, 2, 3, 4].map((button) => ({ providerInstanceId: `button${button}`, providerInstanceName: `Button ${button}` }));
     }
 
-    if (capability === 'BUTTON' && device.model === 'SBBT-104CUS') {
-      return [1, 2, 3, 4].map((button) => ({ id: `button${button}`, name: `Button ${button}` }));
-    }
-
-    return [{ id: null, name: null }];
+    return [{ providerInstanceId: null, providerInstanceName: null }];
   },
 
   provideLightCapability() {
     return {
-      setBrightness(device: Device, brightness: number) {
-        if (device.model === 'SNPL-00112UK') {
+      setBrightness(providerDevice: ProviderDevice, brightness: number) {
+        if (providerDevice.model === 'SNPL-00112UK') {
           throw new Error('Shelly Plus Plug UK has no dimming - it\'s a relay, not a dimmer');
         }
 
         return publishCommand(
-          `${TOPIC_PREFIX}/${device.providerId}/light/0/set`,
+          `${TOPIC_PREFIX}/${providerDevice.providerId}/light/0/set`,
           JSON.stringify({ turn: brightness > 0 ? 'on' : 'off', brightness })
         );
       },
 
-      setIsOn(device: Device, isOn: boolean) {
-        if (device.model === 'SNPL-00112UK') {
-          return device.getSwitchCapability().setIsOn(isOn);
+      setIsOn(providerDevice: ProviderDevice, isOn: boolean) {
+        if (providerDevice.model === 'SNPL-00112UK') {
+          return providerDevice.getCapabilityInstance('SWITCH').setIsOn(isOn);
         }
 
         return publishCommand(
-          `${TOPIC_PREFIX}/${device.providerId}/light/0/command`,
+          `${TOPIC_PREFIX}/${providerDevice.providerId}/light/0/command`,
           isOn ? 'on' : 'off'
         );
       },
@@ -113,9 +109,9 @@ Device.registerProvider('shelly', {
 
   provideSwitchCapability() {
     return {
-      setIsOn(device: Device, isOn: boolean) {
+      setIsOn(providerDevice: ProviderDevice, isOn: boolean) {
         return publishCommand(
-          `${TOPIC_PREFIX}/${device.providerId}/command/switch:0`,
+          `${TOPIC_PREFIX}/${providerDevice.providerId}/command/switch:0`,
           isOn ? 'on' : 'off'
         );
       },
@@ -131,28 +127,28 @@ Device.registerProvider('shelly', {
         return null;
       },
 
-      async setSensitivity(device: Device, sensitivity: number) {
-        await setSensorSnr(device.providerId, sensitivityToSnr(sensitivity));
+      async setSensitivity(providerDevice: ProviderDevice, sensitivity: number) {
+        await setSensorSnr(providerDevice.providerId, sensitivityToSnr(sensitivity));
 
-        await device.getMotionSensorSensitivityCapability().setSensitivityState(sensitivity);
+        await providerDevice.getCapabilityInstance('MOTION_SENSOR_SENSITIVITY').setSensitivityState(sensitivity);
       }
     };
   },
 
   provideApplianceCapability() {
     return {
-      async setTabletsLastCounted(device: Device, value: number) {
-        await device.getApplianceCapability().setTabletsLastCountedState(value);
+      async setTabletsLastCounted(providerDevice: ProviderDevice, value: number) {
+        await providerDevice.getCapabilityInstance('APPLIANCE').setTabletsLastCountedState(value);
       },
     };
   },
 
   async synchronize() {
-    const devices = await Device.findByProvider('shelly');
+    const providerDevices = await ProviderDevice.findByProvider('shelly');
 
-    for (const device of devices) {
+    for (const providerDevice of providerDevices) {
       try {
-        if (!device.getCapabilities().includes('MOTION_SENSOR_SENSITIVITY')) {
+        if (!providerDevice.hasCapabilityType('MOTION_SENSOR_SENSITIVITY')) {
           continue;
         }
 
@@ -160,19 +156,19 @@ Device.registerProvider('shelly', {
         // config changes to us (the device's status topics only carry zone
         // occupancy), so polling is the only way a change made on the device
         // itself flows back into Karen.
-        const snr = await getSensorSnr(device.providerId);
+        const snr = await getSensorSnr(providerDevice.providerId);
 
         if (typeof snr === 'number') {
-          const event = await device.getMotionSensorSensitivityCapability().setSensitivityState(snrToSensitivity(snr));
+          const event = await providerDevice.getCapabilityInstance('MOTION_SENSOR_SENSITIVITY').setSensitivityState(snrToSensitivity(snr));
 
           if (event !== null) {
-            logger.info(`Sensitivity for shelly motion sensor device ${device.id} is now ${event.value}%`);
+            logger.info(`Sensitivity for shelly motion sensor device ${providerDevice.id} is now ${event.value}%`);
           }
         }
       } catch (e) {
         // Don't let one misbehaving device (unreachable, unknown model, etc.)
         // abort sync for every device after it.
-        logger.error(e, `Failed to synchronize shelly device ${device.id}`);
+        logger.error(e, `Failed to synchronize shelly device ${providerDevice.id}`);
       }
     }
   },

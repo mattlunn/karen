@@ -16,7 +16,7 @@ const STATE_METRIC_COUNT = 3;
 function summarise(device: RestDeviceResponse) {
   const metrics = getDeviceMetrics(device);
   const control = metrics.find((metric) => metric.isPrimaryControl);
-  const configs = device.capabilities.map((capability) => getCapabilityConfig(capability.type));
+  const configs = device.capabilityInstances.map((capability) => getCapabilityConfig(capability.type));
 
   return {
     group: GROUP_ORDER.find((group) => configs.some((config) => config.group === group)) ?? 'Other',

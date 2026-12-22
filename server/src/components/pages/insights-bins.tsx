@@ -4,7 +4,7 @@ import { useDevices } from '../../hooks/queries/use-devices';
 import PageLoader from '../page-loader';
 import BinScheduleCalendar from '../bin-schedule-calendar';
 import dayjs from '../../dayjs';
-import { forDeviceCapability } from '../../helpers/device';
+import { forDeviceCapabilityInstance } from '../../helpers/device';
 import { Link } from 'react-router';
 
 export default function InsightsBins() {
@@ -14,7 +14,7 @@ export default function InsightsBins() {
     return <PageLoader />;
   }
 
-  const bins = forDeviceCapability(data.devices, 'BIN_COLLECTION', (device, capability) => ({
+  const bins = forDeviceCapabilityInstance(data.devices, 'BIN_COLLECTION', (device, capability) => ({
     id: device.id,
     name: device.name,
     capability,

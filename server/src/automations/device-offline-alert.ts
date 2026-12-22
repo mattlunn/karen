@@ -31,11 +31,23 @@ const alertTimer = durableTimer('device-offline-alert', async (deviceName: strin
   });
 });
 
+async function countLostConnections(deviceName: string): Promise<number> {
+  const device = await Device.findByNameOrError(deviceName);
+  const latest = await Promise.all(device.getCapabilityInstances('CONNECTIVITY').map((connectivity) => connectivity.getIsConnectedEvent()));
+
+  return latest.filter((event) => event !== null && event.hasEnded()).length;
+}
+
 export default function ({ devices }: z.infer<typeof parameters>) {
   for (const { deviceName, delayMinutes, audience } of devices) {
     DeviceCapabilityEvents.onConnectivityIsConnectedEnd(
       device => device.name === deviceName,
       createBackgroundTransaction('automations:device-offline-alert:disconnected', async (event: BooleanEvent) => {
+        // The timer started when the first connection was lost.
+        if (await countLostConnections(deviceName) > 1) {
+          return;
+        }
+
         const offlineSince = event.end!;
         const remainingDelay = Math.max(dayjs(offlineSince).add(delayMinutes, 'minute').diff(dayjs()), 0);
 
@@ -46,6 +58,10 @@ export default function ({ devices }: z.infer<typeof parameters>) {
     DeviceCapabilityEvents.onConnectivityIsConnectedStart(
       device => device.name === deviceName,
       createBackgroundTransaction('automations:device-offline-alert:connected', async (event: BooleanEvent) => {
+        if (await countLostConnections(deviceName) > 0) {
+          return;
+        }
+
         alertTimer.cancel(deviceName);
 
         if (state.get<boolean>(hasAlertedKey(deviceName)) === true) {
@@ -54,7 +70,7 @@ export default function ({ devices }: z.infer<typeof parameters>) {
           await Log.notify({
             severity: 'notice',
             audience,
-            devices: [await event.getDevice()],
+            devices: [await Device.findByNameOrError(deviceName)],
             message: `${deviceName} is back online as of ${dayjs(event.start).format('HH:mm')}.`
           });
         }

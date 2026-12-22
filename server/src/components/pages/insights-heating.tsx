@@ -6,7 +6,7 @@ import { DateRangeProvider, DateRangeSelector, useDateRange } from '../date-rang
 import { CapabilityGraph } from '../capability-graphs/capability-graph';
 import PageLoader from '../page-loader';
 import { Link } from 'react-router';
-import { forDeviceCapability } from '../../helpers/device';
+import { forDeviceCapabilityInstance } from '../../helpers/device';
 import { formatValueOrUnknown as v } from '../../helpers/format';
 
 function ThermostatTable() {
@@ -27,7 +27,7 @@ function ThermostatTable() {
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
-        {forDeviceCapability(data.devices, 'THERMOSTAT', (device, cap) => (
+        {forDeviceCapabilityInstance(data.devices, 'THERMOSTAT', (device, cap) => (
           <Table.Tr key={device.id}>
             <Table.Td>
               <Anchor component={Link} to={`/device/${device.id}`}>
@@ -36,7 +36,7 @@ function ThermostatTable() {
               {cap.isPassive.value && <Badge ml="xs" size="xs" variant="outline" color="gray">Passive</Badge>}
             </Table.Td>
             <Table.Td>{v(cap.targetTemperature.value, (temp) => `${temp}°`)}</Table.Td>
-            <Table.Td>{v(cap.currentTemperature.value, (temp) => `${temp}°`)}</Table.Td>
+            <Table.Td>{v(device.capabilityInstances.find((c) => c.type === 'TEMPERATURE_SENSOR')?.currentTemperature.value ?? null, (temp) => `${temp}°`)}</Table.Td>
             <Table.Td>{v(cap.power.value, (power) => `${power}%`)}</Table.Td>
           </Table.Tr>
         ))}
@@ -55,7 +55,7 @@ function HeatPumpLink() {
   return (
     <Group gap="xs" mt="md">
       <Text size="sm" c="dimmed">Heat pump:</Text>
-      {forDeviceCapability(data.devices, 'HEAT_PUMP', (device) => (
+      {forDeviceCapabilityInstance(data.devices, 'HEAT_PUMP', (device) => (
         <Anchor key={device.id} component={Link} to={`/device/${device.id}`}>
           {device.name}
         </Anchor>

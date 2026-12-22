@@ -1,12 +1,12 @@
 import type { FloorPlan, FloorPlanDeviceGroup, FloorPlanDoor, FloorPlanLine, FloorPlanPoint, FloorPlanRoom, RestDeviceResponse } from '../../api/types';
-import { findCapability } from '../../helpers/device';
+import { findCapabilityInstance } from '../../helpers/device';
 
 export const WALL_THICKNESS = 24;
 
 export function getLightTints(plan: FloorPlan, devicesById: Map<number, RestDeviceResponse>): { area: FloorPlanPoint[]; isBright: boolean }[] {
   return plan.deviceGroups.flatMap((group) => group.devices).flatMap(({ deviceId, tint }) => {
     const device = devicesById.get(deviceId);
-    const light = findCapability(device, 'LIGHT');
+    const light = findCapabilityInstance(device, 'LIGHT');
 
     if (!device || !light?.isOn.value || device.icon) {
       return [];
@@ -56,8 +56,8 @@ export interface RoomClimate {
 }
 
 export function getRoomClimate(device: RestDeviceResponse | undefined): RoomClimate | null {
-  const thermostat = findCapability(device, 'THERMOSTAT');
-  const temperature = thermostat?.currentTemperature.value ?? findCapability(device, 'TEMPERATURE_SENSOR')?.currentTemperature.value;
+  const thermostat = findCapabilityInstance(device, 'THERMOSTAT');
+  const temperature = findCapabilityInstance(device, 'TEMPERATURE_SENSOR')?.currentTemperature.value;
 
   if (temperature === null || temperature === undefined) {
     return null;
@@ -67,7 +67,7 @@ export function getRoomClimate(device: RestDeviceResponse | undefined): RoomClim
     temperature,
     target: thermostat?.targetTemperature.value ?? null,
     isHeating: thermostat?.isHeating.value === true,
-    humidity: findCapability(device, 'HUMIDITY_SENSOR')?.humidity.value ?? null,
+    humidity: findCapabilityInstance(device, 'HUMIDITY_SENSOR')?.humidity.value ?? null,
   };
 }
 
@@ -106,7 +106,7 @@ export function chooseClimateDetail(widths: { temperature: number; target: numbe
 
 export function getOpenDoorPoints(plan: FloorPlan, devicesById: Map<number, RestDeviceResponse>): FloorPlanPoint[] {
   return plan.doors
-    .filter((door) => findCapability(devicesById.get(door.deviceId), 'CONTACT_SENSOR')?.isOpen.value === true)
+    .filter((door) => findCapabilityInstance(devicesById.get(door.deviceId), 'CONTACT_SENSOR')?.isOpen.value === true)
     .map((door) => {
       const [x1, y1, x2, y2] = getDoorShape(door).gap;
 

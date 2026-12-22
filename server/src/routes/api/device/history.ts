@@ -1,5 +1,5 @@
 import { Device, NumericEvent } from '../../../models';
-import { EnergyMonitorCapability } from '../../../models/capabilities';
+import { EnergyMonitorInstance } from '../../../models/capabilities';
 import { TimeRangeSelector } from '../../../models/capabilities/helpers';
 import { Request, Response, NextFunction } from 'express';
 import dayjs from '../../../dayjs';
@@ -55,7 +55,7 @@ export type HistoryResponse = {
   markers?: HistoryMarkerResponse[];
 };
 
-type HistoryFetcher = (device: Device, selector: TimeRangeSelector, instanceId: string | null) => Promise<HistoryResponse>;
+type HistoryFetcher = (device: Device, selector: TimeRangeSelector) => Promise<HistoryResponse>;
 
 // Helpers
 
@@ -71,7 +71,7 @@ async function awaitPromises<T extends Record<string, unknown>>(obj: T): Promise
   return Object.fromEntries(entries) as AwaitedObject<T>;
 }
 
-function energyBars(energyMonitor: EnergyMonitorCapability, selector: TimeRangeSelector): Promise<HistoryBarResponse[]> {
+function energyBars(energyMonitor: EnergyMonitorInstance, selector: TimeRangeSelector): Promise<HistoryBarResponse[]> {
   return mapNumericHistoryToResponse((hs) => energyMonitor.getDayEnergyHistory(hs), selector)
     .then(data => [{ data, label: 'Energy (kWh)', yAxisID: 'yEnergy', period: 'day' as const }]);
 }
@@ -135,8 +135,8 @@ async function priceSchedule(
 ): Promise<HistoryResponse> {
   const now = new Date();
   const until = new Date(Math.min(requested.until.getTime(), dayjs(now).add(FORECAST_HORIZON_DAYS, 'day').valueOf()));
-  const [costDevice] = await Device.findByCapability('ENERGY_COST');
-  const energyCost = costDevice.getEnergyCostCapability();
+  const [costDevice] = await Device.findByCapabilityType('ENERGY_COST');
+  const energyCost = costDevice.getCapabilityInstance('ENERGY_COST');
   const latestRate = await energyCost.getUnitRateEvent();
   const publishedUntil = latestRate
     ? new Date(Math.max(now.getTime(), dayjs(latestRate.start).add(30, 'minute').valueOf()))
@@ -168,7 +168,7 @@ async function priceSchedule(
 const historyFetchers = new Map<string, HistoryFetcher>([
   // Heat Pump - Power (Yield + Power with modes)
   ['heatpump-power', async (device, selector) => {
-    const heatPump = device.getHeatPumpCapability();
+    const heatPump = device.getCapabilityInstance('HEAT_PUMP');
 
     return awaitPromises({
       lines: Promise.all([
@@ -191,7 +191,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Heat Pump - Energy per half-hour price slot, with the unit rate and actual/planned hot water windows
   ['heatpump-usage-price', (device, selector) => priceSchedule(selector, 'yRate', async (actual, view) => {
-    const heatPump = device.getHeatPumpCapability();
+    const heatPump = device.getCapabilityInstance('HEAT_PUMP');
     const dhwWindow = heatPump.getPlannedDHWWindow();
     const [power, modeData] = await Promise.all([
       heatPump.getCurrentPowerHistory(actual),
@@ -209,7 +209,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Heat Pump - Compressor Modulation
   ['heatpump-compressor-modulation', async (device, selector) => {
-    const heatPump = device.getHeatPumpCapability();
+    const heatPump = device.getCapabilityInstance('HEAT_PUMP');
 
     return {
       lines: [
@@ -223,7 +223,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Heat Pump - Outside Temperature
   ['heatpump-outside-temp', async (device, selector) => {
-    const heatPump = device.getHeatPumpCapability();
+    const heatPump = device.getCapabilityInstance('HEAT_PUMP');
 
     return {
       lines: [
@@ -237,7 +237,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Heat Pump - DHW Temperature
   ['heatpump-dhw-temp', async (device, selector) => {
-    const heatPump = device.getHeatPumpCapability();
+    const heatPump = device.getCapabilityInstance('HEAT_PUMP');
 
     return {
       lines: [
@@ -251,7 +251,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Heat Pump - Flow Temperature (Flow + Return)
   ['heatpump-flow-temp', async (device, selector) => {
-    const heatPump = device.getHeatPumpCapability();
+    const heatPump = device.getCapabilityInstance('HEAT_PUMP');
 
     return {
       lines: await Promise.all([
@@ -265,7 +265,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Heat Pump - System Pressure
   ['heatpump-pressure', async (device, selector) => {
-    const heatPump = device.getHeatPumpCapability();
+    const heatPump = device.getCapabilityInstance('HEAT_PUMP');
 
     return {
       lines: [
@@ -279,7 +279,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Heat Pump - Daily Overall Metrics (CoP bar, Power/Yield lines)
   ['heatpump-daily-metrics', async (device, selector) => {
-    const heatPump = device.getHeatPumpCapability();
+    const heatPump = device.getCapabilityInstance('HEAT_PUMP');
 
     return awaitPromises({
       bars: Promise.all([
@@ -297,7 +297,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Heat Pump - Daily Heating Metrics (CoP bar, Power/Yield lines)
   ['heatpump-daily-heating', async (device, selector) => {
-    const heatPump = device.getHeatPumpCapability();
+    const heatPump = device.getCapabilityInstance('HEAT_PUMP');
 
     return awaitPromises({
       bars: Promise.all([
@@ -315,7 +315,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Heat Pump - Daily DHW Metrics (CoP bar, Power/Yield lines)
   ['heatpump-daily-dhw', async (device, selector) => {
-    const heatPump = device.getHeatPumpCapability();
+    const heatPump = device.getCapabilityInstance('HEAT_PUMP');
 
     return awaitPromises({
       bars: Promise.all([
@@ -333,11 +333,11 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Thermostat
   ['thermostat', async (device, selector) => {
-    const thermostat = device.getThermostatCapability();
+    const thermostat = device.getCapabilityInstance('THERMOSTAT');
 
     return awaitPromises({
       lines: Promise.all([
-        mapNumericHistoryToResponse((hs) => thermostat.getCurrentTemperatureHistory(hs), selector)
+        mapNumericHistoryToResponse((hs) => device.getCapabilityInstance('TEMPERATURE_SENSOR').getCurrentTemperatureHistory(hs), selector)
           .then(data => ({ data, label: 'Current Temperature', yAxisID: 'yTemperature' })),
         mapNumericHistoryToResponse((hs) => thermostat.getTargetTemperatureHistory(hs), selector)
           .then(data => ({ data, label: 'Target Temperature', yAxisID: 'yTemperature' })),
@@ -349,7 +349,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Light
   ['light', async (device, selector) => {
-    const light = device.getLightCapability();
+    const light = device.getCapabilityInstance('LIGHT');
 
     return awaitPromises({
       lines: Promise.all([
@@ -368,7 +368,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Electric Vehicle - Charge, with the unit rate and actual/planned charge windows
   ['vehicle-charge', (device, selector) => priceSchedule(selector, 'yRate', async (actual, view) => {
-    const ev = device.getElectricVehicleCapability();
+    const ev = device.getCapabilityInstance('ELECTRIC_VEHICLE');
     const [charge, charging] = await Promise.all([
       mapNumericHistoryToResponse((hs) => ev.getChargePercentageHistory(hs), actual),
       mapBooleanHistoryToResponse((hs) => ev.getIsChargingHistory(hs), actual)
@@ -396,7 +396,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Alarm Sensor (input/dry-contact, e.g. fire alarm relay)
   ['alarm-sensor', async (device, selector) => {
-    const sensor = device.getAlarmSensorCapability();
+    const sensor = device.getCapabilityInstance('ALARM_SENSOR');
 
     return {
       lines: [],
@@ -412,7 +412,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Electric Vehicle - Monthly Mileage & Efficiency
   ['vehicle-monthly-mileage', async (device, selector) => {
-    const ev = device.getElectricVehicleCapability();
+    const ev = device.getCapabilityInstance('ELECTRIC_VEHICLE');
 
     return awaitPromises({
       lines: Promise.all([
@@ -427,8 +427,8 @@ const historyFetchers = new Map<string, HistoryFetcher>([
   }],
 
   // Energy Monitor - Power
-  ['energy-power', async (device, selector, instanceId) => {
-    const energyMonitor = device.getEnergyMonitorCapability(instanceId);
+  ['energy-power', async (device, selector) => {
+    const energyMonitor = device.getCapabilityInstance('ENERGY_MONITOR');
 
     return {
       lines: [
@@ -441,8 +441,8 @@ const historyFetchers = new Map<string, HistoryFetcher>([
   }],
 
   // Energy Monitor - Daily Energy & Cost
-  ['energy-daily', async (device, selector, instanceId) => {
-    const energyMonitor = device.getEnergyMonitorCapability(instanceId);
+  ['energy-daily', async (device, selector) => {
+    const energyMonitor = device.getCapabilityInstance('ENERGY_MONITOR');
 
     return awaitPromises({
       bars: energyBars(energyMonitor, selector),
@@ -454,8 +454,8 @@ const historyFetchers = new Map<string, HistoryFetcher>([
   }],
 
   // Energy Monitor - Effective Unit Rate (p/kWh per day = day cost / day energy)
-  ['energy-unit-rate-daily', async (device, selector, instanceId) => {
-    const energyMonitor = device.getEnergyMonitorCapability(instanceId);
+  ['energy-unit-rate-daily', async (device, selector) => {
+    const energyMonitor = device.getCapabilityInstance('ENERGY_MONITOR');
     const [bars, costPenceByDay, energyByDay] = await Promise.all([
       energyBars(energyMonitor, selector),
       mapNumericHistoryToResponse((hs) => energyMonitor.getDayCostHistory(hs), selector).then(bucketByDay),
@@ -475,7 +475,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // Energy Cost - Unit Rate
   ['energy-unit-rate', async (device, selector) => {
-    const energyCost = device.getEnergyCostCapability();
+    const energyCost = device.getCapabilityInstance('ENERGY_COST');
 
     return {
       lines: [
@@ -489,7 +489,7 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
   // UPS - Runtime remaining, with the times it was on battery
   ['ups-runtime', async (device, selector) => {
-    const ups = device.getUninterruptiblePowerSupplyCapability();
+    const ups = device.getCapabilityInstance('UNINTERRUPTIBLE_POWER_SUPPLY');
 
     return awaitPromises({
       lines: Promise.all([
@@ -511,7 +511,6 @@ const historyFetchers = new Map<string, HistoryFetcher>([
 
 export default async function (req: Request<{ id: string }>, res: Response, next: NextFunction) {
   const graphId = req.query.id as string | undefined;
-  const instanceId = (req.query.instance as string | undefined) ?? null;
 
   if (!graphId) {
     return res.status(400).json({ error: 'Missing required query parameter: id' });
@@ -523,7 +522,7 @@ export default async function (req: Request<{ id: string }>, res: Response, next
     return res.status(400).json({ error: `Unknown graph id: ${graphId}` });
   }
 
-  const device = await Device.findById(req.params.id);
+  const device = await Device.findById(Number(req.params.id));
 
   if (!device) {
     return next('route');
@@ -537,6 +536,6 @@ export default async function (req: Request<{ id: string }>, res: Response, next
     until: untilParam ? new Date(untilParam) : new Date()
   };
 
-  const response = await fetcher(device, historySelector, instanceId);
+  const response = await fetcher(device, historySelector);
   res.json(response);
 }

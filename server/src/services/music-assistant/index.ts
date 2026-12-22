@@ -1,35 +1,35 @@
 import config from '../../config';
-import { Device } from '../../models';
+import { ProviderDevice } from '../../models';
 import { MediaType, PlaybackAction } from '../../models/capabilities';
 import { command, Player, searchMusic, watchPlayers } from './client';
 
-Device.registerProvider('music-assistant', {
-  getCapabilities() {
+ProviderDevice.registerProvider('music-assistant', {
+  getCapabilityTypes() {
     return ['MEDIA_PLAYER', 'CONNECTIVITY'];
   },
 
   provideMediaPlayerCapability() {
     return {
-      async setVolume(device: Device, volume: number) {
-        await command('players/cmd/volume_set', { player_id: device.providerId, volume_level: volume });
-        await device.getMediaPlayerCapability().setVolumeState(volume);
+      async setVolume(providerDevice: ProviderDevice, volume: number) {
+        await command('players/cmd/volume_set', { player_id: providerDevice.providerId, volume_level: volume });
+        await providerDevice.getCapabilityInstance('MEDIA_PLAYER').setVolumeState(volume);
       },
 
-      async playMedia(device: Device, uri: string) {
-        await command('player_queues/play_media', { queue_id: device.providerId, media: uri, option: 'replace' });
+      async playMedia(providerDevice: ProviderDevice, uri: string) {
+        await command('player_queues/play_media', { queue_id: providerDevice.providerId, media: uri, option: 'replace' });
       },
 
-      async controlPlayback(device: Device, action: PlaybackAction) {
+      async controlPlayback(providerDevice: ProviderDevice, action: PlaybackAction) {
         const commands = { pause: 'player_queues/pause', resume: 'player_queues/play', stop: 'player_queues/stop', next: 'player_queues/next' };
 
-        await command(commands[action], { queue_id: device.providerId });
+        await command(commands[action], { queue_id: providerDevice.providerId });
       },
 
       getAccounts() {
         return config.music_assistant.spotify_accounts.map((account) => account.name);
       },
 
-      async searchMedia(_device: Device, query: string, type: MediaType, account: string | null, signal?: AbortSignal) {
+      async searchMedia(_device: ProviderDevice, query: string, type: MediaType, account: string | null, signal?: AbortSignal) {
         const spotify = account === null
           ? config.music_assistant.spotify_accounts[0]
           : config.music_assistant.spotify_accounts.find((candidate) => candidate.name === account);
@@ -45,30 +45,26 @@ Device.registerProvider('music-assistant', {
 
   async synchronize() {
     for (const { player_id, name } of config.music_assistant.players) {
-      const device = await Device.findByProviderId('music-assistant', player_id) ?? Device.build({
-        provider: 'music-assistant',
-        providerId: player_id,
-        manufacturer: 'Music Assistant',
-        model: 'Player',
-      });
+      const providerDevice = await ProviderDevice.findOrBuildByProviderId('music-assistant', player_id);
 
-      device.name = name;
+      providerDevice.manufacturer = 'Music Assistant';
+      providerDevice.model = 'Player';
 
-      await device.save();
+      await providerDevice.saveWithDevice(name);
     }
   }
 });
 
 async function recordPlayer(player: Player): Promise<void> {
-  const device = await Device.findByProviderId('music-assistant', player.id);
+  const providerDevice = await ProviderDevice.findByProviderId('music-assistant', player.id);
 
-  if (device === null) {
+  if (providerDevice === null) {
     return;
   }
 
-  const mediaPlayer = device.getMediaPlayerCapability();
+  const mediaPlayer = providerDevice.getCapabilityInstance('MEDIA_PLAYER');
 
-  await device.getConnectivityCapability().setIsConnectedState(player.isAvailable);
+  await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(player.isAvailable);
   await mediaPlayer.setIsPlayingState(player.isPlaying);
 
   if (player.volume !== null) {
@@ -77,9 +73,9 @@ async function recordPlayer(player: Player): Promise<void> {
 }
 
 async function recordDisconnected(): Promise<void> {
-  const devices = await Device.findByProvider('music-assistant');
+  const providerDevices = await ProviderDevice.findByProvider('music-assistant');
 
-  await Promise.all(devices.map((device) => device.getConnectivityCapability().setIsConnectedState(false)));
+  await Promise.all(providerDevices.map((providerDevice) => providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false)));
 }
 
 watchPlayers(recordPlayer, recordDisconnected);

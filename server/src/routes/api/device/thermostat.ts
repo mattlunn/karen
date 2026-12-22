@@ -6,14 +6,14 @@ import { mapDeviceToResponse } from '../device-helpers';
 const router = express.Router({ mergeParams: true });
 
 router.put<Record<string, never>, DeviceApiResponse | ApiErrorResponse, ThermostatUpdateRequest>('/', async (req, res) => {
-  const device = await Device.findById(req.params.id);
+  const device = await Device.findById(Number(req.params.id));
 
   if (!device) {
     res.status(404).json({ error: 'Device not found' });
     return;
   }
 
-  const thermostat = device.getThermostatCapability();
+  const thermostat = device.getCapabilityInstance('THERMOSTAT');
   if (!thermostat) {
     res.status(400).json({ error: 'Device does not have thermostat capability' });
     return;

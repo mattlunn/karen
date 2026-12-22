@@ -7,18 +7,16 @@ import dayjs from '../../dayjs';
 type DeviceGraphProps = {
   deviceId: number;
   graph: GraphConfig;
-  instanceId?: string | null;
   since: string;
   until: string;
 };
 
-export function DeviceGraph({ deviceId, graph, instanceId, since, until }: DeviceGraphProps) {
+export function DeviceGraph({ deviceId, graph, since, until }: DeviceGraphProps) {
   const params = useMemo(() => ({
     id: graph.id,
-    ...(instanceId ? { instance: instanceId } : {}),
     since,
     until
-  }), [graph.id, instanceId, since, until]);
+  }), [graph.id, since, until]);
 
   const { data, isPending, isError } = useDeviceHistory(deviceId, params);
 

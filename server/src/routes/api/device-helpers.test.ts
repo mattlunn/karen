@@ -2,7 +2,7 @@ jest.mock('../../config', () => ({}));
 jest.mock('../../models', () => ({}));
 
 import { getLastSeenFromCapabilities } from './device-helpers';
-import type { BooleanStateApiResponse, CapabilityApiResponse, NumericStateApiResponse } from '../../api/types';
+import type { BooleanStateApiResponse, CapabilityInstanceApiResponse, NumericStateApiResponse } from '../../api/types';
 
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
 
@@ -14,15 +14,15 @@ function reading(lastReported: string, isComputed: boolean): NumericStateApiResp
   return { start: '2026-09-15T12:00:00.000Z', end: null, lastReported, value: 0, isComputed };
 }
 
-function motionSensor(lastReported: string): CapabilityApiResponse {
-  return { type: 'MOTION_SENSOR', hasMotion: state(false, lastReported), instanceId: null, instanceName: null };
+function motionSensor(lastReported: string): CapabilityInstanceApiResponse {
+  return { type: 'MOTION_SENSOR', hasMotion: state(false, lastReported), capabilityInstanceId: 1, providerDeviceId: 1, provider: 'zwave', providerInstanceName: null };
 }
 
-function connectivity(isConnected: boolean, lastReported: string): CapabilityApiResponse {
-  return { type: 'CONNECTIVITY', isConnected: state(isConnected, lastReported), instanceId: null, instanceName: null };
+function connectivity(isConnected: boolean, lastReported: string): CapabilityInstanceApiResponse {
+  return { type: 'CONNECTIVITY', isConnected: state(isConnected, lastReported), capabilityInstanceId: 1, providerDeviceId: 1, provider: 'zwave', providerInstanceName: null };
 }
 
-function energyMonitor(currentPowerLastReported: string, dayTotalsLastReported: string): CapabilityApiResponse {
+function energyMonitor(currentPowerLastReported: string, dayTotalsLastReported: string): CapabilityInstanceApiResponse {
   return {
     type: 'ENERGY_MONITOR',
     currentPower: reading(currentPowerLastReported, false),
@@ -30,8 +30,10 @@ function energyMonitor(currentPowerLastReported: string, dayTotalsLastReported: 
     dayCost: reading(dayTotalsLastReported, true),
     avgUnitPrice: null,
     avgUnitPriceSince: dayTotalsLastReported,
-    instanceId: null,
-    instanceName: null
+    capabilityInstanceId: 1,
+    providerDeviceId: 1,
+    provider: 'zwave',
+    providerInstanceName: null
   };
 }
 

@@ -320,12 +320,6 @@
       "eventName": "setback"
     },
     {
-      "name": "CurrentTemperature",
-      "isWriteable": false,
-      "type": "number",
-      "eventName": "temperature"
-    },
-    {
       "name": "TargetTemperature",
       "isWriteable": true,
       "type": "number",
@@ -386,6 +380,7 @@
   ]
 }, {
   "name": "Camera",
+  "capabilityModelClassName": "CameraBase",
   "properties": []
 }, {
   "name": "ElectricVehicle",

@@ -1,10 +1,10 @@
 import dayjs from '../../dayjs';
 import { NumericEvent, StringEvent } from '../../models/event';
-import { HeatPumpMode, HeatPumpCapability } from '../../models/capabilities';
+import { HeatPumpMode, HeatPumpInstance } from '../../models/capabilities';
 import { filterClampAndSortHistory } from '../../helpers/history';
 import { calculateWattHours } from '../../helpers/energy';
 import config from '../../config';
-import { Device } from '../../models';
+import { ProviderDevice } from '../../models';
 import logger from '../../logger';
 
 interface TimeWindow {
@@ -75,8 +75,7 @@ export function filterEventsToModeWindows(
         value: event.value,
         start: overlapStart,
         end: overlapEnd,
-        lastReported: event.lastReported,
-        getDevice: () => event.getDevice()
+        lastReported: event.lastReported
       } as NumericEvent);
     }
   }
@@ -119,7 +118,7 @@ function computeIntervalMetrics(
 }
 
 async function storeIntervalMetrics(
-  capability: HeatPumpCapability,
+  capability: HeatPumpInstance,
   { total, heating, dhw }: IntervalMetrics,
   dayStart: Date,
   intervalEnd: Date
@@ -139,7 +138,7 @@ async function storeIntervalMetrics(
 }
 
 export async function calculateDailyHeatPumpMetrics(
-  capability: HeatPumpCapability,
+  capability: HeatPumpInstance,
   dayStart: Date,
   dayEnd: Date,
   resumeFrom: Date
@@ -163,7 +162,7 @@ export async function calculateDailyHeatPumpMetrics(
   }
 }
 
-export async function storeRunningMetrics(device: Device, capability: HeatPumpCapability): Promise<void> {
+export async function storeRunningMetrics(providerDevice: ProviderDevice, capability: HeatPumpInstance): Promise<void> {
   const latestEvents = await Promise.all([
     capability.getDayCoPEvent(),
     capability.getDayPowerEvent(),
@@ -189,7 +188,7 @@ export async function storeRunningMetrics(device: Device, capability: HeatPumpCa
   const now = new Date();
   const today = dayjs(now).startOf('day');
   const dayMetricsStart = latestTimestamp === null
-    ? dayjs(device.createdAt).startOf('day')
+    ? dayjs(providerDevice.createdAt).startOf('day')
     : dayjs(latestTimestamp).startOf('day');
 
   for (let day = dayMetricsStart; day.isSameOrBefore(today); day = day.add(1, 'day').startOf('day')) {

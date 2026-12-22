@@ -12,7 +12,7 @@ export const parameters = z.object({
 export default function ({ audience }: z.infer<typeof parameters>) {
   DeviceCapabilityEvents.onUninterruptiblePowerSupplyIsOnBatteryStart(createBackgroundTransaction('automations:ups:on-battery', async (event: BooleanEvent) => {
     const device = await event.getDevice();
-    const runtime = await device.getUninterruptiblePowerSupplyCapability().getRuntimeRemainingMinutesEvent();
+    const runtime = await device.getCapabilityInstance('UNINTERRUPTIBLE_POWER_SUPPLY').getRuntimeRemainingMinutesEvent();
     const runtimeSentence = runtime === null ? '' : ` The UPS can provide power for ${formatDuration(runtime.value * 60)} at the current load.`;
 
     await Log.notify({

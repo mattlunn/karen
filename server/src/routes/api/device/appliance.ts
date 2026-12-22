@@ -6,14 +6,14 @@ import { mapDeviceToResponse } from '../device-helpers';
 const router = express.Router({ mergeParams: true });
 
 router.put<Record<string, never>, DeviceApiResponse | ApiErrorResponse, ApplianceUpdateRequest>('/', async (req, res) => {
-  const device = await Device.findById(req.params.id);
+  const device = await Device.findById(Number(req.params.id));
 
   if (!device) {
     res.status(404).json({ error: 'Device not found' });
     return;
   }
 
-  if (!device.getCapabilities().includes('APPLIANCE')) {
+  if (!device.hasCapabilityType('APPLIANCE')) {
     res.status(400).json({ error: 'Device does not have appliance capability' });
     return;
   }
@@ -25,7 +25,7 @@ router.put<Record<string, never>, DeviceApiResponse | ApiErrorResponse, Applianc
     return;
   }
 
-  await device.getApplianceCapability().setTabletsLastCounted(tabletsRemaining);
+  await device.getCapabilityInstance('APPLIANCE').setTabletsLastCounted(tabletsRemaining);
 
   const deviceResponse = await mapDeviceToResponse(device);
   const response: DeviceApiResponse = {

@@ -3,10 +3,10 @@ import { Group } from '@mantine/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBatteryEmpty, faSignal } from '@fortawesome/free-solid-svg-icons';
 import type { RestDeviceResponse } from '../api/types';
-import { getIsConnected } from './capabilities/helpers';
+import { getHasConnectivityIssues } from './capabilities/helpers';
 
 export function getIsBatteryLow(device: RestDeviceResponse): boolean {
-  const batteryLowCapability = device.capabilities.find(x => x.type === 'BATTERY_LOW_INDICATOR');
+  const batteryLowCapability = device.capabilityInstances.find(x => x.type === 'BATTERY_LOW_INDICATOR');
 
   if (batteryLowCapability) {
     return batteryLowCapability.isLow.value === true;
@@ -18,7 +18,7 @@ export function getIsBatteryLow(device: RestDeviceResponse): boolean {
 export default function IssuesIndicator({ device }: { device: RestDeviceResponse }) {
   const issues: React.ReactNode[] = [];
 
-  if (getIsConnected(device) === false) {
+  if (getHasConnectivityIssues(device)) {
     issues.push(<FontAwesomeIcon key="signal" icon={faSignal} color="red" title="Not connected" />);
   }
 
