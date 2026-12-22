@@ -35,6 +35,7 @@ function getClient(): MqttClient {
         `${TOPIC_PREFIX}/+/online`,
         `${TOPIC_PREFIX}/+/light/0/status`,
         `${TOPIC_PREFIX}/+/light/0/power`,
+        `${TOPIC_PREFIX}/+/input_event/0`,
         `${TOPIC_PREFIX}/+/status/+`,
         `${TOPIC_PREFIX}/+/events/rpc`,
         `${RPC_SRC}/rpc`,
@@ -49,9 +50,14 @@ function getClient(): MqttClient {
       logger.error(err, 'Shelly MQTT error');
     });
 
-    client.on('message', (topic, payload) => {
+    client.on('message', (topic, payload, { retain }) => {
       if (topic === `${RPC_SRC}/rpc`) {
         handleRpcResponse(payload.toString());
+        return;
+      }
+
+      // The broker replays each dimmer's last press whenever we subscribe.
+      if (retain && topic.endsWith('/input_event/0')) {
         return;
       }
 
@@ -137,6 +143,15 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
   if (subtopic === 'light/0/power') {
     if (providerDevice.hasCapabilityType('ENERGY_MONITOR')) {
       await providerDevice.getCapabilityInstance('ENERGY_MONITOR').setCurrentPowerState(parseFloat(payload));
+    }
+
+    return;
+  }
+
+  if (subtopic === 'input_event/0') {
+    // S is a short press; L is a long one, which dims the light.
+    if (providerDevice.hasCapabilityType('BUTTON') && JSON.parse(payload).event === 'S') {
+      await providerDevice.getCapabilityInstance('BUTTON', 'input0').setPressedState(true);
     }
 
     return;

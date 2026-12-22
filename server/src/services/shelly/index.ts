@@ -21,7 +21,7 @@ ProviderDevice.registerProvider('shelly', {
   getCapabilityTypes(providerDevice) {
     switch (providerDevice.model) {
       case 'SHDM-2':       // Shelly Dimmer 2
-        return ['LIGHT', 'ENERGY_MONITOR', 'CONNECTIVITY'];
+        return ['LIGHT', 'ENERGY_MONITOR', 'CONNECTIVITY', 'BUTTON'];
 
       case 'SNPL-00112UK': { // Shelly Plus Plug UK - a generic relay, so what it's wired to determines whether it behaves as a light or a switch
         const capabilityType = providerDevice.meta.capabilityType as ('light' | 'switch' | undefined);
@@ -74,6 +74,10 @@ ProviderDevice.registerProvider('shelly', {
 
     if (capability === 'BUTTON' && providerDevice.model === 'SBBT-104CUS') {
       return [1, 2, 3, 4].map((button) => ({ providerInstanceId: `button${button}`, providerInstanceName: `Button ${button}` }));
+    }
+
+    if (capability === 'BUTTON' && providerDevice.model === 'SHDM-2') {
+      return [{ providerInstanceId: 'input0', providerInstanceName: 'Switch 1' }];
     }
 
     return [{ providerInstanceId: null, providerInstanceName: null }];
