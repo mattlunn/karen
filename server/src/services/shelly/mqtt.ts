@@ -81,14 +81,8 @@ function handleRpcResponse(payload: string): void {
   }
 }
 
-async function handleMessage(topic: string, payload: string): Promise<void> {
-  const segments = topic.split('/');
-  const mqttId = segments[1];
-  const subtopic = segments.slice(2).join('/');
-
-  const providerDevice = await ProviderDevice.findByProviderId('shelly', mqttId);
-
-  // An energy meter's CT clamp channels are provider devices of their own, `<mqttId>:channel<n>`, sharing its MQTT connection.
+// An energy meter's CT clamp channels are provider devices of their own, `<mqttId>:channel<n>`, so the meter has none under its mqttId.
+async function handlePossibleEnergyMeterMessage(mqttId: string, subtopic: string, payload: string): Promise<void> {
   if (subtopic.startsWith('status/em1:')) {
     const channel = await ProviderDevice.findByProviderId('shelly', `${mqttId}:channel${subtopic.slice('status/em1:'.length)}`);
     const data = JSON.parse(payload);
@@ -106,14 +100,26 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
   if (subtopic === 'online') {
     const channels = (await ProviderDevice.findByProvider('shelly')).filter(({ providerId }) => providerId.startsWith(`${mqttId}:`));
 
-    for (const connected of providerDevice === null ? channels : [providerDevice, ...channels]) {
-      await connected.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(payload === 'true');
+    for (const channel of channels) {
+      await channel.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(payload === 'true');
     }
+  }
+}
 
+async function handleMessage(topic: string, payload: string): Promise<void> {
+  const segments = topic.split('/');
+  const mqttId = segments[1];
+  const subtopic = segments.slice(2).join('/');
+
+  const providerDevice = await ProviderDevice.findByProviderId('shelly', mqttId);
+
+  if (providerDevice === null) {
+    await handlePossibleEnergyMeterMessage(mqttId, subtopic, payload);
     return;
   }
 
-  if (providerDevice === null) {
+  if (subtopic === 'online') {
+    await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(payload === 'true');
     return;
   }
 
