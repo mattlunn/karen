@@ -153,10 +153,10 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
 
   static _providers = new Map<string, ProviderHandler>();
 
-  static registerProvider(name: string, handlers: ProviderHandler) {
+  static registerProvider(name: string, handlers: ProviderHandler): Promise<void> {
     this._providers.set(name, handlers);
 
-    this.#synchronizeProvider(name, handlers).catch(e => logger.error(e));
+    return this.#synchronizeProvider(name, handlers).catch(e => logger.error(e));
   }
 
   static async synchronize() {

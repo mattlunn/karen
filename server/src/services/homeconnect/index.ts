@@ -192,6 +192,12 @@ async function handleEventStreamMessage(message: EventStreamMessage): Promise<vo
   }
 }
 
+async function recordDisconnected(): Promise<void> {
+  const providerDevices = await ProviderDevice.findByProvider('homeconnect');
+
+  await Promise.all(providerDevices.map((providerDevice) => providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false)));
+}
+
 async function monitorEventStream(): Promise<void> {
   let retrySeconds = EVENT_STREAM_MIN_RETRY_SECONDS;
 
@@ -215,6 +221,8 @@ async function monitorEventStream(): Promise<void> {
       logger.info(`Home Connect: event stream closed, reconnecting in ${retrySeconds}s`);
     } catch (err) {
       logger.error(err, `Home Connect: event stream failed, reconnecting in ${retrySeconds}s`);
+
+      await recordDisconnected().catch((recordErr) => logger.error(recordErr, 'Home Connect: failed to record appliances as disconnected'));
     }
 
     await sleep(retrySeconds * 1000);
@@ -223,7 +231,6 @@ async function monitorEventStream(): Promise<void> {
   }
 }
 
-monitorEventStream();
 
 ProviderDevice.registerProvider('homeconnect', {
   getCapabilityTypes(providerDevice) {
@@ -322,4 +329,4 @@ ProviderDevice.registerProvider('homeconnect', {
       await providerDevice.saveWithDevice(appliance.name);
     }
   }
-});
+}).then(monitorEventStream);
