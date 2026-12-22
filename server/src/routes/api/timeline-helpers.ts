@@ -185,7 +185,7 @@ export async function getDeviceTimelineEvents(device: Device, selector: TimeRang
 
     const events = await source.events;
 
-    return events.map((event) => ({ ...event, capability: source.capability, capabilityInstanceId: capability.id!, providerInstanceName: capability.providerInstanceName }));
+    return events.map((event) => ({ ...event, capability: source.capability, capabilityInstanceId: capability.id, providerInstanceName: capability.providerInstanceName }));
   }));
 
   return eventLists.flat().filter((event) => isWithinRange(event.timestamp, selector));

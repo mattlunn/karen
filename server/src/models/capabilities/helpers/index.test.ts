@@ -6,9 +6,9 @@ import type { BaseCapabilityInstance } from '../base';
 
 type MockCapability = ReturnType<typeof createMockCapability>;
 
-function createMockCapability(capabilityInstanceId: number | null = 1) {
+function createMockCapability(capabilityInstanceId = 1) {
   return {
-    providerDevice: { id: 1, provider: 'zwave', providerId: '12' },
+    providerDevice: { id: 1 },
     type: 'TEMPERATURE_SENSOR',
     providerInstanceId: null,
     id: capabilityInstanceId,
@@ -583,20 +583,6 @@ describe('capabilities', () => {
     await setBooleanProperty(mockCapability as unknown as BaseCapabilityInstance, 'pressed', true, true, new Date('2024-01-15T00:00:00Z'));
 
     expect(Event.create).toHaveBeenCalledWith(expect.objectContaining({ capabilityInstanceId: 5 }));
-  });
-
-  it('refuses a write to a capability instance with no row', async () => {
-    mockCapability = createMockCapability(null);
-
-    await expect(setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'temperature', 21, false, new Date('2024-01-15T00:00:00Z'))).rejects.toThrow('has no TEMPERATURE_SENSOR capability instance');
-    expect(Event.create).not.toHaveBeenCalled();
-  });
-
-  it('reads nothing for a capability instance with no row', async () => {
-    mockCapability = createMockCapability(null);
-
-    expect(await getNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'temperature')).toBe(0);
-    expect(Event.findOne).not.toHaveBeenCalled();
   });
 });
 

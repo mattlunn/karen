@@ -17,22 +17,10 @@ export type HistorySelector = TimeRangeSelector & {
 
 // Overlapping writes to one series each supersede the same latest event, orphaning all but one of the events they create.
 function serialiseSeriesWrite<T>(capability: BaseCapabilityInstance, propertyName: string, write: (capabilityInstanceId: number) => Promise<T>): Promise<T> {
-  const { providerDevice, type, providerInstanceId } = capability;
-
-  return enqueueWorkItem(async () => {
-    if (capability.id === null) {
-      throw new Error(`${providerDevice.provider} device ${providerDevice.providerId} has no ${type} capability instance ${providerInstanceId ?? '(singleton)'}`);
-    }
-
-    return write(capability.id);
-  }, `event-series ${providerDevice.id} ${type} ${providerInstanceId ?? ''} ${propertyName}`);
+  return enqueueWorkItem(() => write(capability.id), `event-series ${capability.id} ${propertyName}`);
 }
 
 async function getLatestEvent(capability: BaseCapabilityInstance, propertyName: string): Promise<Event | null> {
-  if (capability.id === null) {
-    return null;
-  }
-
   return Event.findOne({
     where: { capabilityInstanceId: capability.id, type: propertyName },
     order: [['start', 'DESC']]
@@ -262,10 +250,6 @@ async function getEventsInRange(capability: BaseCapabilityInstance, propertyName
     else if ('gte' in f) valueWhere = { value: { [Op.gte]: f.gte } };
     else if ('lt'  in f) valueWhere = { value: { [Op.lt]:  f.lt  } };
     else if ('lte' in f) valueWhere = { value: { [Op.lte]: f.lte } };
-  }
-
-  if (capability.id === null) {
-    return [];
   }
 
   return Event.findAll({

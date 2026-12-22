@@ -35,7 +35,7 @@ export default async function (req: Request, res: Response) {
 
     return {
       deviceId: device.id,
-      capabilityInstanceId: sensor.id!,
+      capabilityInstanceId: sensor.id,
       label: sensor.providerInstanceName ? `${device.name} · ${sensor.providerInstanceName}` : device.name,
       countByHour,
       lastMotion: lastMotionEvent?.start.toISOString() ?? null

@@ -458,7 +458,7 @@ export async function mapDeviceToResponse(device: Device): Promise<RestDeviceRes
 
     return data && {
       ...data,
-      capabilityInstanceId: capability.id!,
+      capabilityInstanceId: capability.id,
       providerDeviceId: capability.providerDevice.id,
       provider: capability.providerDevice.provider,
       providerInstanceName: capability.providerInstanceName

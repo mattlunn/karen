@@ -75,7 +75,11 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
   getCapabilityInstance<T extends CapabilityType>(type: T, providerInstanceId: string | null = null): CapabilityInstanceOfType<T> {
     const capabilityInstance = this.capabilityInstances?.find((instance) => instance.type === type && instance.providerInstanceId === providerInstanceId);
 
-    return createCapabilityInstance(type, this, providerInstanceId, capabilityInstance?.id ?? null);
+    if (capabilityInstance === undefined) {
+      throw new Error(`${this.provider} device ${this.providerId} has no ${type} capability instance ${providerInstanceId ?? '(singleton)'}`);
+    }
+
+    return createCapabilityInstance(type, this, providerInstanceId, capabilityInstance.id);
   }
 
   getDevice(): Promise<Device> {

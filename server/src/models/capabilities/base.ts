@@ -6,9 +6,9 @@ export abstract class BaseCapabilityInstance {
   abstract readonly type: CapabilityType;
   readonly providerDevice: ProviderDevice;
   readonly providerInstanceId: string | null;
-  readonly id: number | null;
+  readonly id: number;
 
-  constructor(providerDevice: ProviderDevice, providerInstanceId: string | null, id: number | null) {
+  constructor(providerDevice: ProviderDevice, providerInstanceId: string | null, id: number) {
     this.providerDevice = providerDevice;
     this.providerInstanceId = providerInstanceId;
     this.id = id;
