@@ -9,12 +9,8 @@ const RUN_THRESHOLD_WATTS = 7;
 const START_AFTER_MINUTES = 5;
 const END_AFTER_MINUTES = 10;
 
-const transitionTimer = durableTimer('shelly-appliance-run', async (providerDeviceId: string, { isRunning, since }: { isRunning: boolean; since: string }) => {
-  const providerDevice = await ProviderDevice.findByPk(providerDeviceId);
-
-  if (providerDevice === null) {
-    throw new Error(`Shelly device ${providerDeviceId} not found`);
-  }
+const transitionTimer = durableTimer('shelly-appliance-run', async (providerId: string, { isRunning, since }: { isRunning: boolean; since: string }) => {
+  const providerDevice = await ProviderDevice.findByProviderIdOrError('shelly', providerId);
 
   await providerDevice.getCapabilityInstance('APPLIANCE').setIsRunningState(isRunning, new Date(since), new Date());
 });
@@ -28,22 +24,22 @@ export function watchApplianceRuns(): void {
       return;
     }
 
-    const deviceId = String(providerDevice.id);
+    const { providerId } = providerDevice;
     const latestRun = await providerDevice.getCapabilityInstance('APPLIANCE').getIsRunningEvent();
     const isRunning = latestRun !== null && latestRun.end === null;
     const isAboveThreshold = event.value >= RUN_THRESHOLD_WATTS;
 
     if (isAboveThreshold === isRunning) {
-      transitionTimer.cancel(deviceId);
+      transitionTimer.cancel(providerId);
       return;
     }
 
-    if (transitionTimer.isPending(deviceId)) {
+    if (transitionTimer.isPending(providerId)) {
       return;
     }
 
     const delayMinutes = isAboveThreshold ? START_AFTER_MINUTES : END_AFTER_MINUTES;
 
-    transitionTimer.start(deviceId, dayjs.duration(delayMinutes, 'minute'), { isRunning: isAboveThreshold, since: event.start.toISOString() });
+    transitionTimer.start(providerId, dayjs.duration(delayMinutes, 'minute'), { isRunning: isAboveThreshold, since: event.start.toISOString() });
   }));
 }
