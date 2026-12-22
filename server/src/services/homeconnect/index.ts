@@ -150,7 +150,13 @@ const refreshAppliances = createBackgroundTransaction('homeconnect:refresh-appli
   for (const appliance of await client.getAppliances()) {
     const providerDevice = await ProviderDevice.findByProviderId('homeconnect', appliance.haId);
 
-    if (providerDevice === null || !appliance.connected) {
+    if (providerDevice === null) {
+      continue;
+    }
+
+    await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(appliance.connected);
+
+    if (!appliance.connected) {
       continue;
     }
 
@@ -163,13 +169,21 @@ const refreshAppliances = createBackgroundTransaction('homeconnect:refresh-appli
 });
 
 async function handleEventStreamMessage(message: EventStreamMessage): Promise<void> {
-  if (message.items.length === 0) {
+  const isConnectivityChange = message.type === 'CONNECTED' || message.type === 'DISCONNECTED';
+
+  if (!isConnectivityChange && message.items.length === 0) {
     return;
   }
 
   const providerDevice = await ProviderDevice.findByProviderId('homeconnect', message.haId);
 
   if (providerDevice === null) {
+    return;
+  }
+
+  if (isConnectivityChange) {
+    await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(message.type === 'CONNECTED');
+
     return;
   }
 
@@ -215,9 +229,9 @@ ProviderDevice.registerProvider('homeconnect', {
   getCapabilityTypes(providerDevice) {
     switch (providerDevice.model) {
       case 'Dishwasher':
-        return ['DISHWASHER'];
+        return ['DISHWASHER', 'CONNECTIVITY'];
       case 'Oven':
-        return ['OVEN'];
+        return ['OVEN', 'CONNECTIVITY'];
       default:
         return [];
     }
