@@ -73,13 +73,13 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
   }
 
   getCapabilityInstance<T extends CapabilityType>(type: T, providerInstanceId: string | null = null): CapabilityInstanceOfType<T> {
-    const record = this.capabilityInstances?.find((instance) => instance.type === type && instance.providerInstanceId === providerInstanceId) ?? null;
+    const capabilityInstance = this.capabilityInstances?.find((instance) => instance.type === type && instance.providerInstanceId === providerInstanceId);
 
-    return createCapabilityInstance(type, this, providerInstanceId, record);
+    return createCapabilityInstance(type, this, providerInstanceId, capabilityInstance?.id ?? null);
   }
 
-  findCapabilityInstanceRecord(type: CapabilityType, providerInstanceId: string | null): Promise<CapabilityInstance | null> {
-    return CapabilityInstance.findOne({ where: { providerDeviceId: this.id, type, providerInstanceId } });
+  async findCapabilityInstanceId(type: CapabilityType, providerInstanceId: string | null): Promise<number | null> {
+    return (await CapabilityInstance.findOne({ where: { providerDeviceId: this.id, type, providerInstanceId } }))?.id ?? null;
   }
 
   getDevice(): Promise<Device> {
@@ -100,18 +100,18 @@ export class ProviderDevice extends Model<InferAttributes<ProviderDevice>, Infer
     const declared = this.getCapabilityTypes().flatMap((type) => this.getProviderInstances(type).map(({ providerInstanceId }) => ({ type, providerInstanceId })));
 
     for (const { type, providerInstanceId } of declared) {
-      const [record, created] = await CapabilityInstance.findOrCreate({ where: { providerDeviceId: this.id, type, providerInstanceId }, paranoid: false });
+      const [capabilityInstance, created] = await CapabilityInstance.findOrCreate({ where: { providerDeviceId: this.id, type, providerInstanceId }, paranoid: false });
 
-      if (!created && record.deletedAt !== null) {
-        await record.restore();
+      if (!created && capabilityInstance.deletedAt !== null) {
+        await capabilityInstance.restore();
       }
     }
 
-    const records = await CapabilityInstance.findAll({ where: { providerDeviceId: this.id } });
+    const capabilityInstances = await CapabilityInstance.findAll({ where: { providerDeviceId: this.id } });
 
-    for (const record of records) {
-      if (!declared.some(({ type, providerInstanceId }) => type === record.type && providerInstanceId === record.providerInstanceId)) {
-        await record.destroy();
+    for (const capabilityInstance of capabilityInstances) {
+      if (!declared.some(({ type, providerInstanceId }) => type === capabilityInstance.type && providerInstanceId === capabilityInstance.providerInstanceId)) {
+        await capabilityInstance.destroy();
       }
     }
   }

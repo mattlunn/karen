@@ -1,5 +1,4 @@
 import type { CapabilityType } from './capabilities.gen';
-import type { CapabilityInstance } from '../capability-instance';
 import type { ProviderDevice, ProviderHandler } from '../provider-device';
 import type { Device } from '../device';
 
@@ -7,17 +6,17 @@ export abstract class BaseCapabilityInstance {
   abstract readonly type: CapabilityType;
   readonly providerInstanceId: string | null;
   readonly #providerDevice: ProviderDevice | null;
-  #record: CapabilityInstance | null;
+  #id: number | null;
 
   // A null providerDevice stands in for a capability the device doesn't have: reads return defaults, and anything else throws.
-  constructor(providerDevice: ProviderDevice | null, providerInstanceId: string | null = null, record: CapabilityInstance | null = null) {
+  constructor(providerDevice: ProviderDevice | null, providerInstanceId: string | null = null, id: number | null = null) {
     this.#providerDevice = providerDevice;
     this.providerInstanceId = providerInstanceId;
-    this.#record = record;
+    this.#id = id;
   }
 
   get id(): number | null {
-    return this.#record?.id ?? null;
+    return this.#id;
   }
 
   get providerDevice(): ProviderDevice {
@@ -36,25 +35,25 @@ export abstract class BaseCapabilityInstance {
     return this.providerDevice.getProvider();
   }
 
-  async getRecord(): Promise<CapabilityInstance | null> {
-    if (this.#record === null && this.#providerDevice !== null) {
-      this.#record = await this.#providerDevice.findCapabilityInstanceRecord(this.type, this.providerInstanceId);
+  async findId(): Promise<number | null> {
+    if (this.#id === null && this.#providerDevice !== null) {
+      this.#id = await this.#providerDevice.findCapabilityInstanceId(this.type, this.providerInstanceId);
     }
 
-    return this.#record;
+    return this.#id;
   }
 
   getDevice(): Promise<Device> {
     return this.providerDevice.getDevice();
   }
 
-  async getRecordOrError(): Promise<CapabilityInstance> {
-    const record = await this.getRecord();
+  async findIdOrError(): Promise<number> {
+    const id = await this.findId();
 
-    if (record === null) {
+    if (id === null) {
       throw new Error(`${this.providerDevice.provider} device ${this.providerDevice.providerId} has no ${this.type} capability instance ${this.providerInstanceId ?? '(singleton)'}`);
     }
 
-    return record;
+    return id;
   }
 }

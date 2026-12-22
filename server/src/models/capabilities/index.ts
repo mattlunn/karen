@@ -1,5 +1,4 @@
 import type { ProviderDevice } from '../provider-device';
-import type { CapabilityInstance } from '../capability-instance';
 import { ProviderThermostatCapabilityBase, ProviderElectricVehicleCapabilityBase, ProviderTelevisionCapabilityBase, ProviderMediaPlayerCapabilityBase, ProviderHeatPumpCapabilityBase, ProviderMotionSensorSensitivityCapabilityBase } from './capabilities.gen';
 import { PriceSlot } from '../../helpers/prices';
 import type { DHWBoostMinutes } from '../../api/types';
@@ -90,8 +89,8 @@ export type CapabilityInstanceOfType<T extends CapabilityType> = InstanceType<(t
 
 export type AnyCapabilityInstance = CapabilityInstanceOfType<CapabilityType>;
 
-export function createCapabilityInstance<T extends CapabilityType>(type: T, providerDevice: ProviderDevice | null, providerInstanceId: string | null, record: CapabilityInstance | null): CapabilityInstanceOfType<T> {
-  return new capabilityInstanceClasses[type](providerDevice, providerInstanceId, record) as CapabilityInstanceOfType<T>;
+export function createCapabilityInstance<T extends CapabilityType>(type: T, providerDevice: ProviderDevice | null, providerInstanceId: string | null, id: number | null): CapabilityInstanceOfType<T> {
+  return new capabilityInstanceClasses[type](providerDevice, providerInstanceId, id) as CapabilityInstanceOfType<T>;
 }
 
 export type DHWTargetReason = 'STANDARD' | 'PLUNGE' | 'LEGIONELLA';

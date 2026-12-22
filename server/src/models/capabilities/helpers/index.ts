@@ -19,18 +19,18 @@ export type HistorySelector = TimeRangeSelector & {
 function serialiseSeriesWrite<T>(capability: BaseCapabilityInstance, propertyName: string, write: (capabilityInstanceId: number) => Promise<T>): Promise<T> {
   const { providerDevice, type, providerInstanceId } = capability;
 
-  return enqueueWorkItem(async () => write((await capability.getRecordOrError()).id), `event-series ${providerDevice.id} ${type} ${providerInstanceId ?? ''} ${propertyName}`);
+  return enqueueWorkItem(async () => write(await capability.findIdOrError()), `event-series ${providerDevice.id} ${type} ${providerInstanceId ?? ''} ${propertyName}`);
 }
 
 async function getLatestEvent(capability: BaseCapabilityInstance, propertyName: string): Promise<Event | null> {
-  const record = await capability.getRecord();
+  const capabilityInstanceId = await capability.findId();
 
-  if (record === null) {
+  if (capabilityInstanceId === null) {
     return null;
   }
 
   return Event.findOne({
-    where: { capabilityInstanceId: record.id, type: propertyName },
+    where: { capabilityInstanceId, type: propertyName },
     order: [['start', 'DESC']]
   });
 }
@@ -260,15 +260,15 @@ async function getEventsInRange(capability: BaseCapabilityInstance, propertyName
     else if ('lte' in f) valueWhere = { value: { [Op.lte]: f.lte } };
   }
 
-  const record = await capability.getRecord();
+  const capabilityInstanceId = await capability.findId();
 
-  if (record === null) {
+  if (capabilityInstanceId === null) {
     return [];
   }
 
   return Event.findAll({
     where: {
-      capabilityInstanceId: record.id,
+      capabilityInstanceId,
       type: propertyName,
       ...valueWhere,
       [Op.or]: [

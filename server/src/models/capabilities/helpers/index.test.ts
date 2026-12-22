@@ -6,15 +6,13 @@ import type { BaseCapabilityInstance } from '../base';
 
 type MockCapability = ReturnType<typeof createMockCapability>;
 
-function createMockCapability(recordId = 1) {
-  const record = { id: recordId };
-
+function createMockCapability(capabilityInstanceId = 1) {
   return {
     providerDevice: { id: 1 },
     type: 'TEMPERATURE_SENSOR',
     providerInstanceId: null,
-    getRecord: jest.fn().mockResolvedValue(record),
-    getRecordOrError: jest.fn().mockResolvedValue(record),
+    findId: jest.fn().mockResolvedValue(capabilityInstanceId),
+    findIdOrError: jest.fn().mockResolvedValue(capabilityInstanceId),
   };
 }
 
@@ -588,14 +586,14 @@ describe('capabilities', () => {
     expect(Event.create).toHaveBeenCalledWith(expect.objectContaining({ capabilityInstanceId: 5 }));
   });
 
-  it('creates the capability on its first write', async () => {
+  it('looks up the capability instance on write', async () => {
     await setNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'temperature', 21, false, new Date('2024-01-15T00:00:00Z'));
 
-    expect(mockCapability.getRecordOrError).toHaveBeenCalled();
+    expect(mockCapability.findIdOrError).toHaveBeenCalled();
   });
 
   it('reads nothing for a capability that has never been written', async () => {
-    mockCapability.getRecord.mockResolvedValue(null);
+    mockCapability.findId.mockResolvedValue(null);
 
     expect(await getNumericProperty(mockCapability as unknown as BaseCapabilityInstance, 'temperature')).toBe(0);
     expect(Event.findOne).not.toHaveBeenCalled();

@@ -22,10 +22,10 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
   getCapabilityInstances<T extends CapabilityType>(type: T): CapabilityInstanceOfType<T>[];
   getCapabilityInstances(type?: CapabilityType): AnyCapabilityInstance[] {
     return this.getProviderDevices()
-      .flatMap((providerDevice) => providerDevice.capabilityInstances!.map((record) => ({ providerDevice, record })))
-      .filter(({ record }) => type === undefined || record.type === type)
-      .sort((a, b) => a.record.id - b.record.id)
-      .map(({ providerDevice, record }) => createCapabilityInstance(record.type, providerDevice, record.providerInstanceId, record));
+      .flatMap((providerDevice) => providerDevice.capabilityInstances!.map((capabilityInstance) => ({ providerDevice, capabilityInstance })))
+      .filter(({ capabilityInstance }) => type === undefined || capabilityInstance.type === type)
+      .sort((a, b) => a.capabilityInstance.id - b.capabilityInstance.id)
+      .map(({ providerDevice, capabilityInstance: { type, providerInstanceId, id } }) => createCapabilityInstance(type, providerDevice, providerInstanceId, id));
   }
 
   getProviderDevices(): ProviderDevice[] {
