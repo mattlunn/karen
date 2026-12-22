@@ -150,7 +150,13 @@ const refreshAppliances = createBackgroundTransaction('homeconnect:refresh-appli
   for (const appliance of await client.getAppliances()) {
     const providerDevice = await ProviderDevice.findByProviderId('homeconnect', appliance.haId);
 
-    if (providerDevice === null || !appliance.connected) {
+    if (providerDevice === null) {
+      continue;
+    }
+
+    await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(appliance.connected);
+
+    if (!appliance.connected) {
       continue;
     }
 
@@ -163,7 +169,9 @@ const refreshAppliances = createBackgroundTransaction('homeconnect:refresh-appli
 });
 
 async function handleEventStreamMessage(message: EventStreamMessage): Promise<void> {
-  if (message.items.length === 0) {
+  const isConnectivityChange = message.type === 'CONNECTED' || message.type === 'DISCONNECTED';
+
+  if (!isConnectivityChange && message.items.length === 0) {
     return;
   }
 
@@ -173,9 +181,21 @@ async function handleEventStreamMessage(message: EventStreamMessage): Promise<vo
     return;
   }
 
+  if (isConnectivityChange) {
+    await providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(message.type === 'CONNECTED');
+
+    return;
+  }
+
   for (const event of message.items) {
     await applyEvent(providerDevice, event);
   }
+}
+
+async function recordDisconnected(): Promise<void> {
+  const providerDevices = await ProviderDevice.findByProvider('homeconnect');
+
+  await Promise.all(providerDevices.map((providerDevice) => providerDevice.getCapabilityInstance('CONNECTIVITY').setIsConnectedState(false)));
 }
 
 async function monitorEventStream(): Promise<void> {
@@ -201,6 +221,8 @@ async function monitorEventStream(): Promise<void> {
       logger.info(`Home Connect: event stream closed, reconnecting in ${retrySeconds}s`);
     } catch (err) {
       logger.error(err, `Home Connect: event stream failed, reconnecting in ${retrySeconds}s`);
+
+      await recordDisconnected().catch((recordErr) => logger.error(recordErr, 'Home Connect: failed to record appliances as disconnected'));
     }
 
     await sleep(retrySeconds * 1000);
@@ -209,15 +231,14 @@ async function monitorEventStream(): Promise<void> {
   }
 }
 
-monitorEventStream();
 
 ProviderDevice.registerProvider('homeconnect', {
   getCapabilityTypes(providerDevice) {
     switch (providerDevice.model) {
       case 'Dishwasher':
-        return ['DISHWASHER'];
+        return ['DISHWASHER', 'CONNECTIVITY'];
       case 'Oven':
-        return ['OVEN'];
+        return ['OVEN', 'CONNECTIVITY'];
       default:
         return [];
     }
@@ -308,4 +329,4 @@ ProviderDevice.registerProvider('homeconnect', {
       await providerDevice.saveWithDevice(appliance.name);
     }
   }
-});
+}).then(monitorEventStream);
