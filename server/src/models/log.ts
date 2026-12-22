@@ -63,7 +63,7 @@ export class Log extends Model<InferAttributes<Log>, InferCreationAttributes<Log
         }
       },
       include: [
-        { model: Device, where: { id: device.id }, attributes: [] },
+        { model: Device.unscoped(), where: { id: device.id }, attributes: [] },
         { model: User, attributes: ['handle'] }
       ],
       order: [['createdAt', 'ASC']]
