@@ -31,7 +31,7 @@ async function turnOffIfOn(device: Device, type: 'LIGHT' | 'SWITCH'): Promise<vo
 }
 
 export default function ({ lightName, buttonName, switchNames, speakerName, start, end }: z.infer<typeof parameters>) {
-  let firstPress: { at: Date; wasLightOn: Promise<boolean> } | null = null;
+  let firstPress: { at: Date; wasLightOn: boolean } | null = null;
 
   async function sayGoodNight() {
     const [lights, switches, speaker] = await Promise.all([
@@ -79,16 +79,15 @@ export default function ({ lightName, buttonName, switchNames, speakerName, star
       const previousPress = firstPress;
 
       if (previousPress === null || dayjs(event.start).diff(previousPress.at) > DOUBLE_PRESS_MS) {
-        const wasLightOn = Device.findByNameOrError(lightName).then((light) => light.getCapabilityInstance('LIGHT').getIsOn());
+        const light = await Device.findByNameOrError(lightName);
 
-        firstPress = { at: event.start, wasLightOn };
-        await wasLightOn;
+        firstPress = { at: event.start, wasLightOn: await light.getCapabilityInstance('LIGHT').getIsOn() };
         return;
       }
 
       firstPress = null;
 
-      if (await previousPress.wasLightOn && isWithinTime(start, end, event.start)) {
+      if (previousPress.wasLightOn && isWithinTime(start, end, event.start)) {
         await sleep(DIMMER_SETTLE_MS);
         await sayGoodNight();
       }
