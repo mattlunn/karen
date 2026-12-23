@@ -65,6 +65,7 @@ Device.hasMany(ProviderDevice, { as: 'providerDevices', foreignKey: 'deviceId' }
 CapabilityInstance.hasMany(Event, { foreignKey: 'capabilityInstanceId' });
 Event.belongsTo(CapabilityInstance, { foreignKey: 'capabilityInstanceId' });
 Room.hasMany(Device);
+Device.belongsTo(Room, { as: 'room', foreignKey: 'roomId' });
 AlarmActivation.belongsTo(Arming);
 Arming.hasMany(AlarmActivation, {
   as: 'AlarmActivations'
@@ -77,9 +78,9 @@ Log.belongsTo(User);
 Log.belongsToMany(Device, { through: 'log_devices', foreignKey: 'logId', otherKey: 'deviceId', timestamps: false });
 Device.belongsToMany(Log, { through: 'log_devices', foreignKey: 'deviceId', otherKey: 'logId', timestamps: false });
 
-// Every Device query loads its provider devices and their capability instances, so the capability instance accessors can be synchronous.
+// Every Device query loads its room, provider devices and their capability instances, so their accessors can be synchronous.
 Device.addScope('defaultScope', {
-  include: [{
+  include: [{ model: Room, as: 'room' }, {
     model: ProviderDevice,
     as: 'providerDevices',
     include: [{ model: CapabilityInstance, as: 'capabilityInstances' }]

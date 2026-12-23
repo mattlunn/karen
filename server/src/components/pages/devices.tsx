@@ -42,6 +42,7 @@ function DevicesTable({ devices }: { devices: RestDeviceResponse[] }) {
         <Table.Tr>
           <Table.Th w={1}></Table.Th>
           <Table.Th>Name</Table.Th>
+          <Table.Th>Room</Table.Th>
           <Table.Th>Hardware</Table.Th>
           <Table.Th>Last Seen</Table.Th>
           <Table.Th></Table.Th>
@@ -60,6 +61,7 @@ function DevicesTable({ devices }: { devices: RestDeviceResponse[] }) {
                 {device.name}
               </Anchor>
             </Table.Td>
+            <Table.Td>{device.room?.name ?? '-'}</Table.Td>
             <Table.Td><Lines lines={device.providerDevices.map(describeHardware)} /></Table.Td>
             <Table.Td>{formatLastSeen(device.lastSeen)}</Table.Td>
             <Table.Td><IssuesIndicator device={device} /></Table.Td>

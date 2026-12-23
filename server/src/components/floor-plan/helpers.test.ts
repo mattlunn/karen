@@ -9,7 +9,7 @@ function light(id: number, isOn: boolean, brightness: number | null, icon: Devic
   return {
     id,
     name: `Light ${id}`,
-    roomId,
+    room: { id: roomId, name: `Room ${roomId}` },
     icon,
     lastSeen: '',
     providerDevices: [],

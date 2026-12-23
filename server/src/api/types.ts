@@ -386,10 +386,15 @@ export interface ProviderDeviceApiResponse {
   model: string;
 }
 
+export interface RoomApiResponse {
+  id: number;
+  name: string;
+}
+
 export interface RestDeviceResponse {
   id: number;
   name: string;
-  roomId: number | null;
+  room: RoomApiResponse | null;
   icon: DeviceIcon | null;
   lastSeen: string;
   providerDevices: ProviderDeviceApiResponse[];

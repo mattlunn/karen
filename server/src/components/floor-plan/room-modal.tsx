@@ -19,7 +19,7 @@ function summarise(device: RestDeviceResponse) {
   const configs = device.capabilityInstances.map((capability) => getCapabilityConfig(capability.type));
 
   return {
-    group: GROUP_ORDER.find((group) => configs.some((config) => config.group === group)) ?? 'Other',
+    group: configs.filter((config) => config.group).sort((a, b) => a.priority - b.priority)[0]?.group ?? 'Other',
     metrics,
     control,
     hasProblem: metrics.some((metric) => metric.isIssue),
@@ -33,7 +33,7 @@ interface RoomModalProps {
 }
 
 export default function RoomModal({ room, devices, onClose }: RoomModalProps) {
-  const roomDevices = devices.filter((device) => room && device.roomId === room.roomId).map((device) => ({ device, ...summarise(device) }));
+  const roomDevices = devices.filter((device) => room && device.room?.id === room.roomId).map((device) => ({ device, ...summarise(device) }));
 
   return (
     <Modal
