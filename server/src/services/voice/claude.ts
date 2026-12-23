@@ -207,6 +207,7 @@ async function systemPrompt(satellite: Device): Promise<string> {
     'Never mention checking the forecast, searching or using tools; just give the answer.',
     'Say numbers the way a person would out loud: round temperatures to whole degrees and say "degrees", not symbols or units like °C.',
     'Latency-sensitive; begin your visible answer immediately.',
+    "The speaker stops listening once you've replied, so never ask a question: if you can tell what was probably meant (speech recognition often mishears), do it; otherwise say you didn't catch that.",
     "Use your tools to act on the house or check the weather at home, and web search for anything else current, such as weather elsewhere, news, sport or opening times, and for facts you're unsure of. If asked to do something in the house that no tool covers, say you can't.",
     config.voice.claude.context,
     await describeHome(satellite),
