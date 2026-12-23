@@ -1,20 +1,19 @@
 import { z } from 'zod';
+import dayjs from '../dayjs';
 import bus, { LAST_USER_LEAVES } from '../bus';
 import { Device, Log, Stay } from '../models';
 import { createBackgroundTransaction } from '../helpers/newrelic';
 import scheduleDaily from '../helpers/schedule-daily';
-import logger from '../logger';
 import { timeString } from './schema';
 
 export const parameters = z.object({
   blanketName: z.string(),
-  heatPumpName: z.string(),
   onTime: timeString,
   latestOffTime: timeString,
-  maxOutsideTemperature: z.number()
+  months: z.array(z.number().int().min(1).max(12))
 });
 
-export default function ({ blanketName, heatPumpName, onTime, latestOffTime, maxOutsideTemperature }: z.infer<typeof parameters>) {
+export default function ({ blanketName, onTime, latestOffTime, months }: z.infer<typeof parameters>) {
   async function turnOffBlanket(reason: string) {
     const blanket = await Device.findByNameOrError(blanketName);
 
@@ -32,19 +31,11 @@ export default function ({ blanketName, heatPumpName, onTime, latestOffTime, max
   }
 
   scheduleDaily(createBackgroundTransaction('automations:electric-blanket:turn-on', async () => {
+    if (!months.includes(dayjs().month() + 1)) {
+      return;
+    }
+
     if (!await Stay.checkIfSomeoneHomeAt(new Date())) {
-      return;
-    }
-
-    const heatPump = await Device.findByNameOrError(heatPumpName);
-    const outsideTemperature = await heatPump.getCapabilityInstance('HEAT_PUMP').getOutsideTemperatureEvent();
-
-    if (outsideTemperature === null) {
-      logger.warn(`Electric Blanket Automation: ${heatPump.name} has no outside temperature, so not turning on`);
-      return;
-    }
-
-    if (outsideTemperature.value >= maxOutsideTemperature) {
       return;
     }
 
@@ -55,7 +46,7 @@ export default function ({ blanketName, heatPumpName, onTime, latestOffTime, max
     await Log.notify({
       severity: 'info',
       devices: [blanket],
-      message: `Turning on ${blanket.name}, as it is ${outsideTemperature.value}°C outside`
+      message: `Turning on ${blanket.name}, as it is ${onTime}`
     });
   }), onTime);
 
