@@ -1,7 +1,7 @@
 import dayjs, { Dayjs } from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log, Room, Stay } from '../../models';
-import type { CapabilityType, ElectricVehicleInstance, MediaType, PlaybackAction } from '../../models/capabilities';
+import type { CapabilityType, ElectricVehicleInstance, MediaType, PlaybackAction, TelevisionInstance } from '../../models/capabilities';
 import { formatDuration, normalise } from './intents';
 import { cancelTimers, runningTimers, startTimer } from './timers';
 
@@ -10,6 +10,8 @@ export interface FoundDevices {
   targets: string[];
   missing: string[];
 }
+
+const TV_WORDS = /^(?:tv|telly|television)$/;
 
 export async function findDevices(satellite: Device, capability: CapabilityType, targets: string[]): Promise<FoundDevices> {
   const [devices, rooms] = await Promise.all([Device.findByCapabilityType(capability), Room.findAll()]);
@@ -22,7 +24,9 @@ export async function findDevices(satellite: Device, capability: CapabilityType,
 
   for (const target of targets) {
     const room = rooms.find((candidate) => normalise(candidate.name) === normalise(target));
-    const matches = devices.filter((device) => normalise(device.name) === normalise(target) || (room !== undefined && device.roomId === room.id));
+    const matches = devices.filter((device) => normalise(device.name) === normalise(target)
+      || (room !== undefined && device.roomId === room.id)
+      || (TV_WORDS.test(normalise(target)) && device.hasCapabilityType('TELEVISION')));
 
     if (matches.length === 0) {
       missing.push(target);
@@ -64,9 +68,81 @@ export async function setBrightness(lights: FoundDevices, brightness: number, re
 }
 
 export async function setSwitches(switches: FoundDevices, isOn: boolean): Promise<string> {
-  await Promise.all(switches.devices.map((device) => device.getCapabilityInstance('SWITCH').setIsOn(isOn)));
+  const results = await Promise.allSettled(switches.devices.map((device) => device.getCapabilityInstance('SWITCH').setIsOn(isOn)));
+  const unreachable: string[] = [];
+
+  results.forEach((result, i) => {
+    if (result.status === 'rejected') {
+      logger.error(result.reason);
+      unreachable.push(switches.devices[i].name);
+    }
+  });
+
+  if (unreachable.length > 0) {
+    return `I couldn't reach the ${unreachable.join(' or the ')}.`;
+  }
 
   return confirm(switches, 'switches');
+}
+
+async function withSwitchedOnTv(tvs: FoundDevices, change: (tv: TelevisionInstance) => Promise<void>): Promise<string> {
+  const [tv] = tvs.devices;
+
+  if (tv === undefined) {
+    return confirm(tvs, 'TVs');
+  }
+
+  if (!await tv.getCapabilityInstance('SWITCH').getIsOn()) {
+    return "The TV's off.";
+  }
+
+  try {
+    await change(tv.getCapabilityInstance('TELEVISION'));
+  } catch (error) {
+    logger.error(error);
+
+    return "I couldn't reach the TV.";
+  }
+
+  return 'OK.';
+}
+
+export function setTelevisionVolume(tvs: FoundDevices, volume: number, relative: boolean): Promise<string> {
+  return withSwitchedOnTv(tvs, async (tv) => {
+    const level = relative ? await tv.getVolume() + volume : volume;
+
+    await tv.setVolume(Math.max(0, Math.min(100, Math.round(level))));
+  });
+}
+
+export function setTelevisionMuted(tvs: FoundDevices, isMuted: boolean): Promise<string> {
+  return withSwitchedOnTv(tvs, (tv) => tv.setIsMuted(isMuted));
+}
+
+export async function setTelevisionSource(satellite: Device, tvs: FoundDevices, source: string): Promise<string> {
+  const [tv] = tvs.devices;
+
+  if (tv === undefined) {
+    return confirm(tvs, 'TVs');
+  }
+
+  const capability = tv.getCapabilityInstance('TELEVISION');
+  const match = capability.getAvailableSources().find(({ label }) => normalise(label) === normalise(source));
+
+  if (match === undefined) {
+    return `I don't know a channel called ${source}.`;
+  }
+
+  // Not awaited: waking the TV and waiting for it to take key presses runs past the proxy's wait for a reply.
+  capability.setCurrentSource(match.label)
+    .catch((error) => {
+      logger.error(error);
+
+      return satellite.getCapabilityInstance('SPEAKER').emitSound([{ text: `Sorry, I couldn't put ${match.label} on.` }]);
+    })
+    .catch((error) => logger.error(error));
+
+  return match.kind === 'guide' ? 'Opening the TV guide.' : `Putting ${match.label} on.`;
 }
 
 export async function describeTemperature(sensors: FoundDevices): Promise<string> {
@@ -290,9 +366,10 @@ export async function setMusicVolume(satellite: Device, volume: number, relative
 }
 
 export async function describeHome(satellite: Device): Promise<string> {
-  const [lights, switches, ovens, thermostats, sensors, mediaPlayers, rooms] = await Promise.all([
+  const [lights, switches, televisions, ovens, thermostats, sensors, mediaPlayers, rooms] = await Promise.all([
     Device.findByCapabilityType('LIGHT'),
     Device.findByCapabilityType('SWITCH'),
+    Device.findByCapabilityType('TELEVISION'),
     Device.findByCapabilityType('OVEN'),
     Device.findByCapabilityType('THERMOSTAT'),
     Device.findByCapabilityType('TEMPERATURE_SENSOR'),
@@ -310,6 +387,7 @@ export async function describeHome(satellite: Device): Promise<string> {
     `Rooms: ${rooms.map((room) => room.name).join(', ')}.`,
     `Lights: ${withRooms(lights)}.`,
     `Switches: ${withRooms(switches)}.`,
+    ...televisions.map((tv) => `TV: ${withRooms([tv])}, with channels ${tv.getCapabilityInstance('TELEVISION').getAvailableSources().map(({ label }) => label).join(', ')}.`),
     `Ovens: ${withRooms(ovens)}.`,
     `Rooms with heating controls: ${roomsOf(thermostats)}.`,
     `Rooms with temperature sensors: ${roomsOf(sensors)}.`,

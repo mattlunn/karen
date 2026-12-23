@@ -4,7 +4,7 @@ import config from '../../config';
 import dayjs from '../../dayjs';
 import type { Device } from '../../models';
 import {
-  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperature, describeTimers, findDevices, goingOut, playMusic, preheatOven, setBrightness, setHeating, setLights, setMusicVolume, setSwitches, setTimer,
+  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperature, describeTimers, findDevices, goingOut, playMusic, preheatOven, setBrightness, setHeating, setLights, setMusicVolume, setSwitches, setTelevisionMuted, setTelevisionSource, setTelevisionVolume, setTimer,
 } from './actions';
 import { fetchForecast } from './weather';
 
@@ -53,6 +53,34 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
       on: z.boolean(),
     }),
     run: async (satellite, { targets, on }) => setSwitches(await findDevices(satellite, 'SWITCH', targets), on),
+  }),
+  set_tv_channel: houseTool({
+    description: 'Put a channel, or the TV guide, on a TV, turning it on if needed.',
+    resultIsSpokenReply: true,
+    input: z.object({
+      tv: z.string().describe('A TV name, exactly as listed.'),
+      channel: z.string().describe("One of the TV's channels, exactly as listed, e.g. \"BBC ONE\" for \"BBC 1\"."),
+    }),
+    run: async (satellite, { tv, channel }) => setTelevisionSource(satellite, await findDevices(satellite, 'TELEVISION', [tv]), channel),
+  }),
+  set_tv_volume: houseTool({
+    description: "Set a TV's volume, from 0 to 100.",
+    resultIsSpokenReply: true,
+    input: z.object({
+      tv: z.string().describe('A TV name, exactly as listed.'),
+      volume: z.number().describe('A level, or with relative, the change, e.g. -3 for a bit quieter.'),
+      relative: z.boolean(),
+    }),
+    run: async (satellite, { tv, volume, relative }) => setTelevisionVolume(await findDevices(satellite, 'TELEVISION', [tv]), volume, relative),
+  }),
+  mute_tv: houseTool({
+    description: 'Mute or unmute a TV.',
+    resultIsSpokenReply: true,
+    input: z.object({
+      tv: z.string().describe('A TV name, exactly as listed.'),
+      muted: z.boolean(),
+    }),
+    run: async (satellite, { tv, muted }) => setTelevisionMuted(await findDevices(satellite, 'TELEVISION', [tv]), muted),
   }),
   preheat_oven: houseTool({
     description: 'Preheat an oven.',
