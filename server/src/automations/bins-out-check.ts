@@ -46,12 +46,10 @@ export default function ({ cameraName, crop, question, checkTimes }: z.infer<typ
     const names = `${joinWithAnd(bins.map((bin) => bin.name))} bin${pluralise(bins)}`;
     const verb = bins.length === 1 ? 'is' : 'are';
     let message = `🗑️ Couldn't check whether the ${names} ${verb} out - collection tomorrow`;
-    let image: Buffer | undefined;
 
     try {
       const camera = await Device.findByNameOrError(cameraName);
-
-      image = await cropImage(await camera.getCapabilityInstance('CAMERA').getSnapshot(), crop);
+      const image = await cropImage(await camera.getCapabilityInstance('CAMERA').getSnapshot(), crop);
 
       if (await askYesOrNo(image, question)) {
         lastCollectionSeenOut = collection;
@@ -64,7 +62,7 @@ export default function ({ cameraName, crop, question, checkTimes }: z.infer<typ
       logger.error(e, 'Failed to check whether the bins are out');
     }
 
-    await Log.notify({ severity: 'notice', audience: 'all', devices: bins, message, image });
+    await Log.notify({ severity: 'notice', audience: 'all', devices: bins, message });
   });
 
   for (const time of checkTimes) {

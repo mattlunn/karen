@@ -52,15 +52,14 @@ describe('bins-out-check', () => {
     jest.useRealTimers();
   });
 
-  it('reminds with the cropped photo when the bins are not out', async () => {
+  it('reminds when the bins are not out', async () => {
     mockAskYesOrNo.mockResolvedValue(false);
     await mockScheduled['18:00']();
 
     expect(mockAskYesOrNo).toHaveBeenCalledWith(Buffer.from('cropped'), 'Is there a bin?');
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
       devices: mockBins.slice(0, 2),
-      message: "🗑️ The Red and Purple bins aren't out yet - collection tomorrow",
-      image: Buffer.from('cropped')
+      message: "🗑️ The Red and Purple bins aren't out yet - collection tomorrow"
     }));
   });
 
@@ -89,23 +88,21 @@ describe('bins-out-check', () => {
     expect(mockNotify).not.toHaveBeenCalled();
   });
 
-  it('reminds without a photo when the camera is unavailable', async () => {
+  it('says it could not check when the camera is unavailable', async () => {
     mockGetSnapshot.mockRejectedValue(new Error('offline'));
     await mockScheduled['18:00']();
 
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
-      message: "🗑️ Couldn't check whether the Red and Purple bins are out - collection tomorrow",
-      image: undefined
+      message: "🗑️ Couldn't check whether the Red and Purple bins are out - collection tomorrow"
     }));
   });
 
-  it('reminds with the photo when the question goes unanswered', async () => {
+  it('says it could not check when the question goes unanswered', async () => {
     mockAskYesOrNo.mockRejectedValue(new Error('overloaded'));
     await mockScheduled['18:00']();
 
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
-      message: "🗑️ Couldn't check whether the Red and Purple bins are out - collection tomorrow",
-      image: Buffer.from('cropped')
+      message: "🗑️ Couldn't check whether the Red and Purple bins are out - collection tomorrow"
     }));
   });
 
