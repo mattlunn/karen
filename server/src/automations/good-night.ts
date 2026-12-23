@@ -48,7 +48,7 @@ export default function ({ lightName, buttonName, switchNames, speakerName }: z.
       speaker.getCapabilityInstance('SPEAKER').emitSound([{ sound: 'good-night' }]).catch((e) => logger.error(e, "Good night couldn't play its sound"))
     ]);
 
-    // Some integrations accept a command for a device they can't reach, so only its reported state shows that it worked.
+    // Success just means the request to turn off was accepted, not that it actually worked.
     await sleep(CHECK_AFTER_MS);
 
     const stillOn = (await whichAreOn(turnedOff)).map(({ device }) => device);
