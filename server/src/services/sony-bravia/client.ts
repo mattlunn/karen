@@ -161,10 +161,10 @@ export default class BraviaClient {
     await this.#callVoid('/sony/audio', 'setAudioMute', [{ status: mute }]);
   }
 
-  // The guide opens with the current channel in its second row; typing a number moves it to that channel instead.
-  async showTvGuide(selectedChannel: number): Promise<void> {
+  // The guide opens with the current channel in its second row. Selecting 102 puts the first channel, 101, in the top row.
+  async showTvGuide(): Promise<void> {
     await this.#sendIrcc('GGuide');
-    await this.#typeNumber(selectedChannel);
+    await this.#typeNumber(102);
   }
 
   async #sendIrcc(name: keyof typeof IRCC_CODES): Promise<void> {

@@ -90,10 +90,7 @@ ProviderDevice.registerProvider('sony-bravia', {
         await client.wakeAndWaitUntilReady();
 
         if (source.kind === 'guide') {
-          // Selecting the second channel puts the first in the guide's top row.
-          const [, secondChannel] = sourcesFor(providerDevice).filter((s) => s.kind === 'channel');
-
-          await client.showTvGuide(secondChannel.number);
+          await client.showTvGuide();
         } else {
           await client.switchToChannel(source.number);
         }
