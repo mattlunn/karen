@@ -12,18 +12,9 @@ const mockBlanket = {
   })
 };
 
-let mockOutsideTemperature: { value: number } | null;
 let mockIsSomeoneHome: boolean;
 
-const mockHeatPump = {
-  name: 'Outdoor Unit',
-  getCapabilityInstance: () => ({
-    getOutsideTemperatureEvent: async () => mockOutsideTemperature
-  })
-};
-
 jest.mock('../config', () => ({}));
-jest.mock('../logger', () => ({ warn: jest.fn() }));
 jest.mock('../helpers/newrelic', () => ({ createBackgroundTransaction: (_name: string, cb: unknown) => cb }));
 jest.mock('../helpers/schedule-daily', () => ({
   __esModule: true,
@@ -37,7 +28,7 @@ jest.mock('../bus', () => ({
   default: { on: (name: string, handler: () => Promise<void>) => { mockBusHandlers[name] = handler; } }
 }));
 jest.mock('../models', () => ({
-  Device: { findByNameOrError: async (name: string) => (name === 'Outdoor Unit' ? mockHeatPump : mockBlanket) },
+  Device: { findByNameOrError: async () => mockBlanket },
   Log: { notify: jest.fn() },
   Stay: { checkIfSomeoneHomeAt: async () => mockIsSomeoneHome }
 }));
@@ -45,31 +36,46 @@ import electricBlanket from './electric-blanket';
 
 electricBlanket({
   blanketName: 'Blanket',
-  heatPumpName: 'Outdoor Unit',
   onTime: '21:30',
   latestOffTime: '01:00',
-  maxOutsideTemperature: 10
+  months: [11, 12, 1]
 });
 
 describe('electric-mockBlanket', () => {
   beforeEach(() => {
     mockBlanket.isOn = false;
     mockIsSomeoneHome = true;
-    mockOutsideTemperature = { value: 5 };
+    jest.useFakeTimers({ now: new Date('2026-12-15T21:30:00Z') });
   });
 
-  it('turns on when someone is home and it is cold outside', async () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it.each([
+    '2026-11-01T21:30:00Z',
+    '2027-01-31T21:30:00Z'
+  ])('turns on when someone is home in a configured month (%s)', async (now) => {
+    jest.setSystemTime(new Date(now));
+
     await mockScheduled['21:30']();
 
     expect(mockBlanket.isOn).toBe(true);
   });
 
   it.each([
-    ['nobody is home', () => { mockIsSomeoneHome = false; }],
-    ['it is at the threshold outside', () => { mockOutsideTemperature = { value: 10 }; }],
-    ['there is no outside temperature', () => { mockOutsideTemperature = null; }]
-  ])('stays off when %s', async (_, arrange) => {
-    arrange();
+    '2026-10-31T21:30:00Z',
+    '2027-02-01T21:30:00Z'
+  ])('stays off outside the configured months (%s)', async (now) => {
+    jest.setSystemTime(new Date(now));
+
+    await mockScheduled['21:30']();
+
+    expect(mockBlanket.isOn).toBe(false);
+  });
+
+  it('stays off when nobody is home', async () => {
+    mockIsSomeoneHome = false;
 
     await mockScheduled['21:30']();
 
