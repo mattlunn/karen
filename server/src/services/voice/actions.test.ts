@@ -4,7 +4,7 @@ import { describeTemperature, findDevices, playMusic, preheatOven, setBrightness
 jest.mock('../../logger', () => ({ __esModule: true, default: { error: jest.fn() } }));
 jest.mock('../../config', () => ({ __esModule: true, default: {} }));
 jest.mock('./timers', () => ({}));
-jest.mock('../../models', () => ({ Device: { findByCapabilityType: jest.fn() }, Room: { findAll: jest.fn(), findByPk: jest.fn() }, Log: { notify: jest.fn().mockResolvedValue(undefined) }, Stay: {} }));
+jest.mock('../../models', () => ({ Device: { findByCapabilityType: jest.fn() }, Room: { findAll: jest.fn(), findByPk: jest.fn() }, Log: {}, Stay: {} }));
 
 interface FakeState {
   temperature?: number;
@@ -185,8 +185,22 @@ describe('TVs', () => {
 
     inHouse(tv);
 
-    expect(await setTelevisionSource(await findDevices(satellite, 'TELEVISION', ['tv']), 'bbc one')).toBe('Putting BBC ONE on.');
+    expect(await setTelevisionSource(satellite, await findDevices(satellite, 'TELEVISION', ['tv']), 'bbc one')).toBe('Putting BBC ONE on.');
     expect(tv.television.setCurrentSource).toHaveBeenCalledWith('BBC ONE');
+  });
+
+  it("says on the speaker when it couldn't put the channel on", async () => {
+    const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION']);
+    const emitSound = jest.fn().mockResolvedValue(undefined);
+    const speaker = { roomId: 1, getCapabilityInstance: () => ({ emitSound }) } as unknown as Device;
+
+    tv.television.setCurrentSource.mockRejectedValue(new Error('EHOSTUNREACH'));
+    inHouse(tv);
+
+    await setTelevisionSource(speaker, await findDevices(speaker, 'TELEVISION', ['tv']), 'BBC ONE');
+    await new Promise(setImmediate);
+
+    expect(emitSound).toHaveBeenCalledWith([{ text: "Sorry, I couldn't put BBC ONE on." }]);
   });
 
   it("says when it doesn't know the channel", async () => {
@@ -194,7 +208,7 @@ describe('TVs', () => {
 
     inHouse(tv);
 
-    expect(await setTelevisionSource(await findDevices(satellite, 'TELEVISION', ['tv']), 'Dave')).toBe("I don't know a channel called Dave.");
+    expect(await setTelevisionSource(satellite, await findDevices(satellite, 'TELEVISION', ['tv']), 'Dave')).toBe("I don't know a channel called Dave.");
     expect(tv.television.setCurrentSource).not.toHaveBeenCalled();
   });
 });

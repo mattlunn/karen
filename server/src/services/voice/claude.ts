@@ -61,7 +61,7 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
       tv: z.string().describe('A TV name, exactly as listed.'),
       channel: z.string().describe("One of the TV's channels, exactly as listed, e.g. \"BBC ONE\" for \"BBC 1\"."),
     }),
-    run: async (satellite, { tv, channel }) => setTelevisionSource(await findDevices(satellite, 'TELEVISION', [tv]), channel),
+    run: async (satellite, { tv, channel }) => setTelevisionSource(satellite, await findDevices(satellite, 'TELEVISION', [tv]), channel),
   }),
   set_tv_volume: houseTool({
     description: "Set a TV's volume, from 0 to 100.",

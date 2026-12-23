@@ -122,7 +122,7 @@ export function setTelevisionMuted(tvs: FoundDevices, isMuted: boolean): Promise
   return changeTelevisions(tvs, (tv) => whileOn(tv, () => tv.getCapabilityInstance('TELEVISION').setIsMuted(isMuted)));
 }
 
-export function setTelevisionSource(tvs: FoundDevices, source: string): Promise<string> {
+export function setTelevisionSource(satellite: Device, tvs: FoundDevices, source: string): Promise<string> {
   return changeTelevisions(tvs, async (tv) => {
     const capability = tv.getCapabilityInstance('TELEVISION');
     const match = capability.getAvailableSources().find(({ label }) => normalise(label) === normalise(source));
@@ -132,11 +132,13 @@ export function setTelevisionSource(tvs: FoundDevices, source: string): Promise<
     }
 
     // Not awaited: waking the TV and waiting for it to take key presses runs past the proxy's wait for a reply.
-    capability.setCurrentSource(match.label).catch((error) => {
-      logger.error(error);
+    capability.setCurrentSource(match.label)
+      .catch((error) => {
+        logger.error(error);
 
-      return Log.notify({ severity: 'warning', devices: [tv], message: `The voice assistant couldn't put ${match.label} on` });
-    });
+        return satellite.getCapabilityInstance('SPEAKER').emitSound([{ text: `Sorry, I couldn't put ${match.label} on.` }]);
+      })
+      .catch((error) => logger.error(error));
 
     return match.kind === 'guide' ? 'Opening the TV guide.' : `Putting ${match.label} on.`;
   });
