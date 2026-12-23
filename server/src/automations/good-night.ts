@@ -6,11 +6,9 @@ import { createBackgroundTransaction } from '../helpers/newrelic';
 import logger from '../logger';
 import sleep from '../helpers/sleep';
 
-const DOUBLE_PRESS_MS = 1000;
-
 // The dimmer toggles its own light about 400ms after each press, which would undo an earlier command.
 const DIMMER_SETTLE_MS = 1000;
-
+const DOUBLE_PRESS_MS = 1000;
 const CHECK_AFTER_MS = 10000;
 
 export const parameters = z.object({
