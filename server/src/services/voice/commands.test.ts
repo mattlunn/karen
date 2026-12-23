@@ -1,6 +1,6 @@
 import { Device, Log } from '../../models';
 import logger from '../../logger';
-import { findDevices, preheatOven, setLights, setSwitches } from './actions';
+import { findDevices, preheatOven, setLights, setSwitches, setTelevisionPower } from './actions';
 import { askClaude } from './claude';
 import { respondTo } from './commands';
 
@@ -11,6 +11,7 @@ jest.mock('./actions', () => ({
   findDevices: jest.fn(),
   setLights: jest.fn().mockResolvedValue('OK.'),
   setSwitches: jest.fn().mockResolvedValue('OK.'),
+  setTelevisionPower: jest.fn().mockResolvedValue('OK.'),
   preheatOven: jest.fn().mockResolvedValue('Preheating the oven.'),
   setTimer: jest.fn(),
   cancelAllTimers: jest.fn(),
@@ -52,10 +53,17 @@ describe('respondTo', () => {
   });
 
   it('turns on a switch that has no light by that name', async () => {
-    jest.mocked(findDevices).mockImplementation(async (_, capability, targets) => ({ devices: [], targets, missing: capability === 'LIGHT' ? targets : [] }));
+    jest.mocked(findDevices).mockImplementation(async (_, capability, targets) => ({ devices: [], targets, missing: capability === 'SWITCH' ? [] : targets }));
 
     expect(await respondTo(satellite, 'Turn on the fireplace')).toBe('OK.');
     expect(setSwitches).toHaveBeenCalledWith({ devices: [], targets: ['fireplace'], missing: [] }, true);
+  });
+
+  it('turns off a TV', async () => {
+    jest.mocked(findDevices).mockImplementation(async (_, capability, targets) => ({ devices: [], targets, missing: capability === 'TELEVISION' ? [] : targets }));
+
+    expect(await respondTo(satellite, 'Turn the TV off')).toBe('OK.');
+    expect(setTelevisionPower).toHaveBeenCalledWith({ devices: [], targets: ['tv'], missing: [] }, false);
   });
 
   it('preheats an oven by name', async () => {

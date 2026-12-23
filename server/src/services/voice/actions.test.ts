@@ -1,9 +1,10 @@
 import { Device, Room } from '../../models';
-import { describeTemperature, findDevices, playMusic, preheatOven, setBrightness, setHeating, setMusicVolume, setSwitches } from './actions';
+import { describeTemperature, findDevices, playMusic, preheatOven, setBrightness, setHeating, setMusicVolume, setSwitches, setTelevisionPower, setTelevisionSource, setTelevisionVolume } from './actions';
 
+jest.mock('../../logger', () => ({ __esModule: true, default: { error: jest.fn() } }));
 jest.mock('../../config', () => ({ __esModule: true, default: {} }));
 jest.mock('./timers', () => ({}));
-jest.mock('../../models', () => ({ Device: { findByCapabilityType: jest.fn() }, Room: { findAll: jest.fn(), findByPk: jest.fn() }, Log: {}, Stay: {} }));
+jest.mock('../../models', () => ({ Device: { findByCapabilityType: jest.fn() }, Room: { findAll: jest.fn(), findByPk: jest.fn() }, Log: { notify: jest.fn().mockResolvedValue(undefined) }, Stay: {} }));
 
 interface FakeState {
   temperature?: number;
@@ -11,6 +12,9 @@ interface FakeState {
   brightness?: number;
   volume?: number | null;
   ovenIsOn?: boolean;
+  isOn?: boolean;
+  tvVolume?: number;
+  unreachable?: boolean;
 }
 
 const rooms = [{ id: 1, name: 'Kitchen' }, { id: 2, name: 'Bedroom' }, { id: 3, name: 'Hall' }];
@@ -22,7 +26,16 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
     setTargetTemperatureUntilNextScheduledChange: jest.fn().mockResolvedValue(undefined),
   };
   const light = { getBrightness: jest.fn().mockResolvedValue(state.brightness ?? 0), setBrightness: jest.fn().mockResolvedValue(undefined) };
-  const sw = { setIsOn: jest.fn().mockResolvedValue(undefined) };
+  const sw = {
+    getIsOn: jest.fn().mockResolvedValue(state.isOn ?? false),
+    setIsOn: state.unreachable ? jest.fn().mockRejectedValue(new Error('EHOSTUNREACH')) : jest.fn().mockResolvedValue(undefined),
+  };
+  const television = {
+    getVolume: jest.fn().mockResolvedValue(state.tvVolume ?? 0),
+    setVolume: jest.fn().mockResolvedValue(undefined),
+    getAvailableSources: () => [{ label: 'TV Guide', kind: 'guide' }, { label: 'BBC ONE', kind: 'channel' }],
+    setCurrentSource: jest.fn().mockResolvedValue(undefined),
+  };
   const oven = {
     getIsOn: jest.fn().mockResolvedValue(state.ovenIsOn ?? false),
     setIsOn: jest.fn().mockResolvedValue(undefined),
@@ -43,6 +56,7 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
     sw,
     oven,
     mediaPlayer,
+    television,
     hasCapabilityType: (type: string) => capabilities.includes(type),
     getCapabilityInstance: (type: string) => ({
       TEMPERATURE_SENSOR: {
@@ -53,6 +67,7 @@ function fake(name: string, roomId: number | null, capabilities: string[], state
       SWITCH: sw,
       OVEN: oven,
       MEDIA_PLAYER: mediaPlayer,
+      TELEVISION: television,
     })[type],
   };
 }
@@ -127,6 +142,59 @@ describe('setSwitches', () => {
 
     expect(await setSwitches(await findDevices(satellite, 'SWITCH', ['fireplace', 'hot tub']), true)).toBe("OK, but I couldn't find hot tub.");
     expect(fireplace.sw.setIsOn).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('TVs', () => {
+  it('finds a TV in another room by calling it the TV', async () => {
+    const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION']);
+
+    inHouse(tv);
+
+    expect(await setTelevisionPower(await findDevices(satellite, 'TELEVISION', ['telly']), true)).toBe('OK.');
+    expect(tv.sw.setIsOn).toHaveBeenCalledWith(true);
+  });
+
+  it("says when it can't reach the TV", async () => {
+    inHouse(fake('Lounge TV', 2, ['SWITCH', 'TELEVISION'], { unreachable: true }));
+
+    expect(await setTelevisionPower(await findDevices(satellite, 'TELEVISION', ['tv']), true)).toBe("I couldn't reach the TV.");
+  });
+
+  it('turns the volume up from where it is', async () => {
+    const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION'], { isOn: true, tvVolume: 18 });
+
+    inHouse(tv);
+
+    expect(await setTelevisionVolume(await findDevices(satellite, 'TELEVISION', ['tv']), 3, true)).toBe('OK.');
+    expect(tv.television.setVolume).toHaveBeenCalledWith(21);
+  });
+
+  it("doesn't change the volume of a TV that's off", async () => {
+    const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION'], { isOn: false });
+
+    inHouse(tv);
+
+    expect(await setTelevisionVolume(await findDevices(satellite, 'TELEVISION', ['tv']), 20, false)).toBe("The TV's off.");
+    expect(tv.television.setVolume).not.toHaveBeenCalled();
+  });
+
+  it('puts a listed channel on, in any case', async () => {
+    const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION']);
+
+    inHouse(tv);
+
+    expect(await setTelevisionSource(await findDevices(satellite, 'TELEVISION', ['tv']), 'bbc one')).toBe('Putting BBC ONE on.');
+    expect(tv.television.setCurrentSource).toHaveBeenCalledWith('BBC ONE');
+  });
+
+  it("says when it doesn't know the channel", async () => {
+    const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION']);
+
+    inHouse(tv);
+
+    expect(await setTelevisionSource(await findDevices(satellite, 'TELEVISION', ['tv']), 'Dave')).toBe("I don't know a channel called Dave.");
+    expect(tv.television.setCurrentSource).not.toHaveBeenCalled();
   });
 });
 

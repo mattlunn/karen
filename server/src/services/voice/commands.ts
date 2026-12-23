@@ -2,7 +2,7 @@ import dayjs from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log } from '../../models';
 import type { CapabilityType } from '../../models/capabilities';
-import { cancelAllTimers, describeTemperature, describeTimers, findDevices, FoundDevices, getSatelliteId, preheatOven, setBrightness, setHeating, setLights, setSwitches, setTimer } from './actions';
+import { cancelAllTimers, describeTemperature, describeTimers, findDevices, FoundDevices, getSatelliteId, preheatOven, setBrightness, setHeating, setLights, setSwitches, setTelevisionPower, setTimer } from './actions';
 import { askClaude } from './claude';
 import { Intent, parseIntent } from './intents';
 
@@ -40,6 +40,7 @@ async function answer(satellite: Device, text: string, intent: Intent | null): P
     case 'on_off':
       return localOrClaude(satellite, text, intent.targets, {
         LIGHT: (found) => setLights(found, intent.isOn),
+        TELEVISION: (found) => setTelevisionPower(found, intent.isOn),
         SWITCH: (found) => setSwitches(found, intent.isOn),
       });
 
