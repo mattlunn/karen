@@ -453,6 +453,7 @@ export function mapProviderDeviceToResponse(providerDevice: ProviderDevice): Pro
 }
 
 export async function mapDeviceToResponse(device: Device): Promise<RestDeviceResponse> {
+  const room = device.getRoom();
   const capabilityData = (await Promise.all(device.getCapabilityInstances().map(async (capability) => {
     const data = await getCapabilityData(device, capability);
 
@@ -468,7 +469,7 @@ export async function mapDeviceToResponse(device: Device): Promise<RestDeviceRes
   return {
     id: device.id,
     name: device.name,
-    roomId: device.roomId,
+    room: room && { id: room.id, name: room.name },
     icon: device.icon,
     lastSeen: getLastSeenFromCapabilities(capabilityData, device.createdAt),
     providerDevices: device.getProviderDevices().map(mapProviderDeviceToResponse),

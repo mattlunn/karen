@@ -13,7 +13,7 @@ export function getLightTints(plan: FloorPlan, devicesById: Map<number, RestDevi
     }
 
     const isBright = (light.brightness.value ?? 100) >= 60;
-    const areas = tint ? [tint] : plan.rooms.filter((room) => room.roomId !== null && room.roomId === device.roomId).map((room) => room.floor);
+    const areas = tint ? [tint] : plan.rooms.filter((room) => room.roomId !== null && room.roomId === device.room?.id).map((room) => room.floor);
 
     return areas.map((area) => ({ area, isBright }));
   });

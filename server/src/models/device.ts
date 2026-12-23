@@ -1,5 +1,6 @@
 import { Sequelize, DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOptional, NonAttribute } from 'sequelize';
 import { ProviderDevice } from './provider-device';
+import type { Room } from './room';
 import { CapabilityType, CapabilityInstanceOfType, AnyCapabilityInstance, createCapabilityInstance } from './capabilities';
 import type { DeviceIcon } from '../api/types';
 
@@ -13,6 +14,7 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
   declare icon: CreationOptional<DeviceIcon | null>;
 
   declare providerDevices?: NonAttribute<ProviderDevice[]>;
+  declare room?: NonAttribute<Room | null>;
 
   hasCapabilityType(...types: CapabilityType[]): boolean {
     return this.getCapabilityInstances().some(({ type }) => types.includes(type));
@@ -34,6 +36,14 @@ export class Device extends Model<InferAttributes<Device>, InferCreationAttribut
     }
 
     return this.providerDevices;
+  }
+
+  getRoom(): Room | null {
+    if (this.room === undefined) {
+      throw new Error(`Room of device ${this.id} was not loaded`);
+    }
+
+    return this.room;
   }
 
   getCapabilityInstance<T extends CapabilityType>(type: T, providerInstanceName?: string): CapabilityInstanceOfType<T> {
