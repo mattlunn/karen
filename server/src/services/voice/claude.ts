@@ -4,7 +4,7 @@ import config from '../../config';
 import dayjs from '../../dayjs';
 import type { Device } from '../../models';
 import {
-  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperature, describeTimers, findDevices, goingOut, playMusic, preheatOven, setBrightness, setHeating, setLights, setMusicVolume, setSwitches, setTelevisionMuted, setTelevisionPower, setTelevisionSource, setTelevisionVolume, setTimer,
+  carClimate, cancelAllTimers, controlMusic, describeHome, describeTemperature, describeTimers, findDevices, goingOut, playMusic, preheatOven, setBrightness, setHeating, setLights, setMusicVolume, setSwitches, setTelevisionMuted, setTelevisionSource, setTelevisionVolume, setTimer,
 } from './actions';
 import { fetchForecast } from './weather';
 
@@ -53,15 +53,6 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
       on: z.boolean(),
     }),
     run: async (satellite, { targets, on }) => setSwitches(await findDevices(satellite, 'SWITCH', targets), on),
-  }),
-  set_tv_power: houseTool({
-    description: 'Turn a TV on or off.',
-    resultIsSpokenReply: true,
-    input: z.object({
-      tv: z.string().describe('A TV name, exactly as listed.'),
-      on: z.boolean(),
-    }),
-    run: async (satellite, { tv, on }) => setTelevisionPower(await findDevices(satellite, 'TELEVISION', [tv]), on),
   }),
   set_tv_channel: houseTool({
     description: 'Put a channel, or the TV guide, on a TV, turning it on if needed.',

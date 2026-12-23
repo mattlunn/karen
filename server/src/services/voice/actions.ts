@@ -26,7 +26,7 @@ export async function findDevices(satellite: Device, capability: CapabilityType,
     const room = rooms.find((candidate) => normalise(candidate.name) === normalise(target));
     const matches = devices.filter((device) => normalise(device.name) === normalise(target)
       || (room !== undefined && device.roomId === room.id)
-      || (capability === 'TELEVISION' && TV_WORDS.test(normalise(target))));
+      || (TV_WORDS.test(normalise(target)) && device.hasCapabilityType('TELEVISION')));
 
     if (matches.length === 0) {
       missing.push(target);
@@ -68,7 +68,19 @@ export async function setBrightness(lights: FoundDevices, brightness: number, re
 }
 
 export async function setSwitches(switches: FoundDevices, isOn: boolean): Promise<string> {
-  await Promise.all(switches.devices.map((device) => device.getCapabilityInstance('SWITCH').setIsOn(isOn)));
+  const results = await Promise.allSettled(switches.devices.map((device) => device.getCapabilityInstance('SWITCH').setIsOn(isOn)));
+  const unreachable: string[] = [];
+
+  results.forEach((result, i) => {
+    if (result.status === 'rejected') {
+      logger.error(result.reason);
+      unreachable.push(switches.devices[i].name);
+    }
+  });
+
+  if (unreachable.length > 0) {
+    return `I couldn't reach the ${unreachable.join(' or the ')}.`;
+  }
 
   return confirm(switches, 'switches');
 }
@@ -95,10 +107,6 @@ async function whileOn(tv: Device, change: () => Promise<string | void>): Promis
   }
 
   return change();
-}
-
-export function setTelevisionPower(tvs: FoundDevices, isOn: boolean): Promise<string> {
-  return changeTelevisions(tvs, (tv) => tv.getCapabilityInstance('SWITCH').setIsOn(isOn));
 }
 
 export function setTelevisionVolume(tvs: FoundDevices, volume: number, relative: boolean): Promise<string> {
@@ -375,7 +383,7 @@ export async function describeHome(satellite: Device): Promise<string> {
     here === undefined ? "The speaker you're talking through isn't in a room." : `The speaker you're talking through is in the ${here}.`,
     `Rooms: ${rooms.map((room) => room.name).join(', ')}.`,
     `Lights: ${withRooms(lights)}.`,
-    `Switches: ${withRooms(switches.filter((device) => !device.hasCapabilityType('TELEVISION')))}.`,
+    `Switches: ${withRooms(switches)}.`,
     ...televisions.map((tv) => `TV: ${withRooms([tv])}, with channels ${tv.getCapabilityInstance('TELEVISION').getAvailableSources().map(({ label }) => label).join(', ')}.`),
     `Ovens: ${withRooms(ovens)}.`,
     `Rooms with heating controls: ${roomsOf(thermostats)}.`,

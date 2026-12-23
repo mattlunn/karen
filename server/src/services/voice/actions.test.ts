@@ -1,5 +1,5 @@
 import { Device, Room } from '../../models';
-import { describeTemperature, findDevices, playMusic, preheatOven, setBrightness, setHeating, setMusicVolume, setSwitches, setTelevisionPower, setTelevisionSource, setTelevisionVolume } from './actions';
+import { describeTemperature, findDevices, playMusic, preheatOven, setBrightness, setHeating, setMusicVolume, setSwitches, setTelevisionSource, setTelevisionVolume } from './actions';
 
 jest.mock('../../logger', () => ({ __esModule: true, default: { error: jest.fn() } }));
 jest.mock('../../config', () => ({ __esModule: true, default: {} }));
@@ -143,23 +143,24 @@ describe('setSwitches', () => {
     expect(await setSwitches(await findDevices(satellite, 'SWITCH', ['fireplace', 'hot tub']), true)).toBe("OK, but I couldn't find hot tub.");
     expect(fireplace.sw.setIsOn).toHaveBeenCalledWith(true);
   });
-});
 
-describe('TVs', () => {
+  it("says which switches it couldn't reach", async () => {
+    inHouse(fake('Lounge TV', 2, ['SWITCH', 'TELEVISION'], { unreachable: true }), fake('Fireplace', null, ['SWITCH']));
+
+    expect(await setSwitches(await findDevices(satellite, 'SWITCH', ['lounge tv', 'fireplace']), true)).toBe("I couldn't reach the Lounge TV.");
+  });
+
   it('finds a TV in another room by calling it the TV', async () => {
     const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION']);
 
-    inHouse(tv);
+    inHouse(tv, fake('Fireplace', null, ['SWITCH']));
 
-    expect(await setTelevisionPower(await findDevices(satellite, 'TELEVISION', ['telly']), true)).toBe('OK.');
-    expect(tv.sw.setIsOn).toHaveBeenCalledWith(true);
+    expect(await setSwitches(await findDevices(satellite, 'SWITCH', ['telly']), false)).toBe('OK.');
+    expect(tv.sw.setIsOn).toHaveBeenCalledWith(false);
   });
+});
 
-  it("says when it can't reach the TV", async () => {
-    inHouse(fake('Lounge TV', 2, ['SWITCH', 'TELEVISION'], { unreachable: true }));
-
-    expect(await setTelevisionPower(await findDevices(satellite, 'TELEVISION', ['tv']), true)).toBe("I couldn't reach the TV.");
-  });
+describe('TVs', () => {
 
   it('turns the volume up from where it is', async () => {
     const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION'], { isOn: true, tvVolume: 18 });
