@@ -14,7 +14,13 @@ import {
   Colors,
   Filler,
   ChartDataset,
-  Plugin
+  Plugin,
+  Interaction,
+  InteractionItem,
+  InteractionModeFunction,
+  TooltipItem,
+  TooltipPositionerFunction,
+  ChartType
 } from 'chart.js';
 import AnnotationPlugin from 'chartjs-plugin-annotation';
 import { Chart } from 'react-chartjs-2';
@@ -87,6 +93,56 @@ const hatchedBarPlugin: Plugin<'bar', { datasetIndexes: number[] }> = {
     }
   }
 };
+
+declare module 'chart.js' {
+  interface InteractionModeMap {
+    nearestXPerDataset: InteractionModeFunction;
+  }
+
+  interface TooltipPositionerMap {
+    cursor: TooltipPositionerFunction<ChartType>;
+  }
+}
+
+// Each series has its own timestamps, so the Nth point of one series is unrelated to the
+// Nth point of another; match every series on time instead of on index.
+Interaction.modes.nearestXPerDataset = (chart, e) => {
+  const x = e.x!;
+  const items: InteractionItem[] = [];
+
+  for (const meta of chart.getSortedVisibleDatasetMetas()) {
+    const points = meta.data;
+
+    if (points.length === 0) {
+      continue;
+    }
+
+    let firstAfter = 0;
+    let lastAfter = points.length;
+
+    while (firstAfter < lastAfter) {
+      const mid = (firstAfter + lastAfter) >> 1;
+
+      if (points[mid].x <= x) {
+        firstAfter = mid + 1;
+      } else {
+        lastAfter = mid;
+      }
+    }
+
+    // A held value is plotted as a point at its start and end, so a change shares one x
+    // between the old value's end and the new one's start: the last point at or before the
+    // cursor and the first after it are the ones whose segments reach towards it.
+    const before = firstAfter - 1;
+    const index = before < 0 || (firstAfter < points.length && points[firstAfter].x - x < x - points[before].x) ? firstAfter : before;
+
+    items.push({ element: points[index], datasetIndex: meta.index, index });
+  }
+
+  return items;
+};
+
+Tooltip.positioners.cursor = (_items, eventPosition) => eventPosition;
 
 ChartJS.register(
   LinearScale,
@@ -280,11 +336,22 @@ export function CapabilityGraph(props: CapabilityGraphProps) {
     // touchscreen is an unhittable target. Match on the nearest x instead, so
     // anywhere in a column counts and the tooltip carries every series at once.
     interaction: {
-      mode: 'index',
+      mode: 'nearestXPerDataset',
       intersect: false
     },
 
     plugins: {
+      tooltip: {
+        position: 'cursor',
+        callbacks: {
+          title(this: { _eventPosition: { x: number } }, items: TooltipItem<'line'>[]) {
+            const xScale = items[0].chart.scales.x;
+
+            return xScale.getLabelForValue(xScale.getValueForPixel(this._eventPosition.x)!);
+          }
+        }
+      },
+
       annotation: {
         annotations: {}
       },
@@ -338,9 +405,7 @@ export function CapabilityGraph(props: CapabilityGraphProps) {
   // A stacked chart tooltip names every series at that point, most of which are
   // idle at any given moment - listing them all buries the few actually drawing.
   if (props.stacked) {
-    chartOptions.plugins.tooltip = {
-      filter: (item: { parsed: { y: number } }) => item.parsed.y !== 0
-    };
+    chartOptions.plugins.tooltip.filter = (item: { parsed: { y: number } }) => item.parsed.y !== 0;
   }
 
   if (props.bars) {
