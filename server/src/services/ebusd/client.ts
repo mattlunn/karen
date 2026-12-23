@@ -100,6 +100,26 @@ export default class EbusClient {
     throw new Error(`ebusd returned invalid values for ${descriptor.value} (circuit: ${descriptor.circuit})${descriptor.field ? ` (field: ${descriptor.field})` : ''}`);
   }
 
+  // A corrupted read can look like a plausible fault code, so only trust one which reads back the same.
+  async #readFaultCodes(circuit: string): Promise<string[]> {
+    const descriptor = { value: 'currenterror', circuit };
+    const faults = await this.#read(descriptor, toVaillantFaultCodes);
+
+    if (faults.length === 0) {
+      return faults;
+    }
+
+    await sleep(1000);
+
+    const confirmedFaults = await this.#read(descriptor, toVaillantFaultCodes);
+
+    if (confirmedFaults.join() !== faults.join()) {
+      throw new Error(`ebusd returned inconsistent faults for ${circuit}: "${faults.join()}" then "${confirmedFaults.join()}"`);
+    }
+
+    return faults;
+  }
+
   async getOutsideTemperature(): Promise<number> {
     return this.#read({ value: 'DisplayedOutsideTemp', circuit: 'ctlv3' }, toNumberWithin(-30, 50));
   }
@@ -160,8 +180,8 @@ export default class EbusClient {
   // The heat pump's own faults (e.g. F.824, building circuit pressure too low) never reach the controller's.
   async getCurrentError(): Promise<string | null> {
     const [controllerFaults, heatPumpFaults] = await Promise.all([
-      this.#read({ value: 'currenterror', circuit: 'ctlv3' }, toVaillantFaultCodes),
-      this.#read({ value: 'currenterror', circuit: 'hmu' }, toVaillantFaultCodes)
+      this.#readFaultCodes('ctlv3'),
+      this.#readFaultCodes('hmu')
     ]);
 
     return controllerFaults[0] ?? heatPumpFaults[0] ?? null;
