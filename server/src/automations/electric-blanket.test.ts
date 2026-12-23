@@ -1,7 +1,5 @@
 const mockScheduled: Record<string, () => Promise<void>> = {};
 const mockBusHandlers: Record<string, () => Promise<void>> = {};
-let mockBedroomLightOff: () => Promise<void>;
-let mockBedroomLightFilter: (device: { name: string }) => boolean;
 
 const mockBlanket = {
   name: 'Blanket',
@@ -43,20 +41,10 @@ jest.mock('../models', () => ({
   Log: { notify: jest.fn() },
   Stay: { checkIfSomeoneHomeAt: async () => mockIsSomeoneHome }
 }));
-jest.mock('../models/capabilities', () => ({
-  DeviceCapabilityEvents: {
-    onLightIsOnEnd: (filter: typeof mockBedroomLightFilter, handler: () => Promise<void>) => {
-      mockBedroomLightFilter = filter;
-      mockBedroomLightOff = handler;
-    }
-  }
-}));
-
 import electricBlanket from './electric-blanket';
 
 electricBlanket({
   blanketName: 'Blanket',
-  bedroomLightName: 'Bedroom Light',
   heatPumpName: 'Outdoor Unit',
   onTime: '21:30',
   latestOffTime: '01:00',
@@ -64,18 +52,10 @@ electricBlanket({
 });
 
 describe('electric-mockBlanket', () => {
-  beforeEach(async () => {
+  beforeEach(() => {
     mockBlanket.isOn = false;
     mockIsSomeoneHome = true;
     mockOutsideTemperature = { value: 5 };
-
-    // Clear any wait for the bedroom light left by a previous test.
-    await mockScheduled['01:00']();
-  });
-
-  it('only listens to the bedroom light', () => {
-    expect(mockBedroomLightFilter({ name: 'Bedroom Light' })).toBe(true);
-    expect(mockBedroomLightFilter({ name: 'Hallway Light' })).toBe(false);
   });
 
   it('turns on when someone is home and it is cold outside', async () => {
@@ -96,33 +76,7 @@ describe('electric-mockBlanket', () => {
     expect(mockBlanket.isOn).toBe(false);
   });
 
-  it('turns off when the bedroom light is next turned off', async () => {
-    await mockScheduled['21:30']();
-    await mockBedroomLightOff();
-
-    expect(mockBlanket.isOn).toBe(false);
-  });
-
-  it('ignores the bedroom light when the automation did not turn the mockBlanket on', async () => {
-    mockBlanket.isOn = true;
-
-    await mockBedroomLightOff();
-
-    expect(mockBlanket.isOn).toBe(true);
-  });
-
-  it('only acts on the first bedroom light off after turning on', async () => {
-    await mockScheduled['21:30']();
-    await mockBedroomLightOff();
-
-    mockBlanket.isOn = true;
-
-    await mockBedroomLightOff();
-
-    expect(mockBlanket.isOn).toBe(true);
-  });
-
-  it('turns off at the latest off time regardless of the bedroom light', async () => {
+  it('turns off at the latest off time', async () => {
     mockBlanket.isOn = true;
 
     await mockScheduled['01:00']();

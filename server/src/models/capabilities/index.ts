@@ -189,7 +189,7 @@ export interface ProviderMediaPlayerCapability extends ProviderMediaPlayerCapabi
   searchMedia(providerDevice: ProviderDevice, query: string, type: MediaType, account: string | null, signal?: AbortSignal): Promise<MediaSearchResult | null>;
 }
 
-export type SpeakerSound = 'beeps' | 'siren' | 'doorbell';
+export type SpeakerSound = 'beeps' | 'siren' | 'doorbell' | 'good-night';
 
 // voice is a text-to-speech voice name, e.g. de_DE-kerstin-medium; providers without voices ignore it.
 export type Announcement = { text: string; voice?: string } | { sound: SpeakerSound };

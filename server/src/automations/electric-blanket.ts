@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import bus, { LAST_USER_LEAVES } from '../bus';
 import { Device, Log, Stay } from '../models';
-import { DeviceCapabilityEvents } from '../models/capabilities';
 import { createBackgroundTransaction } from '../helpers/newrelic';
 import scheduleDaily from '../helpers/schedule-daily';
 import logger from '../logger';
@@ -9,19 +8,14 @@ import { timeString } from './schema';
 
 export const parameters = z.object({
   blanketName: z.string(),
-  bedroomLightName: z.string(),
   heatPumpName: z.string(),
   onTime: timeString,
   latestOffTime: timeString,
   maxOutsideTemperature: z.number()
 });
 
-export default function ({ blanketName, bedroomLightName, heatPumpName, onTime, latestOffTime, maxOutsideTemperature }: z.infer<typeof parameters>) {
-  let isAwaitingBedroomLightOff = false;
-
+export default function ({ blanketName, heatPumpName, onTime, latestOffTime, maxOutsideTemperature }: z.infer<typeof parameters>) {
   async function turnOffBlanket(reason: string) {
-    isAwaitingBedroomLightOff = false;
-
     const blanket = await Device.findByNameOrError(blanketName);
 
     if (!await blanket.getCapabilityInstance('SWITCH').getIsOn()) {
@@ -57,7 +51,6 @@ export default function ({ blanketName, bedroomLightName, heatPumpName, onTime, 
     const blanket = await Device.findByNameOrError(blanketName);
 
     await blanket.getCapabilityInstance('SWITCH').setIsOn(true);
-    isAwaitingBedroomLightOff = true;
 
     await Log.notify({
       severity: 'info',
@@ -65,15 +58,6 @@ export default function ({ blanketName, bedroomLightName, heatPumpName, onTime, 
       message: `Turning on ${blanket.name}, as it is ${outsideTemperature.value}°C outside`
     });
   }), onTime);
-
-  DeviceCapabilityEvents.onLightIsOnEnd(
-    device => device.name === bedroomLightName,
-    createBackgroundTransaction('automations:electric-blanket:bedroom-light-off', async () => {
-      if (isAwaitingBedroomLightOff) {
-        await turnOffBlanket(`${bedroomLightName} has been turned off`);
-      }
-    })
-  );
 
   scheduleDaily(createBackgroundTransaction('automations:electric-blanket:latest-off', async () => {
     await turnOffBlanket(`it is ${latestOffTime}`);

@@ -1,6 +1,6 @@
 import type { SpeakerSound } from '../../models/capabilities';
 
-export const SOUND_NAMES: readonly SpeakerSound[] = ['beeps', 'siren', 'doorbell'];
+export const SOUND_NAMES: readonly SpeakerSound[] = ['beeps', 'siren', 'doorbell', 'good-night'];
 
 const SAMPLE_RATE = 22050;
 
@@ -23,8 +23,14 @@ function silence(seconds: number): number[] {
   return new Array(Math.round(seconds * SAMPLE_RATE)).fill(0);
 }
 
-function chime(frequency: number, seconds: number): number[] {
-  return note(seconds, () => frequency, (t) => 0.6 * Math.exp(-4 * t));
+function chime(frequency: number, seconds: number, volume = 0.6): number[] {
+  return note(seconds, () => frequency, (t) => volume * Math.exp(-4 * t));
+}
+
+function chord(frequencies: number[], seconds: number, volumePerNote: number): number[] {
+  const notes = frequencies.map((frequency) => chime(frequency, seconds, volumePerNote));
+
+  return notes[0].map((_, i) => notes.reduce((sum, samples) => sum + samples[i], 0));
 }
 
 function generate(name: SpeakerSound): number[] {
@@ -35,6 +41,8 @@ function generate(name: SpeakerSound): number[] {
       return note(3.6, (t) => 600 + 700 * Math.abs(Math.sin(Math.PI * 3 * t)), () => 0.6);
     case 'doorbell':
       return [...chime(659.25, 0.6), ...chime(523.25, 1.2)];
+    case 'good-night':
+      return chord([261.63, 329.63, 392, 523.25], 3, 0.07);
   }
 }
 
