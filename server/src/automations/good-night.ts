@@ -28,6 +28,14 @@ async function whichAreOn(targets: Target[]): Promise<Target[]> {
   return targets.filter((_, i) => states[i]);
 }
 
+async function attempt(device: Device, action: () => Promise<void>): Promise<void> {
+  try {
+    await action();
+  } catch (e) {
+    logger.error(e, `Good night failed for ${device.name}`);
+  }
+}
+
 export default function ({ lightName, buttonName, switchNames, speakerName }: z.infer<typeof parameters>) {
   let firstPress: { at: Date; wasLightOn: boolean } | null = null;
 
@@ -44,8 +52,8 @@ export default function ({ lightName, buttonName, switchNames, speakerName }: z.
     ]);
 
     await Promise.all([
-      ...turnedOff.map(({ device, capability }) => capability.setIsOn(false).catch((e) => logger.error(e, `Good night couldn't turn off ${device.name}`))),
-      speaker.getCapabilityInstance('SPEAKER').emitSound([{ sound: 'good-night' }]).catch((e) => logger.error(e, "Good night couldn't play its sound"))
+      ...turnedOff.map(({ device, capability }) => attempt(device, () => capability.setIsOn(false))),
+      attempt(speaker, () => speaker.getCapabilityInstance('SPEAKER').emitSound([{ sound: 'good-night' }]))
     ]);
 
     // Success just means the request to turn off was accepted, not that it actually worked.

@@ -10,7 +10,7 @@ const mockEmitSound = jest.fn().mockResolvedValue(undefined);
 function mockDevice(name: string) {
   const toggle = {
     getIsOn: async () => mockOn[name],
-    setIsOn: async (isOn: boolean) => {
+    setIsOn: (isOn: boolean) => {
       if (mockBroken.has(name)) {
         throw new Error('No response');
       }
@@ -18,6 +18,8 @@ function mockDevice(name: string) {
       if (!mockUnreachable.has(name)) {
         mockOn[name] = isOn;
       }
+
+      return Promise.resolve();
     }
   };
 

@@ -17,6 +17,10 @@ function sensitivityToSnr(sensitivity: number): number {
   return Math.round(100 - sensitivity / 100 * (100 - 10));
 }
 
+function setRelay(providerDevice: ProviderDevice, isOn: boolean): Promise<void> {
+  return publishCommand(`${TOPIC_PREFIX}/${providerDevice.providerId}/command/switch:0`, isOn ? 'on' : 'off');
+}
+
 ProviderDevice.registerProvider('shelly', {
   getCapabilityTypes(providerDevice) {
     switch (providerDevice.model) {
@@ -98,7 +102,7 @@ ProviderDevice.registerProvider('shelly', {
 
       setIsOn(providerDevice: ProviderDevice, isOn: boolean) {
         if (providerDevice.model === 'SNPL-00112UK') {
-          return providerDevice.getCapabilityInstance('SWITCH').setIsOn(isOn);
+          return setRelay(providerDevice, isOn);
         }
 
         return publishCommand(
@@ -112,10 +116,7 @@ ProviderDevice.registerProvider('shelly', {
   provideSwitchCapability() {
     return {
       setIsOn(providerDevice: ProviderDevice, isOn: boolean) {
-        return publishCommand(
-          `${TOPIC_PREFIX}/${providerDevice.providerId}/command/switch:0`,
-          isOn ? 'on' : 'off'
-        );
+        return setRelay(providerDevice, isOn);
       },
     };
   },
