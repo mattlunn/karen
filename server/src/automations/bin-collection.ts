@@ -5,7 +5,8 @@ import config from '../config';
 import dayjs from '../dayjs';
 import logger from '../logger';
 import scheduleDaily from '../helpers/schedule-daily';
-import { createBackgroundTransaction } from '../helpers/newrelic';
+import durableTimer from '../helpers/durable-timer';
+import { normalizeTime } from '../helpers/time';
 import { joinWithAnd, pluralise } from '../helpers/array';
 import { askYesOrNo, cropImage } from '../services/bins/detection';
 
@@ -26,53 +27,34 @@ export const parameters = z.object({
   }).optional()
 });
 
-function scheduleOutChecks({ times, cameraName, crop, question }: NonNullable<z.infer<typeof parameters>['outCheck']>) {
-  let lastCollectionSeenOut: string | null = null;
+type OutCheck = NonNullable<z.infer<typeof parameters>['outCheck']>;
 
-  const remindUnlessOut = createBackgroundTransaction('automations:bin-collection:out-check', async () => {
-    const tomorrow = dayjs().add(1, 'day');
-    const collection = tomorrow.format('YYYY-MM-DD');
+const outCheckTimer = durableTimer('bin-collection-out-check', async (_time: string, { binNames, outCheck }: { binNames: string[]; outCheck: OutCheck }) => {
+  const names = `${joinWithAnd(binNames)} bin${pluralise(binNames)}`;
+  const verb = binNames.length === 1 ? 'is' : 'are';
+  let message = `🗑️ Couldn't check whether the ${names} ${verb} out - collection tomorrow`;
 
-    if (lastCollectionSeenOut === collection) {
+  try {
+    const camera = await Device.findByNameOrError(outCheck.cameraName);
+    const image = await cropImage(await camera.getCapabilityInstance('CAMERA').getSnapshot(), outCheck.crop);
+
+    if (await askYesOrNo(image, outCheck.question)) {
+      outCheck.times.forEach((time) => outCheckTimer.cancel(time));
       return;
     }
 
-    const bins = (await Device.findByCapabilityType('BIN_COLLECTION')).filter((device) => {
-      const next = device.getCapabilityInstance('BIN_COLLECTION').getNextCollectionDate(tomorrow.toDate());
-
-      return next !== null && dayjs(next.date).isSame(tomorrow, 'day');
-    });
-
-    if (bins.length === 0) {
-      return;
-    }
-
-    const names = `${joinWithAnd(bins.map((bin) => bin.name))} bin${pluralise(bins)}`;
-    const verb = bins.length === 1 ? 'is' : 'are';
-    let message = `🗑️ Couldn't check whether the ${names} ${verb} out - collection tomorrow`;
-
-    try {
-      const camera = await Device.findByNameOrError(cameraName);
-      const image = await cropImage(await camera.getCapabilityInstance('CAMERA').getSnapshot(), crop);
-
-      if (await askYesOrNo(image, question)) {
-        lastCollectionSeenOut = collection;
-        logger.info({ collection }, 'Bins are out');
-        return;
-      }
-
-      message = `🗑️ The ${names} ${verb}n't out yet - collection tomorrow`;
-    } catch (e) {
-      logger.error(e, 'Failed to check whether the bins are out');
-    }
-
-    await Log.notify({ severity: 'notice', audience: 'all', devices: bins, message });
-  });
-
-  for (const time of times) {
-    scheduleDaily(remindUnlessOut, time);
+    message = `🗑️ The ${names} ${verb}n't out yet - collection tomorrow`;
+  } catch (e) {
+    logger.error(e, 'Failed to check whether the bins are out');
   }
-}
+
+  await Log.notify({
+    severity: 'notice',
+    audience: 'all',
+    devices: await Promise.all(binNames.map((name) => Device.findByNameOrError(name))),
+    message
+  });
+});
 
 export default function ({ reminderTime, outCheck }: z.infer<typeof parameters>) {
   scheduleDaily(async () => {
@@ -103,6 +85,14 @@ export default function ({ reminderTime, outCheck }: z.infer<typeof parameters>)
 
         if (overrideFromTomorrow && cap.getOverrideForOriginalDate(tomorrow.toDate())) {
           movedFromTomorrow.push(device);
+        }
+      }
+
+      const binNames = [...collectTomorrow, ...overrideTomorrow].map(bin => bin.name);
+
+      if (outCheck && binNames.length > 0) {
+        for (const time of outCheck.times) {
+          outCheckTimer.start(time, dayjs.duration(normalizeTime(time).diff(dayjs())), { binNames, outCheck });
         }
       }
 
@@ -140,8 +130,4 @@ export default function ({ reminderTime, outCheck }: z.infer<typeof parameters>)
       logger.error(e, 'Failed to send bin collection reminders');
     }
   }, reminderTime);
-
-  if (outCheck) {
-    scheduleOutChecks(outCheck);
-  }
 }
