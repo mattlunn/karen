@@ -86,26 +86,25 @@ export async function setSwitches(switches: FoundDevices, isOn: boolean): Promis
 }
 
 async function withSwitchedOnTv(tvs: FoundDevices, change: (tv: TelevisionInstance) => Promise<void>): Promise<string> {
-  if (tvs.devices.length === 0) {
+  const [tv] = tvs.devices;
+
+  if (tv === undefined) {
     return confirm(tvs, 'TVs');
   }
 
-  const isOn = await Promise.all(tvs.devices.map((tv) => tv.getCapabilityInstance('SWITCH').getIsOn()));
-  const switchedOn = tvs.devices.filter((_, i) => isOn[i]);
-
-  if (switchedOn.length === 0) {
+  if (!await tv.getCapabilityInstance('SWITCH').getIsOn()) {
     return "The TV's off.";
   }
 
   try {
-    await Promise.all(switchedOn.map((tv) => change(tv.getCapabilityInstance('TELEVISION'))));
+    await change(tv.getCapabilityInstance('TELEVISION'));
   } catch (error) {
     logger.error(error);
 
     return "I couldn't reach the TV.";
   }
 
-  return confirm(tvs, 'TVs');
+  return 'OK.';
 }
 
 export function setTelevisionVolume(tvs: FoundDevices, volume: number, relative: boolean): Promise<string> {
