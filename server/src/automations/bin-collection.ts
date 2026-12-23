@@ -1,3 +1,5 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { z } from 'zod';
 import { timeString } from './schema';
 import { Device, Log } from '../models';
@@ -8,7 +10,10 @@ import scheduleDaily from '../helpers/schedule-daily';
 import durableTimer from '../helpers/durable-timer';
 import { normalizeTime } from '../helpers/time';
 import { joinWithAnd, pluralise } from '../helpers/array';
-import { askYesOrNo, cropImage } from '../services/bins/detection';
+
+const CLAUDE_TIMEOUT_MS = 30_000;
+
+let client: Anthropic | undefined;
 
 const fraction = z.number().min(0).max(1);
 
@@ -17,6 +22,7 @@ export const parameters = z.object({
   outCheck: z.object({
     times: z.array(timeString),
     cameraName: z.string(),
+    // Fractions of the image's width and height.
     crop: z.object({
       left: fraction,
       top: fraction,
@@ -28,6 +34,46 @@ export const parameters = z.object({
 });
 
 type OutCheck = NonNullable<z.infer<typeof parameters>['outCheck']>;
+
+async function cropImage(image: Buffer, area: OutCheck['crop']): Promise<Buffer> {
+  const source = await loadImage(image);
+  const width = Math.round(source.width * area.width);
+  const height = Math.round(source.height * area.height);
+  const canvas = createCanvas(width, height);
+
+  canvas.getContext('2d').drawImage(source, source.width * area.left, source.height * area.top, width, height, 0, 0, width, height);
+
+  return canvas.toBuffer('image/jpeg');
+}
+
+async function askYesOrNo(image: Buffer, question: string): Promise<boolean> {
+  client ??= new Anthropic({ apiKey: config.voice.claude.api_key, timeout: CLAUDE_TIMEOUT_MS });
+
+  const response = await client.messages.create({
+    model: 'claude-haiku-5-5',
+    max_tokens: 2000,
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image.toString('base64') } },
+        { type: 'text', text: `${question} Reply with only YES or NO.` }
+      ]
+    }]
+  });
+
+  const answer = response.content
+    .map((block) => block.type === 'text' ? block.text : '')
+    .join('')
+    .trim();
+
+  const [, yesOrNo] = /^(yes|no)\b/i.exec(answer) ?? [];
+
+  if (!yesOrNo) {
+    throw new Error(`Expected YES or NO about the image, but got "${answer}" (${response.stop_reason})`);
+  }
+
+  return yesOrNo.toLowerCase() === 'yes';
+}
 
 const outCheckTimer = durableTimer('bin-collection-out-check', async (_time: string, { binNames, outCheck }: { binNames: string[]; outCheck: OutCheck }) => {
   const names = `${joinWithAnd(binNames)} bin${pluralise(binNames)}`;
