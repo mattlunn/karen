@@ -27,6 +27,12 @@ function chime(frequency: number, seconds: number, volume = 0.6): number[] {
   return note(seconds, () => frequency, (t) => volume * Math.exp(-4 * t));
 }
 
+function chord(frequencies: number[], seconds: number, volumePerNote: number): number[] {
+  const notes = frequencies.map((frequency) => chime(frequency, seconds, volumePerNote));
+
+  return notes[0].map((_, i) => notes.reduce((sum, samples) => sum + samples[i], 0));
+}
+
 function generate(name: SpeakerSound): number[] {
   switch (name) {
     case 'beeps':
@@ -36,7 +42,7 @@ function generate(name: SpeakerSound): number[] {
     case 'doorbell':
       return [...chime(659.25, 0.6), ...chime(523.25, 1.2)];
     case 'good-night':
-      return [...chime(392, 0.5, 0.15), ...chime(329.63, 0.5, 0.15), ...chime(261.63, 1.5, 0.15)];
+      return chord([261.63, 329.63, 392, 523.25], 3, 0.07);
   }
 }
 
