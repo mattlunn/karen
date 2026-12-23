@@ -1,7 +1,7 @@
 import dayjs, { Dayjs } from '../../dayjs';
 import logger from '../../logger';
 import { Device, Log, Room, Stay } from '../../models';
-import type { CapabilityType, ElectricVehicleInstance, MediaType, PlaybackAction } from '../../models/capabilities';
+import type { CapabilityType, ElectricVehicleInstance, MediaType, PlaybackAction, TelevisionInstance } from '../../models/capabilities';
 import { formatDuration, normalise } from './intents';
 import { cancelTimers, runningTimers, startTimer } from './timers';
 
@@ -85,63 +85,65 @@ export async function setSwitches(switches: FoundDevices, isOn: boolean): Promis
   return confirm(switches, 'switches');
 }
 
-async function changeTelevisions(tvs: FoundDevices, change: (tv: Device) => Promise<string | void>): Promise<string> {
+async function withSwitchedOnTv(tvs: FoundDevices, change: (tv: TelevisionInstance) => Promise<void>): Promise<string> {
   if (tvs.devices.length === 0) {
     return confirm(tvs, 'TVs');
   }
 
-  try {
-    const [reply] = await Promise.all(tvs.devices.map(change));
+  const isOn = await Promise.all(tvs.devices.map((tv) => tv.getCapabilityInstance('SWITCH').getIsOn()));
+  const switchedOn = tvs.devices.filter((_, i) => isOn[i]);
 
-    return reply ?? confirm(tvs, 'TVs');
+  if (switchedOn.length === 0) {
+    return "The TV's off.";
+  }
+
+  try {
+    await Promise.all(switchedOn.map((tv) => change(tv.getCapabilityInstance('TELEVISION'))));
   } catch (error) {
     logger.error(error);
 
     return "I couldn't reach the TV.";
   }
-}
 
-async function whileOn(tv: Device, change: () => Promise<string | void>): Promise<string | void> {
-  if (!await tv.getCapabilityInstance('SWITCH').getIsOn()) {
-    return "The TV's off.";
-  }
-
-  return change();
+  return confirm(tvs, 'TVs');
 }
 
 export function setTelevisionVolume(tvs: FoundDevices, volume: number, relative: boolean): Promise<string> {
-  return changeTelevisions(tvs, (tv) => whileOn(tv, async () => {
-    const capability = tv.getCapabilityInstance('TELEVISION');
-    const level = relative ? await capability.getVolume() + volume : volume;
+  return withSwitchedOnTv(tvs, async (tv) => {
+    const level = relative ? await tv.getVolume() + volume : volume;
 
-    await capability.setVolume(Math.max(0, Math.min(100, Math.round(level))));
-  }));
+    await tv.setVolume(Math.max(0, Math.min(100, Math.round(level))));
+  });
 }
 
 export function setTelevisionMuted(tvs: FoundDevices, isMuted: boolean): Promise<string> {
-  return changeTelevisions(tvs, (tv) => whileOn(tv, () => tv.getCapabilityInstance('TELEVISION').setIsMuted(isMuted)));
+  return withSwitchedOnTv(tvs, (tv) => tv.setIsMuted(isMuted));
 }
 
-export function setTelevisionSource(satellite: Device, tvs: FoundDevices, source: string): Promise<string> {
-  return changeTelevisions(tvs, async (tv) => {
-    const capability = tv.getCapabilityInstance('TELEVISION');
-    const match = capability.getAvailableSources().find(({ label }) => normalise(label) === normalise(source));
+export async function setTelevisionSource(satellite: Device, tvs: FoundDevices, source: string): Promise<string> {
+  const [tv] = tvs.devices;
 
-    if (match === undefined) {
-      return `I don't know a channel called ${source}.`;
-    }
+  if (tv === undefined) {
+    return confirm(tvs, 'TVs');
+  }
 
-    // Not awaited: waking the TV and waiting for it to take key presses runs past the proxy's wait for a reply.
-    capability.setCurrentSource(match.label)
-      .catch((error) => {
-        logger.error(error);
+  const capability = tv.getCapabilityInstance('TELEVISION');
+  const match = capability.getAvailableSources().find(({ label }) => normalise(label) === normalise(source));
 
-        return satellite.getCapabilityInstance('SPEAKER').emitSound([{ text: `Sorry, I couldn't put ${match.label} on.` }]);
-      })
-      .catch((error) => logger.error(error));
+  if (match === undefined) {
+    return `I don't know a channel called ${source}.`;
+  }
 
-    return match.kind === 'guide' ? 'Opening the TV guide.' : `Putting ${match.label} on.`;
-  });
+  // Not awaited: waking the TV and waiting for it to take key presses runs past the proxy's wait for a reply.
+  capability.setCurrentSource(match.label)
+    .catch((error) => {
+      logger.error(error);
+
+      return satellite.getCapabilityInstance('SPEAKER').emitSound([{ text: `Sorry, I couldn't put ${match.label} on.` }]);
+    })
+    .catch((error) => logger.error(error));
+
+  return match.kind === 'guide' ? 'Opening the TV guide.' : `Putting ${match.label} on.`;
 }
 
 export async function describeTemperature(sensors: FoundDevices): Promise<string> {
