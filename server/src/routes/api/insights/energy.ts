@@ -76,7 +76,7 @@ export async function powerHandler(req: Request, res: Response) {
 
   const energyCost = costDevice.getCapabilityInstance('ENERGY_COST');
   const [powerSeries, unitRate, wholeDaysUnitRates] = await Promise.all([
-    asyncMap(devices.flatMap(monitoredLoadsFor), async ({ label, energyMonitor }) => ({
+    asyncMap(devices.filter((device) => !device.hasCapabilityType('LIGHT')).flatMap(monitoredLoadsFor), async ({ label, energyMonitor }) => ({
       data: await mapNumericHistoryToResponse((hs) => energyMonitor.getCurrentPowerHistory(hs), selector),
       label
     })),
