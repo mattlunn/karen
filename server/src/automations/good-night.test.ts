@@ -2,6 +2,7 @@ type PressEvent = { start: Date; getCapabilityInstance: () => { providerInstance
 
 const mockOn: Record<string, boolean> = {};
 const mockBroken = new Set<string>();
+const mockUnreachable = new Set<string>();
 const mockHandlers: { pressed?: (event: PressEvent) => Promise<void> } = {};
 const mockNotify = jest.fn();
 const mockEmitSound = jest.fn();
@@ -14,7 +15,9 @@ function mockDevice(name: string) {
         throw new Error('No response');
       }
 
-      mockOn[name] = isOn;
+      if (!mockUnreachable.has(name)) {
+        mockOn[name] = isOn;
+      }
     }
   };
 
@@ -51,7 +54,7 @@ async function pressTwice(gapMs: number, buttonName?: string) {
 
   const second = press(buttonName);
 
-  await jest.advanceTimersByTimeAsync(5000);
+  await jest.advanceTimersByTimeAsync(15000);
   await Promise.all([first, second]);
 }
 
@@ -60,6 +63,7 @@ describe('good-night', () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockBroken.clear();
+    mockUnreachable.clear();
     Object.assign(mockOn, { 'Light A': true, 'Light B': true, 'Light C': false, 'Switch A': true, 'Switch B': true });
 
     goodNight({ lightName: 'Light A', buttonName: 'Switch 1', switchNames: ['Switch A'], speakerName: 'Speaker' });
@@ -105,15 +109,19 @@ describe('good-night', () => {
     expect(mockOn['Light A']).toBe(false);
   });
 
-  it('still turns off everything else when a device fails, and reports it', async () => {
-    mockBroken.add('Light B');
+  it.each([
+    ['rejects the command', mockBroken],
+    ['accepts the command but stays on', mockUnreachable]
+  ])('turns off everything else and says so when a device %s', async (_description, failures) => {
+    failures.add('Light B');
     await pressTwice(400);
 
     expect(mockOn['Light A']).toBe(false);
     expect(mockOn['Switch A']).toBe(false);
+    expect(mockEmitSound).toHaveBeenCalledWith([{ text: "Good night, but I couldn't turn off Light B." }]);
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
       severity: 'warning',
-      message: "🌙 Good night didn't work for Light B"
+      message: "🌙 Good night, but I couldn't turn off Light B"
     }));
   });
 });

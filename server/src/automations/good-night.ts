@@ -11,6 +11,9 @@ const DOUBLE_PRESS_MS = 1000;
 // The dimmer toggles its own light about 400ms after each press, which would undo an earlier command.
 const DIMMER_SETTLE_MS = 1000;
 
+const CONFIRM_OFF_TIMEOUT_MS = 10000;
+const CONFIRM_OFF_POLL_MS = 500;
+
 export const parameters = z.object({
   lightName: z.string(),
   buttonName: z.string(),
@@ -18,11 +21,24 @@ export const parameters = z.object({
   speakerName: z.string()
 });
 
-async function turnOffIfOn(device: Device, type: 'LIGHT' | 'SWITCH'): Promise<void> {
+// Some integrations accept a command for a device they can't reach, so only its reported state shows that it worked.
+async function turnOffAndConfirm(device: Device, type: 'LIGHT' | 'SWITCH'): Promise<void> {
   const capability = device.getCapabilityInstance(type);
 
-  if (await capability.getIsOn()) {
-    await capability.setIsOn(false);
+  if (!await capability.getIsOn()) {
+    return;
+  }
+
+  await capability.setIsOn(false);
+
+  const giveUpAt = dayjs().add(CONFIRM_OFF_TIMEOUT_MS, 'millisecond');
+
+  while (await capability.getIsOn()) {
+    if (dayjs().isAfter(giveUpAt)) {
+      throw new Error(`${device.name} is still on`);
+    }
+
+    await sleep(CONFIRM_OFF_POLL_MS);
   }
 }
 
@@ -36,33 +52,33 @@ export default function ({ lightName, buttonName, switchNames, speakerName }: z.
       Device.findByNameOrError(speakerName)
     ]);
 
-    const failed: Device[] = [];
+    const stillOn: Device[] = [];
 
-    async function attempt(device: Device, action: () => Promise<void>) {
+    async function turnOff(device: Device, type: 'LIGHT' | 'SWITCH') {
       try {
-        await action();
+        await turnOffAndConfirm(device, type);
       } catch (e) {
-        logger.error(e, `Good night didn't work for ${device.name}`);
-        failed.push(device);
+        logger.error(e, `Good night couldn't turn off ${device.name}`);
+        stillOn.push(device);
       }
     }
 
     await Promise.all([
-      ...lights.map((light) => attempt(light, () => turnOffIfOn(light, 'LIGHT'))),
-      ...switches.map((device) => attempt(device, () => turnOffIfOn(device, 'SWITCH')))
+      ...lights.map((light) => turnOff(light, 'LIGHT')),
+      ...switches.map((device) => turnOff(device, 'SWITCH'))
     ]);
 
-    await attempt(speaker, () => speaker.getCapabilityInstance('SPEAKER').emitSound([{ sound: 'good-night' }]));
+    const problem = `Good night, but I couldn't turn off ${stillOn.map(({ name }) => name).join(' or ')}`;
 
-    if (failed.length > 0) {
-      await Log.notify({
-        severity: 'warning',
-        devices: failed,
-        message: `🌙 Good night didn't work for ${failed.map(({ name }) => name).join(', ')}`
-      });
+    if (stillOn.length > 0) {
+      await Log.notify({ severity: 'warning', devices: stillOn, message: `🌙 ${problem}` });
     } else {
       await Log.notify({ severity: 'info', message: '🌙 Good night: everything is off' });
     }
+
+    await speaker.getCapabilityInstance('SPEAKER').emitSound([
+      stillOn.length > 0 ? { text: `${problem}.` } : { sound: 'good-night' }
+    ]);
   }
 
   DeviceCapabilityEvents.onButtonPressed(
