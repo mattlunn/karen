@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import dayjs from '../dayjs';
 import { BooleanEvent, Device, Log } from '../models';
-import { DeviceCapabilityEvents } from '../models/capabilities';
+import { DeviceCapabilityEvents, type LightInstance, type SwitchInstance } from '../models/capabilities';
 import { createBackgroundTransaction } from '../helpers/newrelic';
 import logger from '../logger';
 import sleep from '../helpers/sleep';
@@ -11,8 +11,7 @@ const DOUBLE_PRESS_MS = 1000;
 // The dimmer toggles its own light about 400ms after each press, which would undo an earlier command.
 const DIMMER_SETTLE_MS = 1000;
 
-const CONFIRM_OFF_TIMEOUT_MS = 10000;
-const CONFIRM_OFF_POLL_MS = 500;
+const CHECK_AFTER_MS = 10000;
 
 export const parameters = z.object({
   lightName: z.string(),
@@ -21,25 +20,12 @@ export const parameters = z.object({
   speakerName: z.string()
 });
 
-// Some integrations accept a command for a device they can't reach, so only its reported state shows that it worked.
-async function turnOffAndConfirm(device: Device, type: 'LIGHT' | 'SWITCH'): Promise<void> {
-  const capability = device.getCapabilityInstance(type);
+type Target = { device: Device; capability: LightInstance | SwitchInstance };
 
-  if (!await capability.getIsOn()) {
-    return;
-  }
+async function whichAreOn(targets: Target[]): Promise<Target[]> {
+  const states = await Promise.all(targets.map(({ capability }) => capability.getIsOn()));
 
-  await capability.setIsOn(false);
-
-  const giveUpAt = dayjs().add(CONFIRM_OFF_TIMEOUT_MS, 'millisecond');
-
-  while (await capability.getIsOn()) {
-    if (dayjs().isAfter(giveUpAt)) {
-      throw new Error(`${device.name} is still on`);
-    }
-
-    await sleep(CONFIRM_OFF_POLL_MS);
-  }
+  return targets.filter((_, i) => states[i]);
 }
 
 export default function ({ lightName, buttonName, switchNames, speakerName }: z.infer<typeof parameters>) {
@@ -52,33 +38,30 @@ export default function ({ lightName, buttonName, switchNames, speakerName }: z.
       Device.findByNameOrError(speakerName)
     ]);
 
-    const stillOn: Device[] = [];
-
-    async function turnOff(device: Device, type: 'LIGHT' | 'SWITCH') {
-      try {
-        await turnOffAndConfirm(device, type);
-      } catch (e) {
-        logger.error(e, `Good night couldn't turn off ${device.name}`);
-        stillOn.push(device);
-      }
-    }
+    const turnedOff = await whichAreOn([
+      ...lights.map((device) => ({ device, capability: device.getCapabilityInstance('LIGHT') })),
+      ...switches.map((device) => ({ device, capability: device.getCapabilityInstance('SWITCH') }))
+    ]);
 
     await Promise.all([
-      ...lights.map((light) => turnOff(light, 'LIGHT')),
-      ...switches.map((device) => turnOff(device, 'SWITCH'))
+      ...turnedOff.map(({ device, capability }) => capability.setIsOn(false).catch((e) => logger.error(e, `Good night couldn't turn off ${device.name}`))),
+      speaker.getCapabilityInstance('SPEAKER').emitSound([{ sound: 'good-night' }]).catch((e) => logger.error(e, "Good night couldn't play its sound"))
     ]);
 
-    const problem = `Good night, but I couldn't turn off ${stillOn.map(({ name }) => name).join(' or ')}`;
+    // Some integrations accept a command for a device they can't reach, so only its reported state shows that it worked.
+    await sleep(CHECK_AFTER_MS);
 
-    if (stillOn.length > 0) {
-      await Log.notify({ severity: 'warning', devices: stillOn, message: `🌙 ${problem}` });
-    } else {
+    const stillOn = (await whichAreOn(turnedOff)).map(({ device }) => device);
+
+    if (stillOn.length === 0) {
       await Log.notify({ severity: 'info', message: '🌙 Good night: everything is off' });
+      return;
     }
 
-    await speaker.getCapabilityInstance('SPEAKER').emitSound([
-      stillOn.length > 0 ? { text: `${problem}.` } : { sound: 'good-night' }
-    ]);
+    const problem = `I couldn't turn off ${stillOn.map(({ name }) => name).join(' or ')}`;
+
+    await Log.notify({ severity: 'warning', devices: stillOn, message: `🌙 ${problem}` });
+    await speaker.getCapabilityInstance('SPEAKER').emitSound([{ text: `${problem}.` }]);
   }
 
   DeviceCapabilityEvents.onButtonPressed(

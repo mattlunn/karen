@@ -5,7 +5,7 @@ const mockBroken = new Set<string>();
 const mockUnreachable = new Set<string>();
 const mockHandlers: { pressed?: (event: PressEvent) => Promise<void> } = {};
 const mockNotify = jest.fn();
-const mockEmitSound = jest.fn();
+const mockEmitSound = jest.fn().mockResolvedValue(undefined);
 
 function mockDevice(name: string) {
   const toggle = {
@@ -77,7 +77,7 @@ describe('good-night', () => {
     await pressTwice(400);
 
     expect(mockOn).toEqual({ 'Light A': false, 'Light B': false, 'Light C': false, 'Switch A': false, 'Switch B': true });
-    expect(mockEmitSound).toHaveBeenCalledWith([{ sound: 'good-night' }]);
+    expect(mockEmitSound.mock.calls).toEqual([[[{ sound: 'good-night' }]]]);
   });
 
   it.each([
@@ -104,7 +104,7 @@ describe('good-night', () => {
     await jest.advanceTimersByTimeAsync(900);
     expect(mockOn['Light A']).toBe(true);
 
-    await jest.advanceTimersByTimeAsync(5000);
+    await jest.advanceTimersByTimeAsync(15000);
     await Promise.all([first, second]);
     expect(mockOn['Light A']).toBe(false);
   });
@@ -118,10 +118,10 @@ describe('good-night', () => {
 
     expect(mockOn['Light A']).toBe(false);
     expect(mockOn['Switch A']).toBe(false);
-    expect(mockEmitSound).toHaveBeenCalledWith([{ text: "Good night, but I couldn't turn off Light B." }]);
+    expect(mockEmitSound).toHaveBeenLastCalledWith([{ text: "I couldn't turn off Light B." }]);
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({
       severity: 'warning',
-      message: "🌙 Good night, but I couldn't turn off Light B"
+      message: "🌙 I couldn't turn off Light B"
     }));
   });
 });
