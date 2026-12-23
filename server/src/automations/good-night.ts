@@ -5,8 +5,6 @@ import { DeviceCapabilityEvents } from '../models/capabilities';
 import { createBackgroundTransaction } from '../helpers/newrelic';
 import logger from '../logger';
 import sleep from '../helpers/sleep';
-import { isWithinTime } from '../helpers/time';
-import { timeString } from './schema';
 
 const DOUBLE_PRESS_MS = 1000;
 
@@ -17,9 +15,7 @@ export const parameters = z.object({
   lightName: z.string(),
   buttonName: z.string(),
   switchNames: z.array(z.string()),
-  speakerName: z.string(),
-  start: timeString,
-  end: timeString
+  speakerName: z.string()
 });
 
 async function turnOffIfOn(device: Device, type: 'LIGHT' | 'SWITCH'): Promise<void> {
@@ -30,7 +26,7 @@ async function turnOffIfOn(device: Device, type: 'LIGHT' | 'SWITCH'): Promise<vo
   }
 }
 
-export default function ({ lightName, buttonName, switchNames, speakerName, start, end }: z.infer<typeof parameters>) {
+export default function ({ lightName, buttonName, switchNames, speakerName }: z.infer<typeof parameters>) {
   let firstPress: { at: Date; wasLightOn: boolean } | null = null;
 
   async function sayGoodNight() {
@@ -87,7 +83,7 @@ export default function ({ lightName, buttonName, switchNames, speakerName, star
 
       firstPress = null;
 
-      if (previousPress.wasLightOn && isWithinTime(start, end, event.start)) {
+      if (previousPress.wasLightOn) {
         await sleep(DIMMER_SETTLE_MS);
         await sayGoodNight();
       }

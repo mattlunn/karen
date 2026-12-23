@@ -21,7 +21,6 @@ function mockDevice(name: string) {
   return { name, getCapabilityInstance: (type: string) => (type === 'SPEAKER' ? { emitSound: mockEmitSound } : toggle) };
 }
 
-jest.mock('../config', () => ({}));
 jest.mock('../logger', () => ({ error: jest.fn() }));
 jest.mock('../helpers/newrelic', () => ({ createBackgroundTransaction: (_name: string, cb: unknown) => cb }));
 jest.mock('../models', () => ({
@@ -58,12 +57,12 @@ async function pressTwice(gapMs: number, buttonName?: string) {
 
 describe('good-night', () => {
   beforeEach(() => {
-    jest.useFakeTimers({ now: new Date('2026-01-10T22:30:00Z') });
+    jest.useFakeTimers();
     jest.clearAllMocks();
     mockBroken.clear();
     Object.assign(mockOn, { 'Light A': true, 'Light B': true, 'Light C': false, 'Switch A': true, 'Switch B': true });
 
-    goodNight({ lightName: 'Light A', buttonName: 'Switch 1', switchNames: ['Switch A'], speakerName: 'Speaker', start: '21:00', end: '03:00 + 1d' });
+    goodNight({ lightName: 'Light A', buttonName: 'Switch 1', switchNames: ['Switch A'], speakerName: 'Speaker' });
   });
 
   afterEach(() => {
@@ -77,22 +76,11 @@ describe('good-night', () => {
     expect(mockEmitSound).toHaveBeenCalledWith([{ sound: 'good-night' }]);
   });
 
-  it('runs after midnight', async () => {
-    jest.setSystemTime(new Date('2026-01-11T01:00:00Z'));
-    await pressTwice(400);
-
-    expect(mockOn['Light B']).toBe(false);
-  });
-
   it.each([
     ['the presses are too far apart', () => pressTwice(2500)],
     ['a different button is pressed', () => pressTwice(400, 'Switch 2')],
     ['the light was off', () => {
       mockOn['Light A'] = false;
-      return pressTwice(400);
-    }],
-    ['it is outside the configured hours', () => {
-      jest.setSystemTime(new Date('2026-01-10T15:00:00Z'));
       return pressTwice(400);
     }]
   ])('does nothing when %s', async (_description, act) => {
