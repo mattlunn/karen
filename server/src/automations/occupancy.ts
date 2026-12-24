@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import bus, { LAST_USER_LEAVES, FIRST_USER_HOME } from '../bus';
 import { Device, Arming, Log, Stay } from '../models';
-import { asyncFilter, joinWithAnd, pluralise } from '../helpers/array';
+import { joinWithAnd, pluralise } from '../helpers/array';
+import { getOpenContactSensors } from '../helpers/contact-sensors';
 import { createBackgroundTransaction } from '../helpers/newrelic';
 import { ArmingMode } from '../models/arming';
 
@@ -26,12 +27,6 @@ async function turnOffLights(): Promise<Device[]> {
   }));
 
   return failedToTurnOff;
-}
-
-async function getOpenContactSensors(): Promise<Device[]> {
-  const sensors = await Device.findByCapabilityType('CONTACT_SENSOR');
-
-  return asyncFilter(sensors, sensor => sensor.getCapabilityInstance('CONTACT_SENSOR').getIsOpen());
 }
 
 function promiseOrAbort<T>(promise: Promise<T>, abortSignal: AbortSignal): Promise<T> {
