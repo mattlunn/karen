@@ -6,7 +6,6 @@ import { createBackgroundTransaction } from '../helpers/newrelic';
 import logger from '../logger';
 import sleep from '../helpers/sleep';
 import { asyncFilter, joinWithAnd } from '../helpers/array';
-import { getOpenContactSensors } from '../helpers/contact-sensors';
 
 // The dimmer toggles its own light about 400ms after each press, which would undo an earlier command.
 const DIMMER_SETTLE_MS = 1000;
@@ -44,9 +43,10 @@ export default function ({ lightName, buttonName, switchNames, speakerName }: z.
   let firstPress: { at: Date; wasLightOn: boolean } | null = null;
 
   async function sayGoodNight() {
-    const [lights, locks, switches, speaker] = await Promise.all([
+    const [lights, locks, contactSensors, switches, speaker] = await Promise.all([
       Device.findByCapabilityType('LIGHT'),
       Device.findByCapabilityType('LOCK'),
+      Device.findByCapabilityType('CONTACT_SENSOR'),
       Promise.all(switchNames.map((name) => Device.findByNameOrError(name))),
       Device.findByNameOrError(speakerName)
     ]);
@@ -70,7 +70,7 @@ export default function ({ lightName, buttonName, switchNames, speakerName }: z.
     const [stillOnTargets, stillUnlocked, open] = await Promise.all([
       whichAreOn(turnedOff),
       getUnlocked(locks),
-      getOpenContactSensors()
+      asyncFilter(contactSensors, (sensor) => sensor.getCapabilityInstance('CONTACT_SENSOR').getIsOpen())
     ]);
     const stillOn = stillOnTargets.map(({ device }) => device);
     const problems: string[] = [];
