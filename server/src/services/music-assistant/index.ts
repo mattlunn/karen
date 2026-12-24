@@ -20,9 +20,10 @@ ProviderDevice.registerProvider('music-assistant', {
       },
 
       async controlPlayback(providerDevice: ProviderDevice, action: PlaybackAction) {
-        const commands = { pause: 'player_queues/pause', resume: 'player_queues/play', stop: 'player_queues/stop', next: 'player_queues/next' };
+        // The player_queues equivalents don't control music cast from the Spotify app, which bypasses Music Assistant's queue.
+        const commands = { pause: 'players/cmd/pause', resume: 'players/cmd/play', stop: 'players/cmd/stop', next: 'players/cmd/next' };
 
-        await command(commands[action], { queue_id: providerDevice.providerId });
+        await command(commands[action], { player_id: providerDevice.providerId });
       },
 
       getAccounts() {
