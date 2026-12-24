@@ -69,6 +69,7 @@ export interface AppConfig {
     secret_access_key: string;
     bucket_name: string;
     bucket_region: string;
+    endpoint?: string;
   };
   location: {
     client_id: string;
