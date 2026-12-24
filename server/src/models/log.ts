@@ -49,7 +49,7 @@ export class Log extends Model<InferAttributes<Log>, InferCreationAttributes<Log
     bus.emit(LOG_CREATED, { log, image, sound });
 
     await log.save();
-    await log.setDevices(devices);
+    await log.setDevices([...new Set(devices.map(({ id }) => id))]);
 
     return log;
   }

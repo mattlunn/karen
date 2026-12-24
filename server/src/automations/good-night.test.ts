@@ -1,6 +1,7 @@
 type PressEvent = { start: Date; getCapabilityInstance: () => { providerInstanceName: string } };
 
 const mockOn: Record<string, boolean> = {};
+const mockDoors = { isLocked: true, isOpen: false, canLock: true };
 const mockBroken = new Set<string>();
 const mockUnreachable = new Set<string>();
 const mockHandlers: { pressed?: (event: PressEvent) => Promise<void> } = {};
@@ -23,7 +24,22 @@ function mockDevice(name: string) {
     }
   };
 
-  return { name, getCapabilityInstance: (type: string) => (type === 'SPEAKER' ? { emitSound: mockEmitSound } : toggle) };
+  const instances: Record<string, unknown> = {
+    LIGHT: toggle,
+    SWITCH: toggle,
+    SPEAKER: { emitSound: mockEmitSound },
+    CONTACT_SENSOR: { getIsOpen: async () => mockDoors.isOpen },
+    LOCK: {
+      getIsLocked: async () => mockDoors.isLocked,
+      setIsLocked: async (isLocked: boolean) => {
+        if (mockDoors.canLock) {
+          mockDoors.isLocked = isLocked;
+        }
+      }
+    }
+  };
+
+  return { name, getCapabilityInstance: (type: string) => instances[type] };
 }
 
 jest.mock('../logger', () => ({ error: jest.fn() }));
@@ -31,7 +47,15 @@ jest.mock('../helpers/newrelic', () => ({ createBackgroundTransaction: (_name: s
 jest.mock('../models', () => ({
   Device: {
     findByNameOrError: async (name: string) => mockDevice(name),
-    findByCapabilityType: async () => ['Light A', 'Light B', 'Light C'].map(mockDevice)
+    findByCapabilityType: async (type: string) => {
+      const names: Record<string, string[]> = {
+        LIGHT: ['Light A', 'Light B', 'Light C'],
+        LOCK: ['Door A'],
+        CONTACT_SENSOR: ['Door B']
+      };
+
+      return names[type].map(mockDevice);
+    }
   },
   Log: { notify: (...args: unknown[]) => mockNotify(...args) }
 }));
@@ -66,6 +90,7 @@ describe('good-night', () => {
     jest.clearAllMocks();
     mockBroken.clear();
     mockUnreachable.clear();
+    Object.assign(mockDoors, { isLocked: true, isOpen: false, canLock: true });
     Object.assign(mockOn, { 'Light A': true, 'Light B': true, 'Light C': false, 'Switch A': true, 'Switch B': true });
 
     goodNight({ lightName: 'Light A', buttonName: 'Switch 1', switchNames: ['Switch A'], speakerName: 'Speaker' });
@@ -125,5 +150,25 @@ describe('good-night', () => {
       severity: 'warning',
       message: "🌙 I couldn't turn off Light B"
     }));
+  });
+
+  it('locks an unlocked door without speaking', async () => {
+    mockDoors.isLocked = false;
+    await pressTwice(400);
+
+    expect(mockDoors.isLocked).toBe(true);
+    expect(mockEmitSound.mock.calls).toEqual([[[{ sound: 'good-night' }]]]);
+  });
+
+  it.each([
+    ['will not lock', { isLocked: false, canLock: false }, 'The Door A is not locked'],
+    ['is open', { isOpen: true }, 'The Door B is open'],
+    ['will not lock and another is open', { isLocked: false, canLock: false, isOpen: true }, 'The Door A is not locked. The Door B is open']
+  ])('says so when a door %s', async (_description, doors, problem) => {
+    Object.assign(mockDoors, doors);
+    await pressTwice(400);
+
+    expect(mockEmitSound).toHaveBeenLastCalledWith([{ text: `${problem}.` }]);
+    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ severity: 'warning', message: `🌙 ${problem}` }));
   });
 });
