@@ -10,6 +10,7 @@ export class S3 {
         secretAccessKey: options.secret_access_key,
       },
       region: options.bucket_region,
+      endpoint: options.endpoint,
     });
   }
 
