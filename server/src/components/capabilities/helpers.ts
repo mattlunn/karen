@@ -54,9 +54,16 @@ export function getDeviceIcon(device: RestDeviceResponse): IconDefinition {
     return DEVICE_ICONS[device.icon];
   }
 
-  const configs = device.capabilityInstances.map((capability) => registry[capability.type]);
+  const [capability] = [...device.capabilityInstances].sort((a, b) => registry[a.type].priority - registry[b.type].priority);
 
-  return configs.sort((a, b) => a.priority - b.priority)[0]?.icon ?? faQuestion;
+  if (!capability) {
+    return faQuestion;
+  }
+
+  const { icon } = registry[capability.type];
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return typeof icon === 'function' ? (icon as any)(capability) : icon;
 }
 
 export function getFloorPlanButton(device: RestDeviceResponse): ReactNode {

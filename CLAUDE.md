@@ -265,7 +265,7 @@ See `ElectricVehicleInstance.getNextChargeSchedule` (`models/capabilities/electr
 export const registry: CapabilityUIRegistry = {
   LIGHT: {
     priority: 30,  // Lower = shown first
-    icon: faLightbulb,  // The device's icon, from its highest-priority capability
+    icon: faLightbulb,  // The device's icon, from its highest-priority capability. Can be a function of the capability (see LOCK)
     getCapabilityMetrics: (cap, device) => [
       {
         icon: faLightbulb,

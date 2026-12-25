@@ -52,6 +52,7 @@ import {
   faHourglassHalf,
   faCar,
   faLock,
+  faLockOpen,
   faSun,
 } from '@fortawesome/free-solid-svg-icons';
 import type { CapabilityInstanceApiResponse, RestDeviceResponse, DeviceApiResponse } from '../../api/types';
@@ -540,7 +541,7 @@ export const registry: CapabilityUIRegistry = {
 
   LOCK: {
     priority: 35,
-    icon: faLock,
+    icon: (cap) => cap.isLocked.value === false ? faLockOpen : faLock,
     group: 'Doors',
     getFloorPlanButton: (cap, device) => <ToggleButton device={device} isOn={cap.isLocked.value === false} onChange={(isOn) => updateLock(device.id, { isLocked: !isOn })} />,
     getCapabilityMetrics: (cap, device) => [

@@ -166,7 +166,7 @@ export type RoomGroup = 'Doors' | 'Heating' | 'Lights' | 'Switches' | 'Media' | 
  */
 export interface CapabilityUIConfig<T extends CapabilityType> {
   priority: number;
-  icon: IconDefinition;
+  icon: IconDefinition | ((capability: CapabilityInstanceResponse<T>) => IconDefinition);
   group?: RoomGroup;
   getCapabilityMetrics: (
     capability: CapabilityInstanceResponse<T>,
