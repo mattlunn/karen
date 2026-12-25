@@ -541,7 +541,7 @@ export const registry: CapabilityUIRegistry = {
 
   LOCK: {
     priority: 35,
-    icon: (cap) => cap.isLocked.value === false ? faLockOpen : faLock,
+    icon: (cap) => cap.isLocked.value ? faLock : faLockOpen,
     group: 'Doors',
     getFloorPlanButton: (cap, device) => <ToggleButton device={device} isOn={cap.isLocked.value === false} onChange={(isOn) => updateLock(device.id, { isLocked: !isOn })} />,
     getCapabilityMetrics: (cap, device) => [
