@@ -288,20 +288,20 @@ function inRoom(room: string): string {
   return /'s\b/.test(room) ? `in ${room}` : `in the ${room}`;
 }
 
-async function mediaPlayer(satellite: Device, room: string | null): Promise<Device | string> {
-  const { devices: [player] } = await findDevices(satellite, 'MEDIA_PLAYER', room === null ? [] : [room]);
+async function mediaPlayer(satellite: Device, place: string | null): Promise<Device | string> {
+  const { devices: [player] } = await findDevices(satellite, 'MEDIA_PLAYER', place === null ? [] : [place]);
 
   if (player !== undefined) {
     return player;
   }
 
-  const target = room ?? await roomName(satellite.roomId);
+  const target = place ?? await roomName(satellite.roomId);
 
   return target === undefined ? "I don't know which room I'm in." : `There's nothing to play music on ${inRoom(target)}.`;
 }
 
-export async function playMusic(satellite: Device, query: string, type: MediaType, account: string | null, room: string | null, signal?: AbortSignal): Promise<string> {
-  const player = await mediaPlayer(satellite, room);
+export async function playMusic(satellite: Device, query: string, type: MediaType, account: string | null, place: string | null, signal?: AbortSignal): Promise<string> {
+  const player = await mediaPlayer(satellite, place);
 
   if (typeof player === 'string') {
     return player;
@@ -323,13 +323,13 @@ export async function playMusic(satellite: Device, query: string, type: MediaTyp
   await capability.playMedia(result.uri);
 
   const playerRoom = await roomName(player.roomId);
-  const where = room === null || playerRoom === undefined ? '' : ` ${inRoom(playerRoom)}`;
+  const where = place === null || playerRoom === undefined ? '' : ` ${inRoom(playerRoom)}`;
 
   return result.artists.length === 0 ? `Playing ${result.name}${where}.` : `Playing ${result.name} by ${result.artists.join(' and ')}${where}.`;
 }
 
-export async function controlMusic(satellite: Device, action: PlaybackAction, room: string | null): Promise<string> {
-  const player = await mediaPlayer(satellite, room);
+export async function controlMusic(satellite: Device, action: PlaybackAction, place: string | null): Promise<string> {
+  const player = await mediaPlayer(satellite, place);
 
   if (typeof player === 'string') {
     return player;
@@ -340,8 +340,8 @@ export async function controlMusic(satellite: Device, action: PlaybackAction, ro
   return 'OK.';
 }
 
-export async function setMusicVolume(satellite: Device, volume: number, relative: boolean, room: string | null): Promise<string> {
-  const player = await mediaPlayer(satellite, room);
+export async function setMusicVolume(satellite: Device, volume: number, relative: boolean, place: string | null): Promise<string> {
+  const player = await mediaPlayer(satellite, place);
 
   if (typeof player === 'string') {
     return player;
@@ -379,6 +379,7 @@ export async function describeHome(satellite: Device): Promise<string> {
   const nameOf = (roomId: number | null) => rooms.find((room) => room.id === roomId)?.name;
   const withRooms = (devices: Device[]) => devices.map((device) => (nameOf(device.roomId) === undefined ? device.name : `${device.name} (${nameOf(device.roomId)})`)).join(', ');
   const roomsOf = (devices: Device[]) => [...new Set(devices.map((device) => nameOf(device.roomId)).filter((room) => room !== undefined))].join(', ');
+  const musicPlaces = [...new Set(mediaPlayers.map((player) => nameOf(player.roomId) ?? player.name))].join(', ');
   const here = nameOf(satellite.roomId);
   const [defaultAccount, ...otherAccounts] = [...new Set(mediaPlayers.flatMap((player) => player.getCapabilityInstance('MEDIA_PLAYER').getAccounts()))];
 
@@ -391,7 +392,7 @@ export async function describeHome(satellite: Device): Promise<string> {
     `Ovens: ${withRooms(ovens)}.`,
     `Rooms with heating controls: ${roomsOf(thermostats)}.`,
     `Rooms with temperature sensors: ${roomsOf(sensors)}.`,
-    `Rooms music can play in: ${roomsOf(mediaPlayers)}.`,
+    `Places music can play: ${musicPlaces}.`,
     defaultAccount === undefined ? 'There are no Spotify accounts.' : `Spotify accounts: ${defaultAccount} (the default)${otherAccounts.map((name) => `, ${name}`).join('')}.`,
     `It's ${dayjs().format('dddd D MMMM YYYY, HH:mm')}.`,
   ].join('\n');

@@ -15,8 +15,10 @@ export interface Player {
 
 interface MusicAssistantPlayer {
   player_id: string;
+  type: string;
   available: boolean;
   volume_level: number | null;
+  group_volume: number;
   playback_state: string;
 }
 
@@ -48,7 +50,7 @@ function toPlayer(player: MusicAssistantPlayer): Player {
   return {
     id: player.player_id,
     isAvailable: player.available,
-    volume: player.volume_level,
+    volume: player.type === 'group' ? player.group_volume : player.volume_level,
     isPlaying: player.playback_state === 'playing',
   };
 }

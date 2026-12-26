@@ -1,5 +1,5 @@
 import { Device, Room } from '../../models';
-import { describeTemperature, findDevices, playMusic, preheatOven, setBrightness, setHeating, setMusicVolume, setSwitches, setTelevisionSource, setTelevisionVolume } from './actions';
+import { describeHome, describeTemperature, findDevices, playMusic, preheatOven, setBrightness, setHeating, setMusicVolume, setSwitches, setTelevisionSource, setTelevisionVolume } from './actions';
 
 jest.mock('../../logger', () => ({ __esModule: true, default: { error: jest.fn() } }));
 jest.mock('../../config', () => ({ __esModule: true, default: {} }));
@@ -289,5 +289,24 @@ describe('playMusic', () => {
 
     expect(await playMusic(satellite, 'song', 'track', 'Jo', null)).toBe("I don't know a Spotify account called Jo.");
     expect(player.mediaPlayer.searchMedia).not.toHaveBeenCalled();
+  });
+
+  it('plays on a group of speakers, which has no room, by its name', async () => {
+    const player = fake('Kitchen Player', 1, ['MEDIA_PLAYER']);
+    const group = fake('Upstairs', null, ['MEDIA_PLAYER']);
+
+    inHouse(player, group);
+
+    expect(await playMusic(satellite, 'song', 'track', null, 'upstairs')).toBe('Playing Song by Band.');
+    expect(group.mediaPlayer.playMedia).toHaveBeenCalledWith('media://song');
+    expect(player.mediaPlayer.playMedia).not.toHaveBeenCalled();
+  });
+});
+
+describe('describeHome', () => {
+  it('lists the rooms music can play in, and groups of speakers by name', async () => {
+    inHouse(fake('Kitchen Player', 1, ['MEDIA_PLAYER']), fake('Upstairs', null, ['MEDIA_PLAYER']));
+
+    expect(await describeHome(satellite)).toContain('Places music can play: Kitchen, Upstairs.');
   });
 });
