@@ -53,18 +53,20 @@ export function VehicleButton({ device, vehicle }: { device: RestDeviceResponse;
   const target = vehicle.chargeSchedule?.targetPercentage ?? null;
   const isCharging = vehicle.isCharging.value === true;
   const isPluggedIn = vehicle.isCableConnected.value === true;
+  const isAway = vehicle.isAtHome.value === false;
 
   return (
     <UnstyledButton
       className={classNames(styles.pill, styles.vehicle)}
       onClick={() => navigate(`/device/${device.id}`)}
-      aria-label={`${device.name}: ${charge ?? '-'}%${isCharging ? ', charging' : ''}`}
+      aria-label={`${device.name}: ${charge ?? '-'}%${isCharging ? ', charging' : ''}${isAway ? ', away' : ''}`}
     >
       <div className={styles.vehicleReading}>
         <FontAwesomeIcon icon={faBolt} color={isCharging ? GREEN : undefined} />
         <strong>{charge ?? '-'}%</strong>
         {isCharging && target !== null && <span>→ {target}%</span>}
         {!isCharging && isPluggedIn && <span>plugged in</span>}
+        {isAway && <span>away</span>}
       </div>
       {isCharging && (
         <div className={styles.chargeBar}>

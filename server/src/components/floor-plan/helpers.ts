@@ -19,6 +19,12 @@ export function getLightTints(plan: FloorPlan, devicesById: Map<number, RestDevi
   });
 }
 
+export function isVehicleAway(plan: FloorPlan, devicesById: Map<number, RestDeviceResponse>): boolean {
+  return plan.deviceGroups
+    .flatMap((group) => group.devices)
+    .some(({ deviceId }) => findCapabilityInstance(devicesById.get(deviceId), 'ELECTRIC_VEHICLE')?.isAtHome.value === false);
+}
+
 export interface DoorShape {
   gap: FloorPlanLine;
   hinge: FloorPlanPoint;

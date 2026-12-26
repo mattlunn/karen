@@ -1,5 +1,5 @@
 import type { DeviceIcon, FloorPlan, FloorPlanDoor, FloorPlanPoint, RestDeviceResponse } from '../../api/types';
-import { chooseClimateDetail, getDoorShape, getHeaderSpan, getLightTints } from './helpers';
+import { chooseClimateDetail, getDoorShape, getHeaderSpan, getLightTints, isVehicleAway } from './helpers';
 
 function state<T>(value: T) {
   return { start: '', end: null, lastReported: '', value };
@@ -43,6 +43,20 @@ describe('getLightTints', () => {
 
   it('leaves out lights that are off or have their own icon', () => {
     expect(getLightTints(plan, devices(light(1, false, null, null, 1), light(3, true, null, 'star', 2)))).toEqual([]);
+  });
+});
+
+describe('isVehicleAway', () => {
+  const vehicle = (id: number, isAtHome: boolean | null) => ({
+    id,
+    capabilityInstances: [{ type: 'ELECTRIC_VEHICLE', isAtHome: state(isAtHome) }],
+  } as unknown as RestDeviceResponse);
+
+  it('is away only when a vehicle on the plan is known not to be at home', () => {
+    expect(isVehicleAway(plan, devices(vehicle(1, false)))).toBe(true);
+    expect(isVehicleAway(plan, devices(vehicle(1, true)))).toBe(false);
+    expect(isVehicleAway(plan, devices(vehicle(1, null)))).toBe(false);
+    expect(isVehicleAway(plan, devices(vehicle(9, false)))).toBe(false);
   });
 });
 
