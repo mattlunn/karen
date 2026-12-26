@@ -150,18 +150,18 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
       query: z.string().describe('What to search Spotify for, e.g. "hot potato the wiggles" or "relaxing jazz".'),
       type: z.enum(['track', 'artist', 'album', 'playlist']),
       account: z.string().nullable().describe('Whose Spotify, as listed, only if someone asked for theirs; otherwise null for the default.'),
-      room: z.string().nullable().describe('A place music can play, exactly as listed, or null for the room the speaker is in.'),
+      place: z.string().nullable().describe('A place music can play, exactly as listed, or null for the room the speaker is in.'),
     }),
-    run: (satellite, { query, type, account, room }, signal) => playMusic(satellite, query, type, account, room, signal),
+    run: (satellite, { query, type, account, place }, signal) => playMusic(satellite, query, type, account, place, signal),
   }),
   control_music: houseTool({
     description: 'Pause, resume, stop or skip the music.',
     resultIsSpokenReply: true,
     input: z.object({
       action: z.enum(['pause', 'resume', 'stop', 'next']),
-      room: z.string().nullable().describe('A place music can play, exactly as listed, or null for the room the speaker is in.'),
+      place: z.string().nullable().describe('A place music can play, exactly as listed, or null for the room the speaker is in.'),
     }),
-    run: (satellite, { action, room }) => controlMusic(satellite, action, room),
+    run: (satellite, { action, place }) => controlMusic(satellite, action, place),
   }),
   set_music_volume: houseTool({
     description: 'Set how loud the music is, from 0 to 100.',
@@ -169,9 +169,9 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
     input: z.object({
       volume: z.number().describe('A level, or with relative, the change, e.g. -10 for quieter.'),
       relative: z.boolean(),
-      room: z.string().nullable().describe('A place music can play, exactly as listed, or null for the room the speaker is in.'),
+      place: z.string().nullable().describe('A place music can play, exactly as listed, or null for the room the speaker is in.'),
     }),
-    run: (satellite, { volume, relative, room }) => setMusicVolume(satellite, volume, relative, room),
+    run: (satellite, { volume, relative, place }) => setMusicVolume(satellite, volume, relative, place),
   }),
   get_forecast: houseTool({
     description: 'The forecast for home: current conditions, the next 24 hours by hour, and the next 7 days.',

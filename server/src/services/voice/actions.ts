@@ -288,20 +288,20 @@ function inRoom(room: string): string {
   return /'s\b/.test(room) ? `in ${room}` : `in the ${room}`;
 }
 
-async function mediaPlayer(satellite: Device, room: string | null): Promise<Device | string> {
-  const { devices: [player] } = await findDevices(satellite, 'MEDIA_PLAYER', room === null ? [] : [room]);
+async function mediaPlayer(satellite: Device, place: string | null): Promise<Device | string> {
+  const { devices: [player] } = await findDevices(satellite, 'MEDIA_PLAYER', place === null ? [] : [place]);
 
   if (player !== undefined) {
     return player;
   }
 
-  const target = room ?? await roomName(satellite.roomId);
+  const target = place ?? await roomName(satellite.roomId);
 
   return target === undefined ? "I don't know which room I'm in." : `There's nothing to play music on ${inRoom(target)}.`;
 }
 
-export async function playMusic(satellite: Device, query: string, type: MediaType, account: string | null, room: string | null, signal?: AbortSignal): Promise<string> {
-  const player = await mediaPlayer(satellite, room);
+export async function playMusic(satellite: Device, query: string, type: MediaType, account: string | null, place: string | null, signal?: AbortSignal): Promise<string> {
+  const player = await mediaPlayer(satellite, place);
 
   if (typeof player === 'string') {
     return player;
@@ -323,13 +323,13 @@ export async function playMusic(satellite: Device, query: string, type: MediaTyp
   await capability.playMedia(result.uri);
 
   const playerRoom = await roomName(player.roomId);
-  const where = room === null || playerRoom === undefined ? '' : ` ${inRoom(playerRoom)}`;
+  const where = place === null || playerRoom === undefined ? '' : ` ${inRoom(playerRoom)}`;
 
   return result.artists.length === 0 ? `Playing ${result.name}${where}.` : `Playing ${result.name} by ${result.artists.join(' and ')}${where}.`;
 }
 
-export async function controlMusic(satellite: Device, action: PlaybackAction, room: string | null): Promise<string> {
-  const player = await mediaPlayer(satellite, room);
+export async function controlMusic(satellite: Device, action: PlaybackAction, place: string | null): Promise<string> {
+  const player = await mediaPlayer(satellite, place);
 
   if (typeof player === 'string') {
     return player;
@@ -340,8 +340,8 @@ export async function controlMusic(satellite: Device, action: PlaybackAction, ro
   return 'OK.';
 }
 
-export async function setMusicVolume(satellite: Device, volume: number, relative: boolean, room: string | null): Promise<string> {
-  const player = await mediaPlayer(satellite, room);
+export async function setMusicVolume(satellite: Device, volume: number, relative: boolean, place: string | null): Promise<string> {
+  const player = await mediaPlayer(satellite, place);
 
   if (typeof player === 'string') {
     return player;
