@@ -1,9 +1,9 @@
 import React from 'react';
 import type { FloorPlan, FloorPlanLine, FloorPlanPoint, FloorPlanRoom, RestDeviceResponse } from '../../api/types';
 import { findCapabilityInstance } from '../../helpers/device';
-import { getDoorShape, getLightTints, WALL_THICKNESS } from './helpers';
+import { getDoorShape, getLightTints, isVehicleAway, WALL_THICKNESS } from './helpers';
 import styles from './floor-plan.module.css';
-import { GRAY_0, GRAY_1, GRAY_3, GRAY_6, LIGHT_TINT, RED, RED_TINT, STRIP_BLUE, WALL } from './colors';
+import { GRAY_0, GRAY_1, GRAY_3, GRAY_5, GRAY_6, LIGHT_TINT, RED, RED_TINT, STRIP_BLUE, WALL } from './colors';
 
 const SURFACE_FILL = { standard: '#fff', shaded: GRAY_0, hatched: GRAY_1 };
 const FIXTURE_STYLE = {
@@ -35,7 +35,11 @@ export default function FloorPlanDrawing({ plan, devicesById, onRoomClick }: Flo
         </pattern>
       </defs>
 
-      {fixtures(['carBody', 'carRoof', 'carGlass'])}
+      {isVehicleAway(plan, devicesById)
+        ? plan.fixtures.filter((fixture) => fixture.kind === 'carBody').map((fixture, i) => (
+          <path key={i} d={fixture.path} fill="none" stroke={GRAY_5} strokeWidth={4} strokeDasharray="16 12" />
+        ))
+        : fixtures(['carBody', 'carRoof', 'carGlass'])}
 
       <polygon points={points(plan.walls.exteriorOutside)} fill={WALL} />
       <polygon points={points(plan.walls.exteriorInside)} fill="#fff" />
