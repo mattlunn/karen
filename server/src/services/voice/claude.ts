@@ -150,7 +150,7 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
       query: z.string().describe('What to search Spotify for, e.g. "hot potato the wiggles" or "relaxing jazz".'),
       type: z.enum(['track', 'artist', 'album', 'playlist']),
       account: z.string().nullable().describe('Whose Spotify, as listed, only if someone asked for theirs; otherwise null for the default.'),
-      room: z.string().nullable().describe('A room music can play in, as listed, or null for the room the speaker is in.'),
+      room: z.string().nullable().describe('A place music can play, exactly as listed, or null for the room the speaker is in.'),
     }),
     run: (satellite, { query, type, account, room }, signal) => playMusic(satellite, query, type, account, room, signal),
   }),
@@ -159,7 +159,7 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
     resultIsSpokenReply: true,
     input: z.object({
       action: z.enum(['pause', 'resume', 'stop', 'next']),
-      room: z.string().nullable().describe('A room music can play in, as listed, or null for the room the speaker is in.'),
+      room: z.string().nullable().describe('A place music can play, exactly as listed, or null for the room the speaker is in.'),
     }),
     run: (satellite, { action, room }) => controlMusic(satellite, action, room),
   }),
@@ -169,7 +169,7 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
     input: z.object({
       volume: z.number().describe('A level, or with relative, the change, e.g. -10 for quieter.'),
       relative: z.boolean(),
-      room: z.string().nullable().describe('A room music can play in, as listed, or null for the room the speaker is in.'),
+      room: z.string().nullable().describe('A place music can play, exactly as listed, or null for the room the speaker is in.'),
     }),
     run: (satellite, { volume, relative, room }) => setMusicVolume(satellite, volume, relative, room),
   }),

@@ -379,6 +379,7 @@ export async function describeHome(satellite: Device): Promise<string> {
   const nameOf = (roomId: number | null) => rooms.find((room) => room.id === roomId)?.name;
   const withRooms = (devices: Device[]) => devices.map((device) => (nameOf(device.roomId) === undefined ? device.name : `${device.name} (${nameOf(device.roomId)})`)).join(', ');
   const roomsOf = (devices: Device[]) => [...new Set(devices.map((device) => nameOf(device.roomId)).filter((room) => room !== undefined))].join(', ');
+  const musicPlaces = [...new Set(mediaPlayers.map((player) => nameOf(player.roomId) ?? player.name))].join(', ');
   const here = nameOf(satellite.roomId);
   const [defaultAccount, ...otherAccounts] = [...new Set(mediaPlayers.flatMap((player) => player.getCapabilityInstance('MEDIA_PLAYER').getAccounts()))];
 
@@ -391,7 +392,7 @@ export async function describeHome(satellite: Device): Promise<string> {
     `Ovens: ${withRooms(ovens)}.`,
     `Rooms with heating controls: ${roomsOf(thermostats)}.`,
     `Rooms with temperature sensors: ${roomsOf(sensors)}.`,
-    `Rooms music can play in: ${roomsOf(mediaPlayers)}.`,
+    `Places music can play: ${musicPlaces}.`,
     defaultAccount === undefined ? 'There are no Spotify accounts.' : `Spotify accounts: ${defaultAccount} (the default)${otherAccounts.map((name) => `, ${name}`).join('')}.`,
     `It's ${dayjs().format('dddd D MMMM YYYY, HH:mm')}.`,
   ].join('\n');

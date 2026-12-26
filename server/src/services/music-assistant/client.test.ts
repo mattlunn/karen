@@ -39,13 +39,15 @@ describe('command', () => {
 describe('getPlayers', () => {
   it("reads each player's volume and whether it's playing", async () => {
     fetchMock.mockResolvedValue(Response.json([
-      { player_id: 'player-1', available: true, volume_level: 70, playback_state: 'playing' },
-      { player_id: 'player-2', available: false, volume_level: null, playback_state: 'paused' },
+      { player_id: 'player-1', type: 'player', available: true, volume_level: 70, group_volume: 70, playback_state: 'playing' },
+      { player_id: 'player-2', type: 'player', available: false, volume_level: null, group_volume: 0, playback_state: 'paused' },
+      { player_id: 'group-1', type: 'group', available: true, volume_level: null, group_volume: 60, playback_state: 'idle' },
     ]));
 
     expect(await getPlayers()).toEqual([
       { id: 'player-1', isAvailable: true, volume: 70, isPlaying: true },
       { id: 'player-2', isAvailable: false, volume: null, isPlaying: false },
+      { id: 'group-1', isAvailable: true, volume: 60, isPlaying: false },
     ]);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ command: 'players/all' });
   });
