@@ -1,13 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { UnstyledButton } from '@mantine/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faBolt } from '@fortawesome/free-solid-svg-icons';
+import { faBolt, faCircleExclamation } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
 import type { CapabilityInstanceResponse, DeviceApiResponse, DeviceIcon, RestDeviceResponse } from '../../api/types';
 import { useDeviceUpdate } from '../../hooks/mutations/use-device-mutations';
 import { getDeviceIcon, getDeviceMetrics, getMetricIconColor } from '../capabilities';
-import { AMBER, GREEN, ORANGE } from './colors';
+import { AMBER, GREEN, ORANGE, RED } from './colors';
 import styles from './floor-plan.module.css';
 
 const ON_COLORS: Record<DeviceIcon, string> = { star: AMBER, tree: GREEN, fire: ORANGE };
@@ -20,23 +20,61 @@ function getOnColor(device: RestDeviceResponse) {
   return getMetricIconColor(getDeviceMetrics(device)[0]);
 }
 
+const CONFIRMATION_TIMEOUT_MS = 10000;
+const FAILURE_DISPLAY_MS = 10000;
+
+// A successful request only means the device was sent the command; its new state arrives separately.
+function useConfirmedToggle(isOn: boolean, onChange: (isOn: boolean) => Promise<DeviceApiResponse>) {
+  const { mutate } = useDeviceUpdate(onChange);
+  const [request, setRequest] = useState<{ isOn: boolean; hasFailed: boolean } | null>(null);
+
+  if (request !== null && request.isOn === isOn) {
+    setRequest(null);
+  }
+
+  useEffect(() => {
+    if (request === null) {
+      return;
+    }
+
+    const timeout = request.hasFailed
+      ? setTimeout(() => setRequest(null), FAILURE_DISPLAY_MS)
+      : setTimeout(() => setRequest({ ...request, hasFailed: true }), CONFIRMATION_TIMEOUT_MS);
+
+    return () => clearTimeout(timeout);
+  }, [request]);
+
+  return {
+    isPending: request !== null && !request.hasFailed,
+    hasFailed: request !== null && request.hasFailed,
+    toggle: () => {
+      setRequest({ isOn: !isOn, hasFailed: false });
+      mutate(!isOn, { onError: () => setRequest({ isOn: !isOn, hasFailed: true }) });
+    },
+  };
+}
+
 export function ToggleButton({ device, isOn, brightness = null, onChange }: {
   device: RestDeviceResponse;
   isOn: boolean;
   brightness?: number | null;
   onChange: (isOn: boolean) => Promise<DeviceApiResponse>;
 }) {
-  const { mutate } = useDeviceUpdate(onChange);
+  const { isPending, hasFailed, toggle } = useConfirmedToggle(isOn, onChange);
   const showsBrightness = isOn && device.icon === null && brightness !== null && brightness < 100;
   const issue = getDeviceMetrics(device).slice(1).find((metric) => metric.isIssue);
 
   return (
     <UnstyledButton
-      className={classNames(styles.item, isOn && styles.itemOn)}
-      onClick={() => mutate(!isOn)}
-      aria-label={`${device.name}: ${isOn ? 'on' : 'off'}${showsBrightness ? `, ${brightness}%` : ''}`}
+      className={classNames(styles.item, isOn && styles.itemOn, isPending && styles.itemPending, hasFailed && styles.itemFailed)}
+      onClick={toggle}
+      disabled={isPending}
+      aria-busy={isPending}
+      aria-label={`${device.name}: ${isOn ? 'on' : 'off'}${showsBrightness ? `, ${brightness}%` : ''}${hasFailed ? ', failed to change' : ''}`}
     >
-      <FontAwesomeIcon icon={getDeviceIcon(device)} color={isOn ? getOnColor(device) : undefined} />
+      {hasFailed
+        ? <FontAwesomeIcon icon={faCircleExclamation} color={RED} />
+        : <FontAwesomeIcon icon={getDeviceIcon(device)} color={isOn ? getOnColor(device) : undefined} />}
       {showsBrightness && <span className={styles.itemValue}>{brightness}%</span>}
       {issue && (
         <span className={styles.itemValue} style={{ color: getMetricIconColor(issue) }}>
