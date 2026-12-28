@@ -13,6 +13,10 @@ export interface FoundDevices {
 
 const TV_WORDS = /^(?:tv|telly|television)$/;
 
+function startsWithWords(text: string, words: string): boolean {
+  return `${text} `.startsWith(`${words} `);
+}
+
 export async function findDevices(satellite: Device, capability: CapabilityType, targets: string[]): Promise<FoundDevices> {
   const [devices, rooms] = await Promise.all([Device.findByCapabilityType(capability), Room.findAll()]);
   const chosen = new Set<Device>();
@@ -23,11 +27,11 @@ export async function findDevices(satellite: Device, capability: CapabilityType,
   }
 
   for (const target of targets) {
-    const name = normalise(target);
-    const room = rooms.find((candidate) => normalise(candidate.name) === name);
-    const named = devices.filter((device) => [name, `${name} light`].includes(normalise(device.name))
-      || (TV_WORDS.test(name) && device.hasCapabilityType('TELEVISION')));
-    const matches = named.length > 0 ? named : devices.filter((device) => room !== undefined && device.roomId === room.id);
+    const spokenName = normalise(target);
+    const room = rooms.find((candidate) => normalise(candidate.name) === spokenName);
+    const matchesByName = devices.filter((device) => startsWithWords(normalise(device.name), spokenName)
+      || (TV_WORDS.test(spokenName) && device.hasCapabilityType('TELEVISION')));
+    const matches = matchesByName.length > 0 ? matchesByName : devices.filter((device) => room !== undefined && device.roomId === room.id);
 
     if (matches.length === 0) {
       missing.push(target);

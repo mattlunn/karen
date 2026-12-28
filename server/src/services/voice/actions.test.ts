@@ -85,8 +85,8 @@ describe('findDevices', () => {
   const main = fake('Bedroom Light', 2, ['LIGHT']);
   const closet = fake('Closet Light', 2, ['LIGHT']);
   const pantry = fake('Pantry Light', 1, ['LIGHT']);
-  const lamp = fake('Hall Lamp', 3, ['LIGHT']);
-  const lantern = fake('Hall Lantern', 3, ['LIGHT']);
+  const lamp = fake('Floor Lamp', 3, ['LIGHT']);
+  const lantern = fake('Lantern', 3, ['LIGHT']);
 
   it.each([
     ['only the light named after a room, not the others in it', 'bedroom', [main]],
@@ -97,6 +97,12 @@ describe('findDevices', () => {
     inHouse(main, closet, pantry, lamp, lantern);
 
     expect(await findDevices(satellite, 'LIGHT', [target])).toEqual({ devices: expected, targets: [target], missing: [] });
+  });
+
+  it.each(['', 'bed'])('only matches whole words, not "%s"', async (target) => {
+    inHouse(main, closet);
+
+    expect(await findDevices(satellite, 'LIGHT', [target])).toEqual({ devices: [], targets: [target], missing: [target] });
   });
 });
 
