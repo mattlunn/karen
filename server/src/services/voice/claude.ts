@@ -12,6 +12,9 @@ const MAX_REQUESTS = 3;
 const DEADLINE_MS = 10_000;
 const TOO_SLOW = "Sorry, I couldn't find that out quickly enough.";
 
+const LIGHT_TARGETS = 'Light names, exactly as listed. "The study lights" means only the light named after the study, not the others in or near it; '
+  + 'for every light in a room, name each one. Empty for the room the speaker is in.';
+
 let client: Anthropic | undefined;
 
 interface HouseTool<T extends z.ZodObject> {
@@ -30,7 +33,7 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
     description: 'Turn lights on or off.',
     resultIsSpokenReply: true,
     input: z.object({
-      targets: z.array(z.string()).describe('Light or room names, exactly as listed. Empty for the room the speaker is in.'),
+      targets: z.array(z.string()).describe(LIGHT_TARGETS),
       on: z.boolean(),
     }),
     run: async (satellite, { targets, on }) => setLights(await findDevices(satellite, 'LIGHT', targets), on),
@@ -39,7 +42,7 @@ const TOOLS: Record<string, HouseTool<z.ZodObject>> = {
     description: 'Set how bright lights are, from 1 to 100 percent.',
     resultIsSpokenReply: true,
     input: z.object({
-      targets: z.array(z.string()).describe('Light or room names, exactly as listed. Empty for the room the speaker is in.'),
+      targets: z.array(z.string()).describe(LIGHT_TARGETS),
       brightness: z.number().describe('A percentage, or with relative, the change in percentage points, e.g. -20 for dimmer.'),
       relative: z.boolean(),
     }),

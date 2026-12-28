@@ -81,6 +81,31 @@ beforeEach(() => {
   jest.mocked(Room.findByPk).mockImplementation(async (id) => (rooms.find((room) => room.id === id) ?? null) as Room | null);
 });
 
+describe('findDevices', () => {
+  const main = fake('Bedroom Light', 2, ['LIGHT']);
+  const closet = fake('Closet Light', 2, ['LIGHT']);
+  const pantry = fake('Pantry Light', 1, ['LIGHT']);
+  const lamp = fake('Floor Lamp', 3, ['LIGHT']);
+  const lantern = fake('Lantern', 3, ['LIGHT']);
+
+  it.each([
+    ['only the light named after a room, not the others in it', 'bedroom', [main]],
+    ['a light by its full name', 'Closet Light', [closet]],
+    ["a light named after somewhere that isn't a room", 'pantry', [pantry]],
+    ['every light in a room without one named after it', 'hall', [lamp, lantern]],
+  ])('finds %s', async (_, target, expected) => {
+    inHouse(main, closet, pantry, lamp, lantern);
+
+    expect(await findDevices(satellite, 'LIGHT', [target])).toEqual({ devices: expected, targets: [target], missing: [] });
+  });
+
+  it.each(['', 'bed'])('only matches whole words, not "%s"', async (target) => {
+    inHouse(main, closet);
+
+    expect(await findDevices(satellite, 'LIGHT', [target])).toEqual({ devices: [], targets: [target], missing: [target] });
+  });
+});
+
 describe('describeTemperature', () => {
   it("reads a room's thermostat rather than its other sensors, and says what the heating's set to", async () => {
     inHouse(
