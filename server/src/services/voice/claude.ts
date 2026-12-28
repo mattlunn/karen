@@ -13,7 +13,7 @@ const DEADLINE_MS = 10_000;
 const TOO_SLOW = "Sorry, I couldn't find that out quickly enough.";
 
 const LIGHT_TARGETS = 'Light names, exactly as listed. "The study lights" means only the light named after the study, not the others in or near it; '
-  + 'for every light in a room, name each one. Empty for the room the speaker is in.';
+  + 'for every light in a room, name each one. Empty for "the lights", with no place named.';
 
 let client: Anthropic | undefined;
 

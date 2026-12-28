@@ -99,6 +99,12 @@ describe('findDevices', () => {
     expect(await findDevices(satellite, 'LIGHT', [target])).toEqual({ devices: expected, targets: [target], missing: [] });
   });
 
+  it("finds only the light named after the speaker's room when no place is named", async () => {
+    inHouse(main, closet, pantry);
+
+    expect(await findDevices({ roomId: 2 } as Device, 'LIGHT', [])).toEqual({ devices: [main], targets: [], missing: [] });
+  });
+
   it.each(['', 'bed'])('only matches whole words, not "%s"', async (target) => {
     inHouse(main, closet);
 
