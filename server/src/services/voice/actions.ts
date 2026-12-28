@@ -13,6 +13,10 @@ export interface FoundDevices {
 
 const TV_WORDS = /^(?:tv|telly|television)$/;
 
+function isNamedAfter(light: Device, target: string): boolean {
+  return [normalise(target), `${normalise(target)} light`].includes(normalise(light.name));
+}
+
 export async function findDevices(satellite: Device, capability: CapabilityType, targets: string[]): Promise<FoundDevices> {
   const [devices, rooms] = await Promise.all([Device.findByCapabilityType(capability), Room.findAll()]);
   const chosen = new Set<Device>();
@@ -23,6 +27,13 @@ export async function findDevices(satellite: Device, capability: CapabilityType,
   }
 
   for (const target of targets) {
+    const mainLights = capability === 'LIGHT' ? devices.filter((device) => isNamedAfter(device, target)) : [];
+
+    if (mainLights.length > 0) {
+      mainLights.forEach((device) => chosen.add(device));
+      continue;
+    }
+
     const room = rooms.find((candidate) => normalise(candidate.name) === normalise(target));
     const matches = devices.filter((device) => normalise(device.name) === normalise(target)
       || (room !== undefined && device.roomId === room.id)
