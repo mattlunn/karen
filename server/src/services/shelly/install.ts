@@ -1,9 +1,13 @@
-import { ProviderDevice } from '../../models';
+import { Device, ProviderDevice } from '../../models';
 import config from '../../config';
 import DeviceClient from './client/device';
+import Gen1DeviceClient from './client/gen1-device';
 import Gen2PlusDeviceClient from './client/gen2plus-device';
 
-export async function installWifiDevice(ip: string, name: string, roomId: number): Promise<ProviderDevice> {
+// What's wired to a dimmer that has only one of the two.
+export type DimmerWiring = 'light' | 'switch';
+
+async function setUpWifiProviderDevice(ip: string): Promise<ProviderDevice> {
   const { model, mqttId } = await setUpWifiDevice(ip);
   const providerDevice = await ProviderDevice.findOrBuildByProviderId('shelly', mqttId);
 
@@ -12,7 +16,45 @@ export async function installWifiDevice(ip: string, name: string, roomId: number
 
   delete providerDevice.meta.endpoint;
 
+  return providerDevice;
+}
+
+export async function installWifiDevice(ip: string, name: string, roomId: number): Promise<ProviderDevice> {
+  const providerDevice = await setUpWifiProviderDevice(ip);
+
   await providerDevice.saveWithDevice(name, roomId);
+
+  return providerDevice;
+}
+
+// A detached button doesn't control the dimmer's own output, which is how a dimmer with only a switch wired to it is set up.
+export async function isSwitchOnlyDimmer(ip: string): Promise<boolean> {
+  const client = await DeviceClient.for(ip, config.shelly.user, config.shelly.password);
+
+  if (!(client instanceof Gen1DeviceClient) || await client.getModel() !== 'SHDM-2') {
+    throw new Error(`${ip} is expected to be a Shelly Dimmer 2`);
+  }
+
+  return client.isButtonDetached();
+}
+
+export async function installDimmer(ip: string, wiredTo: DimmerWiring | null, device: Device | { name: string; roomId: number }): Promise<ProviderDevice> {
+  const providerDevice = await setUpWifiProviderDevice(ip);
+
+  if (wiredTo === null) {
+    delete providerDevice.meta.wiredTo;
+  } else {
+    providerDevice.meta.wiredTo = wiredTo;
+  }
+
+  if (device instanceof Device) {
+    providerDevice.deviceId = device.id;
+
+    await providerDevice.save();
+    await providerDevice.syncCapabilityInstances();
+  } else {
+    await providerDevice.saveWithDevice(device.name, device.roomId);
+  }
 
   return providerDevice;
 }

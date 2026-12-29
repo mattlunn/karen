@@ -63,6 +63,10 @@ export default class Gen1DeviceClient {
     return (await this._request('/settings')).name;
   }
 
+  async isButtonDetached() {
+    return (await this._request('/settings')).lights[0].btn_type === 'detached';
+  }
+
   getGeneration() {
     return 1;
   }

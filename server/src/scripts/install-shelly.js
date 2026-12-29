@@ -1,11 +1,11 @@
 import { createInterface } from 'readline/promises';
-import { Room } from '../models';
+import { Device, Room } from '../models';
 import '../services/shelly';
-import { installWifiDevice, setUpWifiDevice, installBluSensor, installPresenceZones, installEnergyMeterChannels, installCapabilityType } from '../services/shelly/install';
+import { installWifiDevice, installDimmer, isSwitchOnlyDimmer, setUpWifiDevice, installBluSensor, installPresenceZones, installEnergyMeterChannels, installCapabilityType } from '../services/shelly/install';
 
 const DEVICE_TYPES = [
   { label: 'Switch / Plug', kind: 'wifi' },
-  { label: 'Dimmer', kind: 'wifi' },
+  { label: 'Dimmer', kind: 'dimmer' },
   { label: 'Fire alarm sensor', kind: 'wifi' },
   { label: 'Energy meter (power monitoring only)', kind: 'wifi' },
   { label: 'Presence sensor (motion, multi-zone)', kind: 'presence' },
@@ -46,6 +46,39 @@ async function askForRoomId(rl) {
   return roomId;
 }
 
+async function askForDimmerWiring(rl, ip) {
+  if (await isSwitchOnlyDimmer(ip)) {
+    console.log('Its button is detached, so it will be installed as just a wall switch');
+    return 'switch';
+  }
+
+  const hasSwitch = await rl.question('Is a wall switch wired to it? (y/n): ');
+
+  if (hasSwitch !== 'y' && hasSwitch !== 'n') {
+    console.log('Not a valid choice');
+    process.exit(1);
+  }
+
+  return hasSwitch === 'y' ? null : 'light';
+}
+
+async function askForDevice(rl) {
+  const existingName = await rl.question('Name of the existing device to add it to (blank to create a new one): ');
+
+  if (existingName === '') {
+    return { name: await rl.question('Name: '), roomId: await askForRoomId(rl) };
+  }
+
+  const device = await Device.findByName(existingName);
+
+  if (device === null) {
+    console.log('No device has that name');
+    process.exit(1);
+  }
+
+  return device;
+}
+
 async function main() {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
 
@@ -79,6 +112,13 @@ async function main() {
 
         await installCapabilityType(device, capabilityType);
       }
+    } else if (type.kind === 'dimmer') {
+      const ip = await rl.question('IP address: ');
+      const wiredTo = await askForDimmerWiring(rl, ip);
+      const target = await askForDevice(rl);
+      const device = await installDimmer(ip, wiredTo, target);
+
+      console.log(`Installed ${device.model} ${device.providerId} as "${target.name}"`);
     } else if (type.kind === 'presence') {
       const ip = await rl.question('IP address: ');
       const name = await rl.question('Name: ');
