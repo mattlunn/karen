@@ -36,6 +36,7 @@ function getClient(): MqttClient {
         `${TOPIC_PREFIX}/+/light/0/status`,
         `${TOPIC_PREFIX}/+/light/0/power`,
         `${TOPIC_PREFIX}/+/input_event/0`,
+        `${TOPIC_PREFIX}/+/input/0`,
         `${TOPIC_PREFIX}/+/status/+`,
         `${TOPIC_PREFIX}/+/events/rpc`,
         `${RPC_SRC}/rpc`,
@@ -149,9 +150,24 @@ async function handleMessage(topic: string, payload: string): Promise<void> {
   }
 
   if (subtopic === 'input_event/0') {
-    // S is a short press; L is a long one, which dims the light.
-    if (providerDevice.hasCapabilityType('BUTTON') && JSON.parse(payload).event === 'S') {
-      await providerDevice.getCapabilityInstance('BUTTON', 'input0').setPressedState(true);
+    if (providerDevice.hasCapabilityType('BUTTON')) {
+      const button = providerDevice.getCapabilityInstance('BUTTON', 'input0');
+      const { event } = JSON.parse(payload);
+
+      // S is a short press, sent on release; L is a long one, sent while the button is still down.
+      if (event === 'S') {
+        await button.setPressedState(true);
+      } else if (event === 'L') {
+        await button.setIsHeldState(true);
+      }
+    }
+
+    return;
+  }
+
+  if (subtopic === 'input/0') {
+    if (providerDevice.hasCapabilityType('BUTTON') && payload === '0') {
+      await providerDevice.getCapabilityInstance('BUTTON', 'input0').setIsHeldState(false);
     }
 
     return;

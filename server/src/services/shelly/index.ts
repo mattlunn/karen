@@ -3,6 +3,7 @@ import { CapabilityType } from '../../models/capabilities';
 import logger from '../../logger';
 import { publishCommand, getSensorSnr, setSensorSnr } from './mqtt';
 import { watchApplianceRuns } from './appliance-runs';
+import type { DimmerWiring } from './install';
 
 const TOPIC_PREFIX = 'shellies';
 
@@ -21,7 +22,14 @@ ProviderDevice.registerProvider('shelly', {
   getCapabilityTypes(providerDevice) {
     switch (providerDevice.model) {
       case 'SHDM-2':       // Shelly Dimmer 2
-        return ['LIGHT', 'ENERGY_MONITOR', 'CONNECTIVITY', 'BUTTON'];
+        switch (providerDevice.meta.wiredTo as DimmerWiring | undefined) {
+          case 'switch':
+            return ['CONNECTIVITY', 'BUTTON'];
+          case 'light':
+            return ['LIGHT', 'ENERGY_MONITOR', 'CONNECTIVITY'];
+          default:
+            return ['LIGHT', 'ENERGY_MONITOR', 'CONNECTIVITY', 'BUTTON'];
+        }
 
       case 'SNPL-00112UK': { // Shelly Plus Plug UK - a generic relay, so what it's wired to determines whether it behaves as a light or a switch
         const capabilityType = providerDevice.meta.capabilityType as ('light' | 'switch' | undefined);
