@@ -1,5 +1,6 @@
 import { createInterface } from 'readline/promises';
 import { Room } from '../models';
+import '../services/shelly';
 import { installWifiDevice, setUpWifiDevice, installBluSensor, installPresenceZones, installEnergyMeterChannels, installCapabilityType } from '../services/shelly/install';
 
 const DEVICE_TYPES = [
