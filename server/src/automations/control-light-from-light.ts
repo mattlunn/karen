@@ -5,37 +5,24 @@ import { createBackgroundTransaction } from '../helpers/newrelic';
 
 export const parameters = z.object({
   controlName: z.string(),
-  lightNames: z.array(z.string()).min(1),
-  syncBrightness: z.boolean().optional()
+  lightNames: z.array(z.string()).min(1)
 });
 
-export default function ({ controlName, lightNames, syncBrightness }: z.infer<typeof parameters>) {
-  // Re-read rather than trust the event, so rapid changes that resolve out of order still converge on the control's current state.
-  async function syncLights() {
-    const control = (await Device.findByNameOrError(controlName)).getCapabilityInstance('LIGHT');
-    const [isOn, brightness] = await Promise.all([control.getIsOn(), control.getBrightness()]);
-
-    await Promise.all(lightNames.map(async (lightName) => {
-      const light = (await Device.findByNameOrError(lightName)).getCapabilityInstance('LIGHT');
-
-      if (isOn && syncBrightness) {
-        // Sent unconditionally, as the light's reported brightness lags behind while it fades.
-        await light.setBrightness(brightness);
-      } else if (await light.getIsOn() !== isOn) {
-        await light.setIsOn(isOn);
-      }
-    }));
-  }
-
+export default function ({ controlName, lightNames }: z.infer<typeof parameters>) {
   DeviceCapabilityEvents.onLightIsOnChanged(
     device => device.name === controlName,
-    createBackgroundTransaction('automations:control-light-from-light:control-changed', syncLights)
-  );
+    createBackgroundTransaction('automations:control-light-from-light:control-changed', async () => {
+      // Re-read rather than trust the event, so rapid toggles that resolve out of order still converge on the control's current state.
+      const control = await Device.findByNameOrError(controlName);
+      const isOn = await control.getCapabilityInstance('LIGHT').getIsOn();
 
-  if (syncBrightness) {
-    DeviceCapabilityEvents.onLightBrightnessChanged(
-      device => device.name === controlName,
-      createBackgroundTransaction('automations:control-light-from-light:brightness-changed', syncLights)
-    );
-  }
+      await Promise.all(lightNames.map(async (lightName) => {
+        const light = await Device.findByNameOrError(lightName);
+
+        if (await light.getCapabilityInstance('LIGHT').getIsOn() !== isOn) {
+          await light.getCapabilityInstance('LIGHT').setIsOn(isOn);
+        }
+      }));
+    })
+  );
 }

@@ -463,6 +463,12 @@
       "type": "boolean",
       "eventName": "pressed",
       "isMomentary": true
+    },
+    {
+      "name": "IsHeld",
+      "isWriteable": false,
+      "type": "boolean",
+      "eventName": "held"
     }
   ]
 }, {
