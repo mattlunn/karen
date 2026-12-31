@@ -70,7 +70,7 @@ export function isDeadlineEngaged(options: EngagementOptions): boolean {
  * slots. Each pass tops the same plan up to its own quota, so a slot an earlier
  * pass has already taken counts toward the next. Every slot records the pass
  * that took it, and charges only up to that pass's own target.
- * Slots beyond the ~31h Octopus itself publishes come from forecast prices
+ * Slots beyond those the supplier has published come from forecast prices
  * (`isEstimated: true`) out to `deadlineEngageDays`, so the deadline pass below
  * always has real or forecast prices for its whole window.
  *

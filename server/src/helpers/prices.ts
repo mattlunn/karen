@@ -42,7 +42,7 @@ export function startOfSlot(date: Date, slotMinutes = SLOT_MINUTES): Date {
  * half-hours into one longer event, so this re-expands them into individual
  * slots - which is what makes count-based slot selection correct.
  *
- * The series is contiguous by construction (Octopus writes forward-dated,
+ * The series is contiguous by construction (the kraken service writes forward-dated,
  * back-to-back rates), so the only open event is the frontier: on a multi-rate
  * series it is the latest half-hour fetched, worth one slot; a lone open event
  * is a flat tariff spanning the whole window. A sub-slot partial at either edge

@@ -17,7 +17,7 @@ import {
   daysToLineData,
   dailyUnitRate,
 } from '../history-helpers';
-import { CURRENT_TARIFF_START } from '../device-helpers';
+import { getCurrentTariffStart } from '../../../helpers/tariffs';
 import { asyncMap } from '../../../helpers/array';
 import dayjs from '../../../dayjs';
 
@@ -248,7 +248,8 @@ function periodTotals(
 export async function deviceSummaryHandler(req: Request, res: Response) {
   const now = new Date();
   const lastMonthSince = dayjs(now).subtract(1, 'month').startOf('day').toDate();
-  const selector = { since: CURRENT_TARIFF_START, until: now };
+  const tariffStart = getCurrentTariffStart();
+  const selector = { since: tariffStart, until: now };
   const { meter, monitored } = await splitMeterFromMonitored();
 
   const costFor = (energyMonitor: EnergyMonitorInstance) =>
@@ -269,7 +270,7 @@ export async function deviceSummaryHandler(req: Request, res: Response) {
   ) => ({
     label,
     deviceId,
-    thisTariff: periodTotals(CURRENT_TARIFF_START, costPence, energy),
+    thisTariff: periodTotals(tariffStart, costPence, energy),
     lastMonth: periodTotals(lastMonthSince, costPence, energy)
   });
 
@@ -295,7 +296,7 @@ export async function deviceSummaryHandler(req: Request, res: Response) {
   }
 
   res.json({
-    thisTariffSince: CURRENT_TARIFF_START.toISOString(),
+    thisTariffSince: tariffStart.toISOString(),
     rows
   } satisfies EnergyDeviceSummaryApiResponse);
 }

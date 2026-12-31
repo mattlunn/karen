@@ -396,7 +396,7 @@ async function applyPlan(providerDevice: ProviderDevice, now: Dayjs, plan: Charg
 
 async function createPlan(providerDevice: ProviderDevice, slots: PriceSlot[], now: Dayjs, chargePercentage: number): Promise<ChargePlan> {
   // With no forward prices this yields an empty plan and nothing charges until
-  // they arrive, pending the admin acting on the Octopus alert.
+  // they arrive, pending the admin acting on the missing-prices alert.
   const plan = planCharge({
     slots,
     now: now.toDate(),

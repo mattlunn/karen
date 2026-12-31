@@ -7,22 +7,23 @@ import { createBackgroundTransaction } from '../../helpers/newrelic';
 import logger from '../../logger';
 import { haveForecastThrough, PriceSlot, repeatLatestDay, toPriceSlots } from '../../helpers/prices';
 import type { CapabilityType } from '../../models/capabilities';
-import { getAgreements, getUnitRates, getStandingCharges, getSmartMeterDeviceId, getTelemetry } from './clients/octopus';
+import { getTariffPeriods } from '../../helpers/tariffs';
+import { getUnitRates, getStandingCharges, getSmartMeterDeviceId, getTelemetry } from './clients/kraken';
 
 const PROVIDER_ID = 'electricity-meter';
 
-// How far ahead of `now` to ask Octopus for unit rates / standing charges.
+// How far ahead of `now` to ask Kraken for unit rates / standing charges.
 // Agile's real horizon peaks at ~31h (the ~16:00 publish covers through 23:00
 // the following day), so 24 would truncate the most valuable part. `period_to`
 // is only an upper bound, so over-asking just returns whatever exists.
 const FORWARD_WINDOW_HOURS = 48;
 
-ProviderDevice.registerProvider('octopus', {
+ProviderDevice.registerProvider('kraken', {
   getCapabilityTypes(): CapabilityType[] {
-    return ['ENERGY_MONITOR', 'ENERGY_COST'];
+    return config.kraken.account === undefined ? ['ENERGY_COST'] : ['ENERGY_MONITOR', 'ENERGY_COST'];
   },
 
-  // Beyond what Octopus has published, assume its latest day repeats, which is
+  // Beyond what the supplier has published, assume its latest day repeats, which is
   // exact for a fixed-window tariff like Cosy. Built per call rather than
   // persisted as events, so a forecast can never be mistaken for - or
   // contaminate the trailing median built from - a settled price.
@@ -40,12 +41,14 @@ ProviderDevice.registerProvider('octopus', {
   },
 
   async synchronize() {
-    const providerDevice = await ProviderDevice.findOrBuildByProviderId('octopus', PROVIDER_ID);
+    const providerDevice = await ProviderDevice.findOrBuildByProviderId('kraken', PROVIDER_ID);
 
-    providerDevice.manufacturer = 'Octopus Energy';
+    providerDevice.manufacturer = 'Kraken';
     providerDevice.model = 'Smart Meter';
 
-    providerDevice.meta.telemetryDeviceId = await getSmartMeterDeviceId(config.octopus.account_number);
+    if (config.kraken.account !== undefined) {
+      providerDevice.meta.telemetryDeviceId = await getSmartMeterDeviceId(config.kraken.account);
+    }
 
     await providerDevice.saveWithDevice('Electricity Meter');
   },
@@ -69,11 +72,11 @@ async function sync<T>(
 }
 
 // Unit rates / standing charges only - current power comes from the live
-// smart-meter telemetry poll below, since Octopus's half-hourly consumption
+// smart-meter telemetry poll below, since the half-hourly consumption
 // endpoint runs ~24h (or more) behind and shouldn't be presented as "current".
 async function pollRates(providerDevice: ProviderDevice) {
   const until = dayjs().add(FORWARD_WINDOW_HOURS, 'hour').toDate();
-  const agreements = await getAgreements();
+  const tariffs = getTariffPeriods();
   const energyCost = providerDevice.getCapabilityInstance('ENERGY_COST');
 
   // Unit rates / standing charges: on Agile, Octopus publishes the next day's
@@ -82,14 +85,14 @@ async function pollRates(providerDevice: ProviderDevice) {
   await sync(
     providerDevice, until,
     () => energyCost.getUnitRateEvent(),
-    (since, to) => getUnitRates(agreements, since, to),
+    (since, to) => getUnitRates(tariffs, since, to),
     (rate) => energyCost.setUnitRateState(rate.value, rate.start)
   );
 
   await sync(
     providerDevice, until,
     () => energyCost.getStandingChargeEvent(),
-    (since, to) => getStandingCharges(agreements, since, to),
+    (since, to) => getStandingCharges(tariffs, since, to),
     (standingCharge) => energyCost.setStandingChargeState(standingCharge.value, standingCharge.start)
   );
 }
@@ -98,7 +101,7 @@ async function pollRates(providerDevice: ProviderDevice) {
 // (on Agile, tomorrow's publish ~16:00-19:00), the DHW / EV schedulers can't
 // plan and just sit off - so tell admins.
 async function checkForwardPricesAvailable() {
-  const providerDevice = await ProviderDevice.findByProviderIdOrError('octopus', PROVIDER_ID);
+  const providerDevice = await ProviderDevice.findByProviderIdOrError('kraken', PROVIDER_ID);
   const now = new Date();
   const until = dayjs(now).add(24, 'hour').toDate();
   const events = await providerDevice.getCapabilityInstance('ENERGY_COST').getUnitRateHistory({ since: now, until });
@@ -107,25 +110,30 @@ async function checkForwardPricesAvailable() {
     return;
   }
 
-  logger.warn('Octopus: no forward prices for the next 24h');
+  logger.warn('Kraken: no forward prices for the next 24h');
 
   await Log.notify({
     severity: 'notice',
     devices: [await providerDevice.getDevice()],
-    message: 'No Octopus prices available for the next 24 hours yet. Devices relying on forecasting (e.g. DHW and EV) are impacted.',
+    message: 'No electricity prices available for the next 24 hours yet. Devices relying on forecasting (e.g. DHW and EV) are impacted.',
   });
 }
 
 // Home Mini telemetry: near-real-time (sub-minute) wattage readings, polled
 // far more frequently than the half-hourly consumption/rates data above.
 async function pollCurrentPower(providerDevice: ProviderDevice) {
+  const { account } = config.kraken;
+
+  if (account === undefined) {
+    return;
+  }
+
   const telemetryDeviceId = providerDevice.meta.telemetryDeviceId as string | undefined;
 
-  // synchronize() persists this and runs fire-and-forget at provider
+  // synchronize() sets both of these up and runs fire-and-forget at provider
   // registration, so it may not have completed yet on a fresh start - skip
-  // this tick and pick it up on the next one rather than calling the API
-  // with no device id.
-  if (!telemetryDeviceId) {
+  // this tick and pick it up on the next one.
+  if (!telemetryDeviceId || !providerDevice.capabilityInstances!.some(({ type }) => type === 'ENERGY_MONITOR')) {
     return;
   }
 
@@ -135,24 +143,24 @@ async function pollCurrentPower(providerDevice: ProviderDevice) {
   await sync(
     providerDevice, now,
     () => energyMonitor.getCurrentPowerEvent(),
-    (since, until) => getTelemetry(telemetryDeviceId, since, until),
+    (since, until) => getTelemetry(account, telemetryDeviceId, since, until),
     (reading) => energyMonitor.setCurrentPowerState(reading.demandWatts, reading.readAt, now)
   );
 }
 
-nowAndSetCron(createBackgroundTransaction('octopus:poll-rates', async () => {
-  const providerDevice = await ProviderDevice.findByProviderIdOrError('octopus', PROVIDER_ID);
+nowAndSetCron(createBackgroundTransaction('kraken:poll-rates', async () => {
+  const providerDevice = await ProviderDevice.findByProviderIdOrError('kraken', PROVIDER_ID);
 
   await pollRates(providerDevice);
-}), config.octopus.poll_rates_cron);
+}), config.kraken.poll_rates_cron);
 
-nowAndSetCron(createBackgroundTransaction('octopus:poll-current-power', async () => {
-  const providerDevice = await ProviderDevice.findByProviderIdOrError('octopus', PROVIDER_ID);
+nowAndSetCron(createBackgroundTransaction('kraken:poll-current-power', async () => {
+  const providerDevice = await ProviderDevice.findByProviderIdOrError('kraken', PROVIDER_ID);
 
   await pollCurrentPower(providerDevice);
-}), config.octopus.poll_current_power_cron);
+}), config.kraken.poll_current_power_cron);
 
 setCron(
-  createBackgroundTransaction('octopus:forward-price-check', checkForwardPricesAvailable),
-  config.octopus.forward_price_check_cron
+  createBackgroundTransaction('kraken:forward-price-check', checkForwardPricesAvailable),
+  config.kraken.forward_price_check_cron
 );

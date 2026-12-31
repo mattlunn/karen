@@ -5,10 +5,7 @@ import { NumericStateApiResponse, BooleanStateApiResponse, EnumStateApiResponse,
 import dayjs from '../../dayjs';
 import { awaitPromises } from '../../helpers/promises';
 import { filterClampAndSortHistory } from '../../helpers/history';
-
-// Averaging across tariffs would blend unrelated rate structures, so per-device
-// unit prices and totals only cover the tariff the house is on now.
-export const CURRENT_TARIFF_START = dayjs.tz('2026-11-08 00:00', 'Europe/London').toDate();
+import { getCurrentTariffStart } from '../../helpers/tariffs';
 
 async function calculateAvgUnitPrice(energyMonitor: EnergyMonitorInstance, since: Date): Promise<number | null> {
   const until = new Date();
@@ -324,7 +321,7 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
     case 'ELECTRIC_VEHICLE': {
       const pencePerMileSince = new Date(Math.max(
         dayjs().subtract(28, 'day').startOf('day').valueOf(),
-        CURRENT_TARIFF_START.getTime(),
+        getCurrentTariffStart().getTime(),
         device.createdAt.getTime()
       ));
 
@@ -360,7 +357,8 @@ export async function getCapabilityData(device: Device, capability: AnyCapabilit
     }
 
     case 'ENERGY_MONITOR': {
-      const avgUnitPriceSince = device.createdAt > CURRENT_TARIFF_START ? device.createdAt : CURRENT_TARIFF_START;
+      const tariffStart = getCurrentTariffStart();
+      const avgUnitPriceSince = device.createdAt > tariffStart ? device.createdAt : tariffStart;
 
       return awaitPromises({
         type: 'ENERGY_MONITOR' as const,
