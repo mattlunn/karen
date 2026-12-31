@@ -122,8 +122,12 @@ function MeterDailyGraph() {
   );
   const section = meter && getDeviceGraphSection(meter, 'energy-daily');
 
-  if (!meter || !section) {
+  if (!devicesData) {
     return <PageLoader />;
+  }
+
+  if (!meter || !section) {
+    return null;
   }
 
   return <GraphSection section={section} deviceId={meter.id} linkedToPageRangeByDefault />;

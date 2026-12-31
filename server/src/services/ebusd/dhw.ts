@@ -153,7 +153,7 @@ async function resolveAutoState(providerDevice: ProviderDevice, heatPump: HeatPu
 
   // Settled prices only, never `getForwardUnitRates` - a real immersion run
   // shouldn't be committed against a forecast. No full forward window yet means
-  // stay off; the octopus service raises the admin alert if prices are overdue.
+  // stay off; the kraken service raises the admin alert if prices are overdue.
   if (!haveForecastThrough(events, until)) {
     return false;
   }

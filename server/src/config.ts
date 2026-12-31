@@ -20,6 +20,18 @@ export interface PreconditioningPreset {
   front_seat_heaters: boolean;
 }
 
+export interface TariffConfig {
+  base_url: string;
+  tariff_code: string;
+  starts_on: string;
+}
+
+export interface AccountConfig {
+  base_url: string;
+  api_key: string;
+  account_number: string;
+}
+
 type FloorPlanPoint = [number, number];
 type FloorPlanLine = [number, number, number, number];
 
@@ -196,14 +208,12 @@ export interface AppConfig {
   raildata: {
     api_key: string;
   };
-  octopus: {
-    api_key: string;
-    account_number: string;
+  kraken: {
+    tariffs: TariffConfig[];
+    account: AccountConfig | undefined;
     poll_rates_cron: string;
     poll_current_power_cron: string;
     forward_price_check_cron: string;
-    mpan: string;
-    serial_number: string;
   };
   vehicle: {
     bridge_url: string;
