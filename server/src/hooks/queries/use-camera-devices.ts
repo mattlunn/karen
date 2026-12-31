@@ -1,4 +1,3 @@
-import type { DevicesApiResponse } from '../../api/types';
 import { useDevices } from './use-devices';
 import { forDeviceCapabilityInstance } from '../../helpers/device';
 
@@ -8,17 +7,13 @@ export interface CameraDevice {
   snapshotUrl: string;
 }
 
-function selectCameras({ devices }: DevicesApiResponse): CameraDevice[] {
-  return forDeviceCapabilityInstance(devices, 'CAMERA', (device, capability) => ({
+export function useCameraDevices(): { cameras: CameraDevice[]; isLoading: boolean } {
+  // Selecting keeps the same array until a camera itself changes, however often other devices update.
+  const { data: cameras, isLoading } = useDevices(({ devices }) => forDeviceCapabilityInstance(devices, 'CAMERA', (device, capability): CameraDevice => ({
     id: device.id,
     name: device.name,
     snapshotUrl: capability.snapshotUrl.value,
-  }));
-}
-
-export function useCameraDevices(): { cameras: CameraDevice[]; isLoading: boolean } {
-  // Selecting keeps the same array until a camera itself changes, however often other devices update.
-  const { data: cameras, isLoading } = useDevices(selectCameras);
+  })));
 
   return { cameras: cameras ?? [], isLoading: isLoading || !cameras };
 }
