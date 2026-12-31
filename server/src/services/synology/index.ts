@@ -16,6 +16,9 @@ import state from '../../state';
 // Migrating, etc.) means the camera isn't actively reachable.
 const SYNOLOGY_CAMERA_STATUS_NORMAL = 1;
 
+const RANGE_EXPORT_FAILED_ERROR_CODE = 550;
+const RANGE_EXPORT_MAX_ATTEMPTS = 5;
+
 type SynologyCamera = { id: number; status: number; enabled: boolean; vendor: string; model: string; newName: string };
 
 // Have a map of camera ids -> timeouts which make the last motion as ended.
@@ -68,6 +71,22 @@ function trimRangeExportPadding(video: Buffer): Buffer {
   return video.subarray(0, end);
 }
 
+// Surveillance Station intermittently fails to start an export of recent footage, and succeeds when asked again.
+async function startRangeExport(params: { camId: string; fromTime: number; toTime: number; fileName: string }): Promise<{ dlid: number }> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'RangeExport', params);
+    } catch (e) {
+      if ((e as { code?: number }).code !== RANGE_EXPORT_FAILED_ERROR_CODE || attempt === RANGE_EXPORT_MAX_ATTEMPTS) {
+        throw e;
+      }
+
+      logger.warn(`Synology: export of camera ${params.camId} failed to start (attempt ${attempt} of ${RANGE_EXPORT_MAX_ATTEMPTS}); retrying`);
+      await sleep(3000);
+    }
+  }
+}
+
 async function captureRecording(eventId: number, providerId: string, startOfRecording: Dayjs, endOfRecording: Dayjs) {
   const recordingToSave = await Recording.findByEventId(eventId) || Recording.build({
     eventId,
@@ -78,7 +97,7 @@ async function captureRecording(eventId: number, providerId: string, startOfReco
   // Give Surveillance Station time to write the end of the footage.
   await sleep(endOfRecording.add(2, 's').toDate());
 
-  const { dlid } = await makeSynologyRequest('SYNO.SurveillanceStation.Recording', 'RangeExport', {
+  const { dlid } = await startRangeExport({
     camId: providerId,
     fromTime: dayjs(recordingToSave.start).unix(),
     toTime: endOfRecording.unix(),
