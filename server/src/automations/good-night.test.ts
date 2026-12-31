@@ -107,13 +107,17 @@ describe('good-night', () => {
     expect(mockEmitSound.mock.calls).toEqual([[[{ sound: 'good-night' }]]]);
   });
 
+  it('says good night when the light was off', async () => {
+    mockOn['Light A'] = false;
+    await pressTwice(400);
+
+    expect(mockOn['Light B']).toBe(false);
+    expect(mockEmitSound).toHaveBeenCalledWith([{ sound: 'good-night' }]);
+  });
+
   it.each([
     ['the presses are too far apart', () => pressTwice(2500)],
-    ['a different button is pressed', () => pressTwice(400, 'Switch 2')],
-    ['the light was off', () => {
-      mockOn['Light A'] = false;
-      return pressTwice(400);
-    }]
+    ['a different button is pressed', () => pressTwice(400, 'Switch 2')]
   ])('does nothing when %s', async (_description, act) => {
     await act();
 

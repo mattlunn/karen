@@ -40,7 +40,7 @@ async function attempt(device: Device, action: () => Promise<void>): Promise<voi
 }
 
 export default function ({ lightName, buttonName, switchNames, speakerName }: z.infer<typeof parameters>) {
-  let firstPress: { at: Date; wasLightOn: boolean } | null = null;
+  let firstPressAt: Date | null = null;
 
   async function sayGoodNight() {
     const [lights, locks, contactSensors, switches, speaker] = await Promise.all([
@@ -105,21 +105,15 @@ export default function ({ lightName, buttonName, switchNames, speakerName }: z.
         return;
       }
 
-      const previousPress = firstPress;
-
-      if (previousPress === null || dayjs(event.start).diff(previousPress.at) > DOUBLE_PRESS_MS) {
-        const light = await Device.findByNameOrError(lightName);
-
-        firstPress = { at: event.start, wasLightOn: await light.getCapabilityInstance('LIGHT').getIsOn() };
+      if (firstPressAt === null || dayjs(event.start).diff(firstPressAt) > DOUBLE_PRESS_MS) {
+        firstPressAt = event.start;
         return;
       }
 
-      firstPress = null;
+      firstPressAt = null;
 
-      if (previousPress.wasLightOn) {
-        await sleep(DIMMER_SETTLE_MS);
-        await sayGoodNight();
-      }
+      await sleep(DIMMER_SETTLE_MS);
+      await sayGoodNight();
     })
   );
 }
