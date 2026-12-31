@@ -9,7 +9,7 @@ import sleep from '../../helpers/sleep';
 import nowAndSetCron from '../../helpers/now-and-set-cron';
 import { createBackgroundTransaction } from '../../helpers/newrelic';
 
-// Z-Wave Fibaro FGMS001: lower value = more sensitive (range 8-255, default 15)
+// Z-Wave Fibaro FGMS-001: lower value = more sensitive (range 8-255, default 15)
 // App model: higher value = more sensitive (range 0-100)
 function zwaveToSensitivity(zwaveValue: number): number {
   return Math.round((255 - zwaveValue) / (255 - 8) * 100);
@@ -20,8 +20,8 @@ function sensitivityToZwave(sensitivity: number): number {
 }
 
 const deviceCapabilitiesMap = new Map<string, CapabilityType[]>([
-  ['Fibargroup FGMS001', ['LIGHT_SENSOR', 'TEMPERATURE_SENSOR', 'MOTION_SENSOR', 'MOTION_SENSOR_SENSITIVITY', 'BATTERY_LEVEL_INDICATOR', 'BATTERY_LOW_INDICATOR', 'CONNECTIVITY']],
-  ['Fibargroup FGD212', ['LIGHT', 'ENERGY_MONITOR', 'CONNECTIVITY']],
+  ['Fibargroup FGMS-001', ['LIGHT_SENSOR', 'TEMPERATURE_SENSOR', 'MOTION_SENSOR', 'MOTION_SENSOR_SENSITIVITY', 'BATTERY_LEVEL_INDICATOR', 'BATTERY_LOW_INDICATOR', 'CONNECTIVITY']],
+  ['Fibargroup FGD-212', ['LIGHT', 'ENERGY_MONITOR', 'CONNECTIVITY']],
   ['Zooz ZSE44', ['TEMPERATURE_SENSOR', 'HUMIDITY_SENSOR', 'BATTERY_LEVEL_INDICATOR', 'BATTERY_LOW_INDICATOR', 'CONNECTIVITY']],
   ['Yale SD-L1000-CH', ['LOCK', 'BATTERY_LEVEL_INDICATOR', 'BATTERY_LOW_INDICATOR', 'CONNECTIVITY']],
   ['Fibargroup FGPB-101', ['BUTTON', 'BATTERY_LEVEL_INDICATOR', 'BATTERY_LOW_INDICATOR']]
@@ -52,7 +52,7 @@ const batteryLevelHandler: DeviceHandler<number> = {
   }
 };
 
-deviceHandlers.set('Fibargroup FGMS001', [
+deviceHandlers.set('Fibargroup FGMS-001', [
   // One motion change arrives as several frames (which ones depends on firmware), and any of them can be lost.
   {
     propertyKey: 'Notification.Home Security.Motion sensor status',
@@ -123,7 +123,7 @@ deviceHandlers.set('AEON Labs ZW100', [
   }
 ]);
 
-deviceHandlers.set('Fibargroup FGD212', [
+deviceHandlers.set('Fibargroup FGD-212', [
   {
     propertyKey: 'Multilevel Switch.currentValue',
     propertyMapper(providerDevice: ProviderDevice, value: number) {
@@ -317,7 +317,7 @@ ProviderDevice.registerProvider('zwave', {
 
         const { makeRequest } = await getClient();
 
-        // FGMS001 is battery-powered and sleeps between check-ins; if it's asleep,
+        // FGMS-001 is battery-powered and sleeps between check-ins; if it's asleep,
         // this command is queued and it's unconfirmed how long the underlying
         // promise takes to settle. Don't let the caller (the API request) hang on
         // that - confirmation arrives later via the Configuration.1 propertyMapper
