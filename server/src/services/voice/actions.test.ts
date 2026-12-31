@@ -105,6 +105,21 @@ describe('findDevices', () => {
     expect(await findDevices({ roomId: 2 } as Device, 'LIGHT', [])).toEqual({ devices: [main], targets: [], missing: [] });
   });
 
+  describe('when there are several TVs', () => {
+    const hallTv = fake('Hall TV', 3, ['TELEVISION']);
+    const bedroomTv = fake('Bedroom TV', 2, ['TELEVISION']);
+
+    it.each([
+      ["the one in the speaker's room", 2, 'TV', [bedroomTv]],
+      ["all of them from a room without one", 1, 'TV', [hallTv, bedroomTv]],
+      ['one in another room by its name', 2, 'Hall TV', [hallTv]],
+    ])('finds %s', async (_, roomId, target, expected) => {
+      inHouse(hallTv, bedroomTv);
+
+      expect((await findDevices({ roomId } as Device, 'TELEVISION', [target])).devices).toEqual(expected);
+    });
+  });
+
   it.each(['', 'bed'])('only matches whole words, not "%s"', async (target) => {
     inHouse(main, closet);
 

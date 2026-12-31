@@ -33,6 +33,7 @@ require('./services/zwave');
 require('./services/pushover');
 require('./services/twilio');
 require('./services/shelly');
+require('./services/samsung-tv');
 require('./services/sony-bravia');
 require('./services/ebusd');
 require('./services/homeconnect');
