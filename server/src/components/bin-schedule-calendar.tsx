@@ -3,6 +3,7 @@ import { YearView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
 import type { CapabilityInstanceResponse } from '../api/types';
 import dayjs from '../dayjs';
+import styles from './bin-schedule-calendar.module.css';
 
 interface BinScheduleCalendarProps {
   bins: Array<{ name: string; capability: CapabilityInstanceResponse<'BIN_COLLECTION'> }>;
@@ -18,12 +19,10 @@ export default function BinScheduleCalendar({ bins }: BinScheduleCalendarProps) 
       const cap = bin.capability;
       const color = cap.color;
 
-      // Extract DTSTART from rrule so the library uses the correct anchor date.
-      // Use UTC midnight (T00:00:00Z) so RRule generates occurrences at midnight UTC —
-      // consistent across DST boundaries. Exdates must also use UTC midnight so the
-      // recurrenceId comparison in expand-recurring-events works year-round.
+      // The library expands recurrences in local wall-clock time, so dtstart and exdate must both
+      // be local midnight (no Z) to match across DST changes.
       const dtstartMatch = cap.rrule.match(/DTSTART:(\d{4})(\d{2})(\d{2})/);
-      const dtstart = dtstartMatch ? `${dtstartMatch[1]}-${dtstartMatch[2]}-${dtstartMatch[3]}T00:00:00Z` : undefined;
+      const dtstart = dtstartMatch ? `${dtstartMatch[1]}-${dtstartMatch[2]}-${dtstartMatch[3]} 00:00:00` : undefined;
 
       // Main recurring series
       result.push({
@@ -35,12 +34,20 @@ export default function BinScheduleCalendar({ bins }: BinScheduleCalendarProps) 
         recurrence: {
           rrule: cap.rrule,
           dtstart,
-          exdate: cap.exdates.map(d => `${d}T00:00:00Z`),
+          exdate: cap.exdates.map(d => `${d} 00:00:00`),
         },
       });
 
       // Override events as one-off events
       for (const override of cap.overrides) {
+        result.push({
+          id: `${bin.name}-moved-${override.originalDate}`,
+          title: `${bin.name} (moved)`,
+          start: `${override.originalDate} 00:00:00`,
+          end: `${override.originalDate} 01:00:00`,
+          color,
+        });
+
         result.push({
           id: `${bin.name}-override-${override.newDate}`,
           title: `${bin.name} (rescheduled)`,
@@ -54,15 +61,18 @@ export default function BinScheduleCalendar({ bins }: BinScheduleCalendarProps) 
     return result;
   }, [bins]);
 
+  const movedDates = new Set(bins.flatMap(bin => bin.capability.overrides.map(o => o.originalDate)));
+
   return (
     <YearView
       date={date}
       onDateChange={setDate}
       events={events}
       mode="static"
-      styles={{
-        yearViewDayIndicator: { width: 12, height: 12, borderRadius: 4 },
-        yearViewDayIndicators: { gap: 2 },
+      getDayProps={(day) => (movedDates.has(day) ? { className: styles.movedDay } : {})}
+      classNames={{
+        yearViewDayIndicator: styles.indicator,
+        yearViewDayIndicators: styles.indicators,
       }}
     />
   );
