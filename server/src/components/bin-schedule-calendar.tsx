@@ -3,6 +3,7 @@ import { YearView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
 import type { CapabilityInstanceResponse } from '../api/types';
 import dayjs from '../dayjs';
+import styles from './bin-schedule-calendar.module.css';
 
 interface BinScheduleCalendarProps {
   bins: Array<{ name: string; capability: CapabilityInstanceResponse<'BIN_COLLECTION'> }>;
@@ -44,7 +45,7 @@ export default function BinScheduleCalendar({ bins }: BinScheduleCalendarProps) 
           title: `${bin.name} (moved)`,
           start: `${override.originalDate} 00:00:00`,
           end: `${override.originalDate} 01:00:00`,
-          color: `color-mix(in srgb, ${color} 25%, transparent)`,
+          color,
         });
 
         result.push({
@@ -68,12 +69,10 @@ export default function BinScheduleCalendar({ bins }: BinScheduleCalendarProps) 
       onDateChange={setDate}
       events={events}
       mode="static"
-      getDayProps={(day) => movedDates.has(day)
-        ? { style: { textDecoration: 'line-through', color: 'var(--mantine-color-dimmed)' } }
-        : {}}
-      styles={{
-        yearViewDayIndicator: { width: 12, height: 12, borderRadius: 4 },
-        yearViewDayIndicators: { gap: 2 },
+      getDayProps={(day) => (movedDates.has(day) ? { className: styles.movedDay } : {})}
+      classNames={{
+        yearViewDayIndicator: styles.indicator,
+        yearViewDayIndicators: styles.indicators,
       }}
     />
   );

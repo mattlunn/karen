@@ -1,0 +1,29 @@
+.indicators {
+  gap: 2px;
+}
+
+.indicator {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+
+.movedDay {
+  color: var(--mantine-color-dimmed);
+  text-decoration: line-through;
+}
+
+/* The bin's colour is the indicator's background, so cover all but a border and a diagonal line of it. */
+.movedDay .indicator::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: 3px;
+  background: linear-gradient(
+    to bottom right,
+    var(--mantine-color-body) calc(50% - 0.75px),
+    transparent calc(50% - 0.75px) calc(50% + 0.75px),
+    var(--mantine-color-body) calc(50% + 0.75px)
+  );
+}
