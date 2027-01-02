@@ -11,8 +11,6 @@ export interface FoundDevices {
   missing: string[];
 }
 
-const TV_WORDS = /^(?:tv|telly|television)$/;
-
 function startsWithWords(text: string, words: string): boolean {
   return `${text} `.startsWith(`${words} `);
 }
@@ -20,8 +18,7 @@ function startsWithWords(text: string, words: string): boolean {
 function matchDevices(devices: Device[], rooms: Room[], target: string): Device[] {
   const spokenName = normalise(target);
   const room = rooms.find((candidate) => normalise(candidate.name) === spokenName);
-  const matchesByName = devices.filter((device) => startsWithWords(normalise(device.name), spokenName)
-    || (TV_WORDS.test(spokenName) && device.hasCapabilityType('TELEVISION')));
+  const matchesByName = devices.filter((device) => startsWithWords(normalise(device.name), spokenName));
 
   return matchesByName.length > 0 ? matchesByName : devices.filter((device) => room !== undefined && device.roomId === room.id);
 }
@@ -38,14 +35,12 @@ export async function findDevices(satellite: Device, capability: CapabilityType,
 
   for (const target of targets) {
     const matches = matchDevices(devices, rooms, target);
-    const tvsInHere = matches.filter((device) => TV_WORDS.test(normalise(target)) && device.roomId === satellite.roomId);
-    const preferred = tvsInHere.length > 0 ? tvsInHere : matches;
 
     if (matches.length === 0) {
       missing.push(target);
     }
 
-    preferred.forEach((device) => chosen.add(device));
+    matches.forEach((device) => chosen.add(device));
   }
 
   return { devices: [...chosen], targets, missing };

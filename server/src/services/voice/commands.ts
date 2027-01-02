@@ -19,6 +19,10 @@ async function local(speech: string | Promise<string>): Promise<Answer> {
   return { speech: await speech, handledBy: 'local', outcome: 'answered' };
 }
 
+async function fallThroughToClaude(satellite: Device, text: string): Promise<Answer> {
+  return { ...await askClaude(text, satellite), handledBy: 'claude', localFellThrough: true };
+}
+
 type DeviceAction = (found: FoundDevices) => Promise<string>;
 
 // Tries each capability in order, and leaves the command to Claude if every one is missing a target.
@@ -31,7 +35,7 @@ async function localOrClaude(satellite: Device, text: string, targets: string[],
     }
   }
 
-  return { ...await askClaude(text, satellite), handledBy: 'claude', localFellThrough: true };
+  return fallThroughToClaude(satellite, text);
 }
 
 // Each pattern also fits things that aren't in the house, like "turn the car's heating off", which are Claude's.
@@ -42,6 +46,16 @@ async function answer(satellite: Device, text: string, intent: Intent | null): P
         LIGHT: (found) => setLights(found, intent.isOn),
         SWITCH: (found) => setSwitches(found, intent.isOn),
       });
+
+    case 'tv_on_off': {
+      const tvs = await findDevices(satellite, 'TELEVISION', intent.targets);
+
+      if (tvs.devices.length === 0) {
+        return fallThroughToClaude(satellite, text);
+      }
+
+      return local(setSwitches(tvs, intent.isOn));
+    }
 
     case 'brightness':
       return localOrClaude(satellite, text, intent.targets, { LIGHT: (found) => setBrightness(found, intent.level, false) });
