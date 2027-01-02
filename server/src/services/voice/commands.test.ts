@@ -65,16 +65,7 @@ describe('respondTo', () => {
 
     expect(await respondTo(satellite, 'Turn the television off')).toBe('OK.');
     expect(findDevices).toHaveBeenCalledWith(satellite, 'TELEVISION', []);
-    expect(setSwitches).toHaveBeenCalledWith(tvs, false);
-  });
-
-  it("leaves it to Claude when there's no TV in the speaker's room", async () => {
-    jest.mocked(findDevices).mockResolvedValue({ devices: [], targets: [], missing: [] });
-    jest.mocked(askClaude).mockResolvedValue({ speech: 'OK.', tools: ['set_switches'], spokenDirectly: true, outcome: 'answered' });
-
-    await respondTo(satellite, 'Turn the television off');
-
-    expect(askClaude).toHaveBeenCalledWith('Turn the television off', satellite);
+    expect(setSwitches).toHaveBeenCalledWith(tvs, false, 'TVs');
   });
 
   it('preheats an oven by name', async () => {

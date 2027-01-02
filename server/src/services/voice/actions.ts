@@ -75,7 +75,7 @@ export async function setBrightness(lights: FoundDevices, brightness: number, re
   return confirm(lights, 'lights');
 }
 
-export async function setSwitches(switches: FoundDevices, isOn: boolean): Promise<string> {
+export async function setSwitches(switches: FoundDevices, isOn: boolean, kind = 'switches'): Promise<string> {
   const results = await Promise.allSettled(switches.devices.map((device) => device.getCapabilityInstance('SWITCH').setIsOn(isOn)));
   const unreachable: string[] = [];
 
@@ -90,7 +90,7 @@ export async function setSwitches(switches: FoundDevices, isOn: boolean): Promis
     return `I couldn't reach the ${unreachable.join(' or the ')}.`;
   }
 
-  return confirm(switches, 'switches');
+  return confirm(switches, kind);
 }
 
 async function withSwitchedOnTv(tvs: FoundDevices, change: (tv: TelevisionInstance) => Promise<void>): Promise<string> {

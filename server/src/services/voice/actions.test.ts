@@ -183,6 +183,15 @@ describe('setSwitches', () => {
 });
 
 describe('TVs', () => {
+  it("says so when there isn't one in the speaker's room", async () => {
+    const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION']);
+
+    inHouse(tv);
+
+    expect(await setSwitches(await findDevices(satellite, 'TELEVISION', []), false, 'TVs')).toBe("I couldn't find any TVs in here.");
+    expect(tv.sw.setIsOn).not.toHaveBeenCalled();
+  });
+
 
   it('turns the volume up from where it is', async () => {
     const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION'], { isOn: true, tvVolume: 18 });
