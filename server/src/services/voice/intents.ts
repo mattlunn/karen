@@ -93,11 +93,11 @@ function deviceTargets(words: string): string[] {
 function onOffIntent(isOn: boolean, words: string): Intent {
   const tv = words.match(/^(?:the )?(?:(.+) )?(?:tv|telly|television)$/);
 
-  if (tv === null) {
-    return { type: 'on_off', isOn, targets: deviceTargets(words) };
+  if (tv) {
+    return { type: 'tv_on_off', isOn, targets: deviceTargets(tv[1] ?? '') };
   }
 
-  return { type: 'tv_on_off', isOn, targets: deviceTargets(tv[1] ?? '') };
+  return { type: 'on_off', isOn, targets: deviceTargets(words) };
 }
 
 function parseOnOff(text: string): Intent | null {
