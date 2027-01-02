@@ -38,13 +38,14 @@ export async function findDevices(satellite: Device, capability: CapabilityType,
 
   for (const target of targets) {
     const matches = matchDevices(devices, rooms, target);
-    const tvsInHere = TV_WORDS.test(normalise(target)) ? matches.filter((device) => device.roomId === satellite.roomId) : [];
+    const tvsInHere = matches.filter((device) => TV_WORDS.test(normalise(target)) && device.roomId === satellite.roomId);
+    const preferred = tvsInHere.length > 0 ? tvsInHere : matches;
 
     if (matches.length === 0) {
       missing.push(target);
     }
 
-    (tvsInHere.length > 0 ? tvsInHere : matches).forEach((device) => chosen.add(device));
+    preferred.forEach((device) => chosen.add(device));
   }
 
   return { devices: [...chosen], targets, missing };
@@ -402,8 +403,9 @@ export async function describeHome(satellite: Device): Promise<string> {
     `Switches: ${withRooms(switches)}.`,
     ...televisions.map((tv) => {
       const channels = tv.getCapabilityInstance('TELEVISION').getAvailableSources().map(({ label }) => label);
+      const withChannels = channels.length === 0 ? '' : `, with channels ${channels.join(', ')}`;
 
-      return `TV: ${withRooms([tv])}${channels.length === 0 ? '' : `, with channels ${channels.join(', ')}`}.`;
+      return `TV: ${withRooms([tv])}${withChannels}.`;
     }),
     `Ovens: ${withRooms(ovens)}.`,
     `Rooms with heating controls: ${roomsOf(thermostats)}.`,

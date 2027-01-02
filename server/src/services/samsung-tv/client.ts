@@ -62,7 +62,7 @@ export default class SamsungTvClient {
   }
 
   async setIsMuted(isMuted: boolean): Promise<void> {
-    await this.#callRenderingControl('SetMute', `<Channel>Master</Channel><DesiredMute>${isMuted ? 1 : 0}</DesiredMute>`);
+    await this.#callRenderingControl('SetMute', `<Channel>Master</Channel><DesiredMute>${Number(isMuted)}</DesiredMute>`);
   }
 
   async #turnOn(): Promise<void> {
@@ -123,7 +123,13 @@ export default class SamsungTvClient {
 
     try {
       await new Promise<void>((resolve, reject) => {
-        socket.send(packet, WAKE_ON_LAN_PORT, this.#wakeHost, (error) => error ? reject(error) : resolve());
+        socket.send(packet, WAKE_ON_LAN_PORT, this.#wakeHost, (error) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve();
+          }
+        });
       });
     } finally {
       socket.close();
@@ -156,6 +162,8 @@ export default class SamsungTvClient {
       url.searchParams.set('token', this.#token);
     }
 
+    const timeoutMs = this.#token === null ? PAIRING_TIMEOUT_MS : this.#timeoutMs;
+
     return new Promise((resolve, reject) => {
       // The TV's certificate is self-signed.
       const socket = new ws(url, { rejectUnauthorized: false });
@@ -166,7 +174,7 @@ export default class SamsungTvClient {
       };
       const timer = setTimeout(
         () => fail(new Error(`Samsung TV ${this.#host} did not accept the connection`)),
-        this.#token === null ? PAIRING_TIMEOUT_MS : this.#timeoutMs
+        timeoutMs
       );
 
       socket.on('error', fail);
