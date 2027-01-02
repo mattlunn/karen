@@ -17,19 +17,11 @@ function startsWithWords(text: string, words: string): boolean {
   return `${text} `.startsWith(`${words} `);
 }
 
-function matchDevices(devices: Device[], rooms: Room[], target: string, satelliteRoom: Room | undefined): Device[] {
+function matchDevices(devices: Device[], rooms: Room[], target: string): Device[] {
   const spokenName = normalise(target);
   const room = rooms.find((candidate) => normalise(candidate.name) === spokenName);
   const matchesByName = devices.filter((device) => startsWithWords(normalise(device.name), spokenName)
     || (TV_WORDS.test(spokenName) && device.hasCapabilityType('TELEVISION')));
-
-  if (TV_WORDS.test(spokenName) && satelliteRoom !== undefined) {
-    const tvsInHere = matchesByName.filter((device) => device.roomId === satelliteRoom.id);
-
-    if (tvsInHere.length > 0) {
-      return tvsInHere;
-    }
-  }
 
   return matchesByName.length > 0 ? matchesByName : devices.filter((device) => room !== undefined && device.roomId === room.id);
 }
@@ -41,17 +33,18 @@ export async function findDevices(satellite: Device, capability: CapabilityType,
   const missing: string[] = [];
 
   if (targets.length === 0 && satelliteRoom !== undefined) {
-    matchDevices(devices, rooms, satelliteRoom.name, satelliteRoom).forEach((device) => chosen.add(device));
+    matchDevices(devices, rooms, satelliteRoom.name).forEach((device) => chosen.add(device));
   }
 
   for (const target of targets) {
-    const matches = matchDevices(devices, rooms, target, satelliteRoom);
+    const matches = matchDevices(devices, rooms, target);
+    const tvsInHere = TV_WORDS.test(normalise(target)) ? matches.filter((device) => device.roomId === satellite.roomId) : [];
 
     if (matches.length === 0) {
       missing.push(target);
     }
 
-    matches.forEach((device) => chosen.add(device));
+    (tvsInHere.length > 0 ? tvsInHere : matches).forEach((device) => chosen.add(device));
   }
 
   return { devices: [...chosen], targets, missing };
