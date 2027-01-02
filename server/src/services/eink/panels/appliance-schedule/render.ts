@@ -64,7 +64,7 @@ function drawStep(ctx: SKRSContext2D, top: number, step: Step) {
 
   if (step.dial !== undefined) {
     drawText(ctx, formatDial(step.dial), STEP_TEXT_X, top + 108, '52px "DejaVu Sans Bold"');
-    drawText(ctx, `Done ${formatTime(step.dial.finishesAt)}`, STEP_TEXT_X, top + 140, '20px "DejaVu Sans"');
+    drawText(ctx, `Done at ${formatTime(step.dial.finishesAt)}`, STEP_TEXT_X, top + 140, '20px "DejaVu Sans"');
   }
 }
 
@@ -82,18 +82,16 @@ function toWashBeforeDryStep(wash: WashBeforeDryStep): Step {
 }
 
 function toDryStep({ wash, dry }: AppliancePlan['washThenDry']): Step {
-  const isNoDelay = dry.dialHours === 0;
-  const moveInstruction = isNoDelay ? 'Move to dryer' : 'Move, set dryer to';
-  const loadInstruction = isNoDelay ? 'No delay needed' : 'Set dryer to';
+  const instruction = dry.dialHours === 0 ? 'Dryer: no delay' : 'Set dryer to';
 
   switch (wash.status) {
     case 'TO_SET':
     case 'RUNNING':
-      return { isDone: false, title: `At ${formatTime(dry.setAt)}`, instruction: moveInstruction, dial: dry };
+      return { isDone: false, title: `At ${formatTime(dry.setAt)}`, instruction, dial: dry };
     case 'FINISHED':
-      return { isDone: false, title: 'Now', instruction: moveInstruction, dial: dry };
+      return { isDone: false, title: 'Now', instruction, dial: dry };
     case 'TOO_LATE':
-      return { isDone: false, title: 'Load to dry?', instruction: loadInstruction, dial: dry };
+      return { isDone: false, title: 'Load to dry?', instruction, dial: dry };
   }
 }
 
