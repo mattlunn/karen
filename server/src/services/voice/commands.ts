@@ -43,6 +43,9 @@ async function answer(satellite: Device, text: string, intent: Intent | null): P
         SWITCH: (found) => setSwitches(found, intent.isOn),
       });
 
+    case 'tv_on_off':
+      return localOrClaude(satellite, text, intent.targets, { TELEVISION: (found) => setSwitches(found, intent.isOn, 'TVs') });
+
     case 'brightness':
       return localOrClaude(satellite, text, intent.targets, { LIGHT: (found) => setBrightness(found, intent.level, false) });
 

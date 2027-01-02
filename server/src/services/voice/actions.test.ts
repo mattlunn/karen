@@ -180,25 +180,25 @@ describe('setSwitches', () => {
 
     expect(await setSwitches(await findDevices(satellite, 'SWITCH', ['lounge tv', 'fireplace']), true)).toBe("I couldn't reach the Lounge TV.");
   });
-
-  it('finds a TV in another room by calling it the TV', async () => {
-    const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION']);
-
-    inHouse(tv, fake('Fireplace', null, ['SWITCH']));
-
-    expect(await setSwitches(await findDevices(satellite, 'SWITCH', ['telly']), false)).toBe('OK.');
-    expect(tv.sw.setIsOn).toHaveBeenCalledWith(false);
-  });
 });
 
 describe('TVs', () => {
+  it("says so when there isn't one in the speaker's room", async () => {
+    const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION']);
+
+    inHouse(tv);
+
+    expect(await setSwitches(await findDevices(satellite, 'TELEVISION', []), false, 'TVs')).toBe("I couldn't find any TVs in here.");
+    expect(tv.sw.setIsOn).not.toHaveBeenCalled();
+  });
+
 
   it('turns the volume up from where it is', async () => {
     const tv = fake('Lounge TV', 2, ['SWITCH', 'TELEVISION'], { isOn: true, tvVolume: 18 });
 
     inHouse(tv);
 
-    expect(await setTelevisionVolume(await findDevices(satellite, 'TELEVISION', ['tv']), 3, true)).toBe('OK.');
+    expect(await setTelevisionVolume(await findDevices(satellite, 'TELEVISION', ['lounge tv']), 3, true)).toBe('OK.');
     expect(tv.television.setVolume).toHaveBeenCalledWith(21);
   });
 
@@ -207,7 +207,7 @@ describe('TVs', () => {
 
     inHouse(tv);
 
-    expect(await setTelevisionVolume(await findDevices(satellite, 'TELEVISION', ['tv']), 20, false)).toBe("The TV's off.");
+    expect(await setTelevisionVolume(await findDevices(satellite, 'TELEVISION', ['lounge tv']), 20, false)).toBe("The TV's off.");
     expect(tv.television.setVolume).not.toHaveBeenCalled();
   });
 
@@ -216,7 +216,7 @@ describe('TVs', () => {
 
     inHouse(tv);
 
-    expect(await setTelevisionSource(satellite, await findDevices(satellite, 'TELEVISION', ['tv']), 'bbc one')).toBe('Putting BBC ONE on.');
+    expect(await setTelevisionSource(satellite, await findDevices(satellite, 'TELEVISION', ['lounge tv']), 'bbc one')).toBe('Putting BBC ONE on.');
     expect(tv.television.setCurrentSource).toHaveBeenCalledWith('BBC ONE');
   });
 
@@ -228,7 +228,7 @@ describe('TVs', () => {
     tv.television.setCurrentSource.mockRejectedValue(new Error('EHOSTUNREACH'));
     inHouse(tv);
 
-    await setTelevisionSource(speaker, await findDevices(speaker, 'TELEVISION', ['tv']), 'BBC ONE');
+    await setTelevisionSource(speaker, await findDevices(speaker, 'TELEVISION', ['lounge tv']), 'BBC ONE');
     await new Promise(setImmediate);
 
     expect(emitSound).toHaveBeenCalledWith([{ text: "Sorry, I couldn't put BBC ONE on." }]);
@@ -239,7 +239,7 @@ describe('TVs', () => {
 
     inHouse(tv);
 
-    expect(await setTelevisionSource(satellite, await findDevices(satellite, 'TELEVISION', ['tv']), 'Dave')).toBe("I don't know a channel called Dave.");
+    expect(await setTelevisionSource(satellite, await findDevices(satellite, 'TELEVISION', ['lounge tv']), 'Dave')).toBe("I don't know a channel called Dave.");
     expect(tv.television.setCurrentSource).not.toHaveBeenCalled();
   });
 });

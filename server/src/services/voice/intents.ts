@@ -1,5 +1,6 @@
 export type Intent =
   | { type: 'on_off'; isOn: boolean; targets: string[] }
+  | { type: 'tv_on_off'; isOn: boolean; targets: string[] }
   | { type: 'brightness'; level: number; targets: string[] }
   | { type: 'temperature'; targets: string[] }
   | { type: 'set_heating'; degrees: number; targets: string[] }
@@ -89,17 +90,27 @@ function deviceTargets(words: string): string[] {
   return target === '' ? [] : [target];
 }
 
+function onOffIntent(isOn: boolean, words: string): Intent {
+  const tv = words.match(/^(?:the )?(?:(.+) )?(?:tv|telly|television)$/);
+
+  if (tv) {
+    return { type: 'tv_on_off', isOn, targets: deviceTargets(tv[1] ?? '') };
+  }
+
+  return { type: 'on_off', isOn, targets: deviceTargets(words) };
+}
+
 function parseOnOff(text: string): Intent | null {
   const onFirst = text.match(/^(?:turn|switch) (on|off) ?(.*)$/);
 
   if (onFirst) {
-    return { type: 'on_off', isOn: onFirst[1] === 'on', targets: deviceTargets(onFirst[2]) };
+    return onOffIntent(onFirst[1] === 'on', onFirst[2]);
   }
 
   const onLast = text.match(/^(?:(?:turn|switch) )?(.*) (on|off)$/);
 
   if (onLast) {
-    return { type: 'on_off', isOn: onLast[2] === 'on', targets: deviceTargets(onLast[1]) };
+    return onOffIntent(onLast[2] === 'on', onLast[1]);
   }
 
   return null;

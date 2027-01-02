@@ -114,6 +114,17 @@ export interface AppConfig {
       password: string;
     };
   };
+  samsung_tv: {
+    devices: {
+      name: string;
+      model: string;
+      host: string;
+      mac: string;
+    }[];
+    wake_on_lan_host: string;
+    poll_cron: string;
+    connect_timeout_milliseconds: number;
+  };
   sony_bravia: {
     devices: {
       name: string;

@@ -6,12 +6,15 @@ const mockBroken = new Set<string>();
 const mockUnreachable = new Set<string>();
 const mockHandlers: { pressed?: (event: PressEvent) => Promise<void> } = {};
 const mockNotify = jest.fn();
+const mockSetIsOn = jest.fn();
 const mockEmitSound = jest.fn().mockResolvedValue(undefined);
 
 function mockDevice(name: string) {
   const toggle = {
     getIsOn: async () => mockOn[name],
     setIsOn: (isOn: boolean) => {
+      mockSetIsOn(name, isOn);
+
       if (mockBroken.has(name)) {
         throw new Error('No response');
       }
@@ -39,7 +42,7 @@ function mockDevice(name: string) {
     }
   };
 
-  return { name, getCapabilityInstance: (type: string) => instances[type] };
+  return { id: name, name, getCapabilityInstance: (type: string) => instances[type] };
 }
 
 jest.mock('../logger', () => ({ error: jest.fn() }));
@@ -51,7 +54,8 @@ jest.mock('../models', () => ({
       const names: Record<string, string[]> = {
         LIGHT: ['Light A', 'Light B', 'Light C'],
         LOCK: ['Door A'],
-        CONTACT_SENSOR: ['Door B']
+        CONTACT_SENSOR: ['Door B'],
+        TELEVISION: ['TV A', 'TV B']
       };
 
       return names[type].map(mockDevice);
@@ -91,7 +95,7 @@ describe('good-night', () => {
     mockBroken.clear();
     mockUnreachable.clear();
     Object.assign(mockDoors, { isLocked: true, isOpen: false, canLock: true });
-    Object.assign(mockOn, { 'Light A': true, 'Light B': true, 'Light C': false, 'Switch A': true, 'Switch B': true });
+    Object.assign(mockOn, { 'Light A': true, 'Light B': true, 'Light C': false, 'Switch A': true, 'Switch B': true, 'TV A': true, 'TV B': false });
 
     goodNight({ lightName: 'Light A', buttonName: 'Switch 1', switchNames: ['Switch A'], speakerName: 'Speaker' });
   });
@@ -100,11 +104,18 @@ describe('good-night', () => {
     jest.useRealTimers();
   });
 
-  it('turns off every light and the configured switches, then plays the sound', async () => {
+  it('turns off every light and TV and the configured switches, then plays the sound', async () => {
     await pressTwice(400);
 
-    expect(mockOn).toEqual({ 'Light A': false, 'Light B': false, 'Light C': false, 'Switch A': false, 'Switch B': true });
+    expect(mockOn).toEqual({ 'Light A': false, 'Light B': false, 'Light C': false, 'Switch A': false, 'Switch B': true, 'TV A': false, 'TV B': false });
     expect(mockEmitSound.mock.calls).toEqual([[[{ sound: 'good-night' }]]]);
+  });
+
+  it('turns a TV off once when it is also a configured switch', async () => {
+    goodNight({ lightName: 'Light A', buttonName: 'Switch 1', switchNames: ['TV A'], speakerName: 'Speaker' });
+    await pressTwice(400);
+
+    expect(mockSetIsOn.mock.calls.filter(([name]) => name === 'TV A')).toEqual([['TV A', false]]);
   });
 
   it('says good night when the light was off', async () => {

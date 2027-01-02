@@ -43,13 +43,16 @@ export default function ({ lightName, buttonName, switchNames, speakerName }: z.
   let firstPressAt: Date | null = null;
 
   async function sayGoodNight() {
-    const [lights, locks, contactSensors, switches, speaker] = await Promise.all([
+    const [lights, locks, contactSensors, tvs, namedSwitches, speaker] = await Promise.all([
       Device.findByCapabilityType('LIGHT'),
       Device.findByCapabilityType('LOCK'),
       Device.findByCapabilityType('CONTACT_SENSOR'),
+      Device.findByCapabilityType('TELEVISION'),
       Promise.all(switchNames.map((name) => Device.findByNameOrError(name))),
       Device.findByNameOrError(speakerName)
     ]);
+
+    const switches = [...tvs, ...namedSwitches.filter(({ id }) => !tvs.some((tv) => tv.id === id))];
 
     const turnedOff = await whichAreOn([
       ...lights.map((device) => ({ device, capability: device.getCapabilityInstance('LIGHT') })),

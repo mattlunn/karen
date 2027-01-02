@@ -58,6 +58,16 @@ describe('respondTo', () => {
     expect(setSwitches).toHaveBeenCalledWith({ devices: [], targets: ['fireplace'], missing: [] }, true);
   });
 
+  it("turns off the TV in the speaker's room", async () => {
+    const tvs = { devices: [{ name: 'Kitchen TV' } as Device], targets: [], missing: [] };
+
+    jest.mocked(findDevices).mockResolvedValue(tvs);
+
+    expect(await respondTo(satellite, 'Turn the television off')).toBe('OK.');
+    expect(findDevices).toHaveBeenCalledWith(satellite, 'TELEVISION', []);
+    expect(setSwitches).toHaveBeenCalledWith(tvs, false, 'TVs');
+  });
+
   it('preheats an oven by name', async () => {
     const ovens = { devices: [], targets: ['oven'], missing: [] };
 
