@@ -23,7 +23,7 @@ micro_wake_word:
     - model: alexa
       id: alexa
       # Lower than the manifest's 0.9, which misses too many wakes; lower still means more false wakes.
-      probability_cutoff: 0.7
+      probability_cutoff: 0.8
 
 # The official config only compiles in the codecs its own sounds use; replies and Karen's sounds are WAV.
 audio:
@@ -34,3 +34,8 @@ audio:
 switch:
   - id: !extend wake_sound
     restore_mode: ALWAYS_OFF
+
+# The decoder writes up to 8192 bytes at once, and busy-waits if that exceeds this buffer (100 ms by default).
+speaker:
+  - id: !extend announcement_resampling_speaker
+    buffer_duration: 500ms
