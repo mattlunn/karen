@@ -3,70 +3,59 @@ import config from '../../../../config';
 import dayjs from '../../../../dayjs';
 import nowAndSetCron from '../../../../helpers/now-and-set-cron';
 import { createBackgroundTransaction } from '../../../../helpers/newrelic';
-import { toPriceSlots } from '../../../../helpers/prices';
-import { EnergyCostInstance } from '../../../../models/capabilities';
+import { PriceSlot, startOfSlot, toPriceSlots } from '../../../../helpers/prices';
 import { registerPanel } from '../../registry';
-import { planAppliance } from './plan';
-import { loadApplianceProfiles } from './profiles';
-import { renderAppliancePanel, AppliancePanelData, AppliancePanelRow, WIDTH, HEIGHT } from './render';
+import { Machine, planAppliances } from './plan';
+import { renderAppliancePanel, WIDTH, HEIGHT } from './render';
 
 const PANEL_ID = 'appliance-schedule';
 
-const SPARKLINE_WINDOW_HOURS = 12;
-const BASELINE_WINDOW_DAYS = 7;
-
-async function findEnergyCostInstance() {
-  const devices = await Device.findByCapabilityType('ENERGY_COST');
-
-  return devices.length === 0 ? null : devices[0].getCapabilityInstance('ENERGY_COST');
-}
+// Enough to hold the previous cheap window, and the two after it.
+const LOOK_BACK_HOURS = 36;
+const LOOK_AHEAD_HOURS = 48;
 
 let cachedPng: Buffer | null = null;
 let cachedJson: unknown = null;
 
-// Flat average pence/kWh over the trailing window - what this appliance
-// "normally" costs to run, against which Now and every bucket are judged.
-async function getBaselinePencePerKwh(energyCost: EnergyCostInstance, now: Date): Promise<number> {
-  const since = dayjs(now).subtract(BASELINE_WINDOW_DAYS, 'day').toDate();
-  const events = await energyCost.getUnitRateHistory({ since, until: now });
-  const slots = toPriceSlots(events, since, now);
-
-  return slots.reduce((sum, slot) => sum + slot.pence, 0) / slots.length;
+function toMachine(machine: typeof config.eink.appliance_schedule.washer): Machine {
+  return {
+    cycleMinutes: machine.cycle_minutes,
+    delayMinHours: machine.delay_min_hours,
+    delayMaxHours: machine.delay_max_hours,
+  };
 }
 
-async function render(): Promise<void> {
-  const energyCost = await findEnergyCostInstance();
+async function getPriceSlots(now: Date): Promise<PriceSlot[]> {
+  const [energyCostDevice] = await Device.findByCapabilityType('ENERGY_COST');
 
-  if (energyCost === null) {
+  if (energyCostDevice === undefined) {
     throw new Error('No ENERGY_COST device found to plan appliance runs against');
   }
 
+  const energyCost = energyCostDevice.getCapabilityInstance('ENERGY_COST');
+  const forward = await energyCost.getForwardUnitRates(dayjs(now).add(LOOK_AHEAD_HOURS, 'hour').toDate());
+  const since = startOfSlot(dayjs(now).subtract(LOOK_BACK_HOURS, 'hour').toDate());
+  const until = forward.at(0)?.start ?? now;
+  const past = toPriceSlots(await energyCost.getUnitRateHistory({ since, until }), since, until);
+
+  return [...past, ...forward];
+}
+
+async function render(): Promise<void> {
+  const { washer, dryer, wash_before_dry_finish_by } = config.eink.appliance_schedule;
   const now = new Date();
-  const profiles = loadApplianceProfiles();
-  // The panel never looks past its sparkline or its longest delay dial.
-  const horizonHours = Math.max(SPARKLINE_WINDOW_HOURS, ...profiles.map(p => p.delayMaxHours));
-  const slots = await energyCost.getForwardUnitRates(dayjs(now).add(horizonHours, 'hour').toDate());
-  const baselinePencePerKwh = await getBaselinePencePerKwh(energyCost, now);
+  const washerDevice = await Device.findByNameOrError(washer.device_name);
+  const plan = planAppliances({
+    slots: await getPriceSlots(now),
+    now,
+    washer: toMachine(washer),
+    dryer: toMachine(dryer),
+    washBeforeDryFinishBy: wash_before_dry_finish_by,
+    latestWasherRun: await washerDevice.getCapabilityInstance('APPLIANCE').getIsRunningEvent(),
+  });
 
-  const rows: AppliancePanelRow[] = profiles.map(profile => ({
-    profile,
-    plan: planAppliance({
-      slots, now, profile, baselinePencePerKwh,
-      negligibleSavingPence: config.eink.appliance_schedule.negligible_saving_pence,
-    }),
-  }));
-
-  const data: AppliancePanelData = { now, priceSlots: slots, sparklineWindowHours: SPARKLINE_WINDOW_HOURS, rows };
-
-  cachedPng = renderAppliancePanel(data);
-  cachedJson = {
-    now: data.now.toISOString(),
-    rows: data.rows.map(row => ({
-      id: row.profile.id,
-      label: row.profile.label,
-      plan: row.plan,
-    })),
-  };
+  cachedPng = renderAppliancePanel(now, plan);
+  cachedJson = { now: now.toISOString(), plan };
 }
 
 nowAndSetCron(createBackgroundTransaction('eink:appliance-schedule:render', render), config.eink.appliance_schedule.render_cron);

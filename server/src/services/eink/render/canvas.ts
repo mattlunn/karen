@@ -28,16 +28,3 @@ export function createPanelCanvas(width: number, height: number): { ctx: SKRSCon
 
   return { ctx, toPng: () => canvas.toBuffer('image/png') };
 }
-
-// A sparse dot pattern rather than a grey fill - the panel is 1-bit at the driver.
-export function ditherFill(ctx: SKRSContext2D, x: number, y: number, w: number, h: number, spacing = 4) {
-  for (let py = y; py < y + h; py += spacing) {
-    for (let px = x; px < x + w; px += spacing) {
-      ctx.fillRect(px, py, 1, 1);
-    }
-  }
-}
-
-export function hairline(ctx: SKRSContext2D, x1: number, y: number, x2: number) {
-  ctx.fillRect(x1, y, x2 - x1, 1);
-}

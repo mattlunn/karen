@@ -12,6 +12,13 @@ export interface AutomationConfig {
   parameters?: Record<string, unknown>;
 }
 
+interface ScheduledAppliance {
+  device_name: string;
+  cycle_minutes: number;
+  delay_min_hours: number;
+  delay_max_hours: number;
+}
+
 export interface PreconditioningPreset {
   temperature: number;
   defrost: boolean;
@@ -242,21 +249,9 @@ export interface AppConfig {
     secret: string;
     appliance_schedule: {
       render_cron: string;
-      transfer_gap_minutes: number;
-      negligible_saving_pence: number;
-      appliances: {
-        id: string;
-        label: string;
-        cycle_minutes: number;
-        power_profile_kwh: number[];
-        delay_min_hours: number;
-        delay_max_hours: number;
-      }[];
-      wash_then_dry: {
-        washer_id: string;
-        dryer_id: string;
-        label: string;
-      };
+      wash_before_dry_finish_by: string;
+      washer: ScheduledAppliance;
+      dryer: ScheduledAppliance;
     };
   };
   immich: {

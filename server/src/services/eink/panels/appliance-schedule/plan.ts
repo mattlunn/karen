@@ -1,200 +1,164 @@
-import dayjs from '../../../../dayjs';
-import { PriceSlot, startOfSlot } from '../../../../helpers/prices';
+import dayjs, { fromLondonWallClock } from '../../../../dayjs';
+import { PriceSlot, SlotBlock, SLOT_MINUTES, groupIntoBlocks, startOfSlot } from '../../../../helpers/prices';
 
-export interface ApplianceProfile {
-  id: string;
-  label: string;
-  // For a composed profile (e.g. wash then dry), the whole sequence, not just the settable leg.
-  fullElapsedDuration: number;
-  // The settable leg's own duration - its dial has no idea what runs after it.
-  dialCycleMinutes: number;
-  powerProfileKwh: number[];
+export interface Machine {
+  cycleMinutes: number;
   delayMinHours: number;
   delayMaxHours: number;
 }
 
-const BUCKET_COUNT = 3;
-
-export interface BaselineComparison {
-  costPence: number;
-  // Signed: positive means pricier than baseline, negative means cheaper.
-  // Divides by the baseline's magnitude, not its signed value, so this stays
-  // correctly signed even when the baseline itself is a payout.
-  pctVsBaseline: number;
-  // The pence difference from baseline is negligible - renders as "Normal"
-  // rather than £££ or a saving figure.
-  isWithinNormalBand: boolean;
-  // Costed against a prior day's prices backfilled for a slot Agile hasn't published yet.
-  isEstimated: boolean;
+export interface WasherRun {
+  start: Date;
+  end: Date | null;
 }
 
-export interface DelayOption extends BaselineComparison {
+export interface DialSetting {
+  setAt: Date;
+  // 0 is no delay: start straight away.
   dialHours: number;
+  finishesAt: Date;
 }
 
-export interface DelayBucket {
-  // A whole-run-finishes-within-[from, to] window, not a dial range.
-  from: number;
-  to: number;
-  // Null when no dial's full run both finishes in [from, to) and is costable
-  // against `slots` - index.ts always backfills slots with the prior day's
-  // prices far enough to cover every profile's delayMaxHours plus downstream
-  // leg, so in practice this only happens when a composed profile's
-  // downstream leg pushes every candidate's finish time out of this
-  // particular bucket. Renders as £££, the same as a genuinely pricier
-  // option - not worth distinguishing "unreachable" from "not worth it".
-  option: DelayOption | null;
+export type WashBeforeDryStep =
+  | ({ status: 'TO_SET' } & DialSetting)
+  | { status: 'RUNNING'; finishesAt: Date }
+  | { status: 'FINISHED'; finishedAt: Date }
+  | { status: 'TOO_LATE'; lastSetAt: Date };
+
+export interface AppliancePlan {
+  cheapWindow: SlotBlock;
+  wash: DialSetting;
+  washThenDry: {
+    wash: WashBeforeDryStep;
+    dry: DialSetting;
+  };
 }
 
-export interface RowPlan {
-  now: BaselineComparison;
-  buckets: DelayBucket[];
-  // The cheapest of now/buckets, if it's a genuine saving vs baseline - the
-  // same object as `now` or a bucket's `option`, so callers can find which
-  // cell it is by reference. Null when nothing clears the normal band.
-  best: BaselineComparison | null;
-}
-
-export interface PlanApplianceOptions {
+export interface PlanAppliancesOptions {
   slots: PriceSlot[];
   now: Date;
-  profile: ApplianceProfile;
-  baselinePencePerKwh: number;
-  negligibleSavingPence: number;
+  washer: Machine;
+  dryer: Machine;
+  washBeforeDryFinishBy: string;
+  latestWasherRun: WasherRun | null;
 }
 
-interface WindowCost {
-  pence: number;
-  isEstimated: boolean;
+function findCheapWindows(slots: PriceSlot[]): SlotBlock[] {
+  const cheapest = Math.min(...slots.map(s => s.pence));
+
+  return groupIntoBlocks(slots.filter(s => s.pence === cheapest), SLOT_MINUTES);
 }
 
-// Sums profile.powerProfileKwh against pool from startIndex, or null if it overruns pool or hits a gap.
-function costOfWindow(pool: PriceSlot[], startIndex: number, profile: ApplianceProfile): WindowCost | null {
-  const len = profile.powerProfileKwh.length;
+// The dials count down in whole hours to when the cycle finishes, not when it starts.
+function latestDialFinishingBy(machine: Machine, setAt: Date, finishBy: Date): DialSetting | null {
+  const dialHours = Math.min(machine.delayMaxHours, Math.floor(dayjs(finishBy).diff(setAt, 'hour', true)));
 
-  if (startIndex < 0 || startIndex + len > pool.length) {
+  if (dialHours < machine.delayMinHours || dialHours * 60 < machine.cycleMinutes) {
     return null;
   }
 
-  let pence = 0;
-  let isEstimated = false;
+  return { setAt, dialHours, finishesAt: dayjs(setAt).add(dialHours, 'hour').toDate() };
+}
 
-  for (let i = 0; i < len; i++) {
-    const slot = pool[startIndex + i];
-
-    if (i > 0 && slot.start.getTime() !== pool[startIndex + i - 1].end.getTime()) {
-      return null;
-    }
-
-    pence += profile.powerProfileKwh[i] * slot.pence;
-    isEstimated = isEstimated || slot.isEstimated === true;
+function finishesAfter(machine: Machine, setAt: Date, dialHours: number): Date {
+  if (dialHours === 0) {
+    return dayjs(setAt).add(machine.cycleMinutes, 'minute').toDate();
   }
 
-  return { pence, isEstimated };
+  return dayjs(setAt).add(dialHours, 'hour').toDate();
 }
 
-function indexOfSlotStarting(pool: PriceSlot[], start: Date): number {
-  return pool.findIndex(s => s.start.getTime() === start.getTime());
+function startOfCycle(machine: Machine, finishesAt: Date): Date {
+  return dayjs(finishesAt).subtract(machine.cycleMinutes, 'minute').toDate();
 }
 
-function compareToBaseline(cost: WindowCost, baselineCostPence: number, negligibleSavingPence: number): BaselineComparison {
-  const penceDifference = cost.pence - baselineCostPence;
-  const pctVsBaseline = Math.round(penceDifference / Math.abs(baselineCostPence) * 100);
-  const isWithinNormalBand = Math.abs(penceDifference) < negligibleSavingPence;
+// Clean washing shouldn't sit in the washer, so this finishes as late in the window as it can.
+function planLatestCheapRun(machine: Machine, setAt: Date, cheapWindows: SlotBlock[]): DialSetting | null {
+  for (const window of cheapWindows) {
+    const setting = latestDialFinishingBy(machine, setAt, window.end);
 
-  return { costPence: cost.pence, pctVsBaseline, isWithinNormalBand, isEstimated: cost.isEstimated };
+    if (setting !== null && startOfCycle(machine, setting.finishesAt) >= window.start) {
+      return setting;
+    }
+  }
+
+  return null;
 }
 
-function isGenuineSaving(comparison: BaselineComparison): boolean {
-  return !comparison.isWithinNormalBand && comparison.pctVsBaseline < 0;
+// Wet washing shouldn't sit waiting to be dried, so this starts as early in the window as it can.
+function planEarliestCheapRun(machine: Machine, setAt: Date, cheapWindows: SlotBlock[]): DialSetting | null {
+  const dials = [0];
+
+  for (let hours = machine.delayMinHours; hours <= machine.delayMaxHours; hours++) {
+    dials.push(hours);
+  }
+
+  for (const dialHours of dials) {
+    const finishesAt = finishesAfter(machine, setAt, dialHours);
+    const start = startOfCycle(machine, finishesAt);
+
+    if (start >= setAt && cheapWindows.some(w => start >= w.start && finishesAt <= w.end)) {
+      return { setAt, dialHours, finishesAt };
+    }
+  }
+
+  return null;
+}
+
+function planWashBeforeDry(options: PlanAppliancesOptions, setAt: Date, cheapWindows: SlotBlock[]): WashBeforeDryStep {
+  const { now, washer, washBeforeDryFinishBy, latestWasherRun } = options;
+  const previousWindow = cheapWindows.filter(w => w.end <= now).at(-1);
+
+  // A wash started before the last cheap window ended was the overnight one.
+  if (latestWasherRun !== null && previousWindow !== undefined && latestWasherRun.start >= previousWindow.end) {
+    if (latestWasherRun.end !== null) {
+      return { status: 'FINISHED', finishedAt: latestWasherRun.end };
+    }
+
+    const expectedEnd = dayjs(latestWasherRun.start).add(washer.cycleMinutes, 'minute').toDate();
+
+    return { status: 'RUNNING', finishesAt: new Date(Math.max(expectedEnd.getTime(), now.getTime())) };
+  }
+
+  const finishBy = fromLondonWallClock(`${dayjs(now).format('YYYY-MM-DD')} ${washBeforeDryFinishBy}:00`);
+  const setting = latestDialFinishingBy(washer, setAt, finishBy.toDate());
+
+  if (setting === null) {
+    return { status: 'TOO_LATE', lastSetAt: finishBy.subtract(washer.delayMinHours, 'hour').toDate() };
+  }
+
+  return { status: 'TO_SET', ...setting };
+}
+
+function getDryerLoadTime(wash: WashBeforeDryStep, setAt: Date): Date {
+  switch (wash.status) {
+    case 'TO_SET':
+    case 'RUNNING':
+      return wash.finishesAt;
+    case 'FINISHED':
+    case 'TOO_LATE':
+      return setAt;
+  }
 }
 
 /**
- * Plans one appliance against the published price forecast. Returns null when
- * the cycle can't even be costed starting immediately - the "no price data"
- * case, where the row has nothing to show rather than a guess.
+ * `slots` must reach back past the end of the previous cheap window, and
+ * forward past the end of the one after next. Returns null when they hold no
+ * cheap window either machine can be set for.
  */
-export function planAppliance(options: PlanApplianceOptions): RowPlan | null {
-  const { slots, now, profile, baselinePencePerKwh, negligibleSavingPence } = options;
-  const pool = slots
-    .filter(s => s.end > now)
-    .sort((a, b) => a.start.getTime() - b.start.getTime());
+export function planAppliances(options: PlanAppliancesOptions): AppliancePlan | null {
+  const { slots, now, washer, dryer } = options;
+  // A render a few milliseconds past the hour would otherwise lose a whole hour off the dial.
+  const setAt = startOfSlot(now);
+  const cheapWindows = findCheapWindows(slots);
+  const cheapWindow = cheapWindows.find(w => w.end > now);
+  const wash = planLatestCheapRun(washer, setAt, cheapWindows);
+  const washBeforeDry = planWashBeforeDry(options, setAt, cheapWindows);
+  const dry = planEarliestCheapRun(dryer, getDryerLoadTime(washBeforeDry, setAt), cheapWindows);
 
-  const costNow = costOfWindow(pool, 0, profile);
-
-  if (costNow === null) {
+  if (cheapWindow === undefined || wash === null || dry === null) {
     return null;
   }
 
-  const totalKwh = profile.powerProfileKwh.reduce((sum, kwh) => sum + kwh, 0);
-  const baselineCostPence = totalKwh * baselinePencePerKwh;
-  const nowComparison = compareToBaseline(costNow, baselineCostPence, negligibleSavingPence);
-
-  const dialCycleHours = profile.dialCycleMinutes / 60;
-  // Zero for a standalone appliance, the dryer's own duration for wash-then-dry.
-  const downstreamHours = profile.fullElapsedDuration / 60 - dialCycleHours;
-  const span = profile.delayMaxHours - profile.delayMinHours;
-  const buckets: DelayBucket[] = Array.from({ length: BUCKET_COUNT }, (_, i) => ({
-    from: Math.round(profile.delayMinHours + (span / BUCKET_COUNT) * i),
-    to: Math.round(profile.delayMinHours + (span / BUCKET_COUNT) * (i + 1)),
-    option: null,
-  }));
-
-  for (let dial = profile.delayMinHours; dial <= profile.delayMaxHours; dial++) {
-    const start = startOfSlot(dayjs(now).add(dial, 'hour').subtract(dialCycleHours, 'hour').toDate());
-    const cost = costOfWindow(pool, indexOfSlotStarting(pool, start), profile);
-
-    if (cost === null) {
-      continue;
-    }
-
-    const wholeRunFinishesIn = dial + downstreamHours;
-
-    // Finishing outside the promised window isn't a genuine option.
-    if (wholeRunFinishesIn > profile.delayMaxHours) {
-      continue;
-    }
-
-    const bucket = buckets[Math.min(BUCKET_COUNT - 1, Math.floor((wholeRunFinishesIn - profile.delayMinHours) / (span / BUCKET_COUNT)))];
-    const option: DelayOption = {
-      dialHours: dial,
-      ...compareToBaseline(cost, baselineCostPence, negligibleSavingPence),
-    };
-
-    if (bucket.option === null || option.costPence < bucket.option.costPence) {
-      bucket.option = option;
-    }
-  }
-
-  const candidates: BaselineComparison[] = [nowComparison, ...buckets.flatMap(b => (b.option ? [b.option] : []))];
-  const best = candidates.reduce<BaselineComparison | null>((min, candidate) => (
-    isGenuineSaving(candidate) && (min === null || candidate.costPence < min.costPence) ? candidate : min
-  ), null);
-
-  return { now: nowComparison, buckets, best };
-}
-
-/**
- * Merges appliance profiles end-to-end (e.g. wash then dry) into one profile
- * for costing. dialCycleMinutes/delayMinHours/delayMaxHours come from the
- * first profile only - the downstream leg has no dial of its own.
- */
-export function composeProfiles(id: string, label: string, profiles: ApplianceProfile[], transferGapMinutes: number): ApplianceProfile {
-  const [first, ...rest] = profiles;
-  const gapSlots = Math.round(transferGapMinutes / 30);
-  const powerProfileKwh = [...first.powerProfileKwh];
-
-  for (const profile of rest) {
-    powerProfileKwh.push(...Array(gapSlots).fill(0), ...profile.powerProfileKwh);
-  }
-
-  return {
-    id,
-    label,
-    fullElapsedDuration: profiles.reduce((sum, p) => sum + p.fullElapsedDuration, 0) + transferGapMinutes * (profiles.length - 1),
-    dialCycleMinutes: first.dialCycleMinutes,
-    powerProfileKwh,
-    delayMinHours: first.delayMinHours,
-    delayMaxHours: first.delayMaxHours,
-  };
+  return { cheapWindow, wash, washThenDry: { wash: washBeforeDry, dry } };
 }
