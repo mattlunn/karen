@@ -156,3 +156,30 @@ Bump the `@26.9.0` tag in `packages` to a newer
 flash again. The `alexa` model has no entry in the official config's
 sensitivity script, so its cutoff is set by `probability_cutoff` in
 `voice-pe.yaml`, whatever the device's "Wake word sensitivity" is set to.
+
+# satellite1
+
+ESPHome firmware for the FutureProofHomes Satellite1. Like the Voice PE's, it's
+the official firmware at a pinned release plus the `alexa` wake word model and
+this house's Wi-Fi, API key and OTA password. It uses the same secrets as
+`voice-pe.yaml`, and each unit is `satellite1-<last 6 of MAC>.local`.
+
+## Flashing
+
+No USB needed. The factory firmware accepts updates over the air without a
+password, so the deployer can do the first flash too:
+
+1. Power it from the **CORE/ESP** USB-C port. White sparkling LEDs mean it's
+   waiting for Wi-Fi.
+2. Open <https://www.improv-wifi.com> in Chrome or Edge (not on iOS), connect
+   over BLE, press the right-hand button on the device to authorise, and enter
+   the Wi-Fi details.
+3. Add its IP address to the deployer's `DEVICES`, then flash it as above.
+
+## Updating
+
+Bump `ref` in `packages` to a newer
+[release](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases) and
+flash again. Check which ESPHome version its release notes ask for: its audio
+components track ESPHome's internals, so v0.3.0 only builds on 2026.10, and
+the deployer is held there to match.

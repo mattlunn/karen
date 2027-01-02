@@ -1,0 +1,45 @@
+packages:
+  satellite1:
+    url: &repo https://github.com/FutureProofHomes/Satellite1-ESPHome
+    ref: &release v0.3.0
+    files:
+      - config/satellite1.base.yaml
+      - path: config/common/components.external.yaml
+        vars:
+          ext_comp_repo_url: *repo
+          ext_comp_repo_ref: *release
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret voice_pe_api_key
+
+ota:
+  - id: !extend ota_esphome
+    password: !secret ota_password
+
+micro_wake_word:
+  models:
+    - model: alexa
+      id: alexa
+
+# The official config only compiles in the codecs its own sounds use; replies and Karen's sounds are WAV.
+audio:
+  codecs:
+    wav:
+
+# The chime delays the microphone by 300 ms, cutting off commands said straight after the wake word.
+switch:
+  - id: !extend wake_sound
+    restore_mode: ALWAYS_OFF
+
+# The decoder writes up to 8192 bytes at once, and busy-waits if that exceeds this buffer (100 ms by default).
+speaker:
+  - id: !extend announcement_resampling_speaker
+    buffer_duration: 500ms
